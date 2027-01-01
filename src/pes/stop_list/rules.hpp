@@ -1,4 +1,4 @@
-// The first twenty rules of the last list of the run stop rule (run_stop): each answers yes when this man's run is over, no to go on to the next rule.
+// Thirty rules of the last list of the run stop rule (run_stop): each answers yes when this man's run is over, no to go on to the next rule.
 // No address of PES's here: the match is asked through Match (pes_adapter.cpp).
 #pragma once
 #include <cmath>
@@ -95,6 +95,25 @@ class Match {
   virtual bool IsBeyondOffsideLineFor(uint32_t player, float margin) = 0;
   virtual bool AnotherHasTheCounter() = 0;                     // 0x14068CB80, INF
 
+  virtual Vec3 TargetPoint(uint32_t player) = 0;               // 0x140A75720, of his motion, INF
+  virtual float PerTickOf(float km_h) = 0;                     // 0x14043C430, INF: km/h into metres a tick
+  virtual int SideState() = 0;                                 // 0x140A62180 of his side, OPEN
+  virtual bool SideHasTactic(int tactic) = 0;                  // 0x140A63950, INF
+  virtual int CoachsWordFor(uint32_t number) = 0;              // +0xB748 of the team: the coach's word for the man
+  virtual bool ChecksSecondLine() = 0;                         // 0x140A64030 asked about check 9, OPEN
+  virtual int SideCount() = 0;                                 // 0x140A50250 of his side and 2, OPEN
+  virtual bool MayBeSentForTheCross() = 0;                     // 0x1405A5FF0, INF
+  virtual float LineOf(int side) = 0;                          // +0x68 of the analysis, whole metres along: INF a line of that side
+  virtual bool AnotherInCone(uint32_t of, float bearing, float cone_deg, float reach_m) = 0;  // 0x140A4EAF0, OPEN who it counts
+  virtual float TeamFramesUntilAtBall(uint32_t player) = 0;    // by the team's own table (+0xC060)
+  virtual uint32_t SideTarget() = 0;                           // 0x140A63020 of his side, INF: the man the ball is for
+  virtual Near OpponentAtRank(uint32_t rank) = 0;              // by the man's list of distances
+  virtual bool IsOpponentOutfield(uint32_t rank) = 0;          // his position (+0x4C00 of the other team) is not the goalkeeper's
+  // The way of `length_m` on `heading` kept on the pitch (0x140A544D0, 2.5 m), and whether opponent `of` can cut a ball of `speed_mps` to the man
+  // along it: frames, below 0 where he cannot (0x14069CD40).
+  virtual void AimAhead(float heading, float length_m) = 0;
+  virtual float FramesToCutBall(uint32_t opponent, float speed_mps) = 0;
+
   // The cross: who else goes for it.
   virtual bool MayGoForACross() = 0;                           // 0x1405A8290
   virtual bool IsNamedForTheCross() = 0;                       // 0x1406940F0, INF
@@ -121,6 +140,12 @@ inline float Apart2(const Vec3& a, const Vec3& b) {
 
 // Whether `b` is more than `margin` farther than `a` the way his side attacks (0x140A4C720).
 inline bool IsFarther(float forward, float a, float b, float margin) { return forward * b > (forward * margin + a) * forward; }
+
+// -1 below 0, else 1: how these rules tell the sides of the pitch and of the ball apart.
+inline float SignOf(float side) { return 0.0f > side ? -1.0f : 1.0f; }
+
+// PES's frames of `seconds`: what a run's age is compared with.
+inline uint32_t Frames(Match& match, float seconds) { return uint32_t(int64_t(match.FpsAsFloat() * seconds + 0.5f)); }
 
 // The length of a vector, summed as PES sums it.
 inline float Length(const Vec3& v) { return std::sqrt(v.y * v.y + v.x * v.x + v.z * v.z); }
@@ -152,5 +177,18 @@ bool PlaceWiderThanTheBall(Match& match);
 bool OpenForTheSquarePass(Match& match);
 bool OutWideWhenTheBallIsReached(Match& match);
 bool AnotherCounterRunnerHasIt(Match& match);
+
+// spent.cpp
+bool DribblerSprintsAway(Match& match, bool cut_off);
+bool WaitedTooLongShutOff(Match& match, bool cut_off);
+bool TooFarFromTheBall(Match& match);
+bool RunningWideOfTheBox(Match& match);
+bool TikiTakaCallsHimBack(Match& match);
+bool SecondLineRunSpent(Match& match);
+bool SecondLineRunPastTheLine(Match& match);
+// for_a_cross.cpp
+bool NoCrossCanReachHim(Match& match);
+bool NotNeededForTheCross(Match& match);
+bool NoCrossComing(Match& match, bool held);
 
 }  // namespace pes::stop_list

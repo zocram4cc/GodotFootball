@@ -1,6 +1,6 @@
-# The run stop rule's last list: the first twenty
+# The run stop rule's last list: the first thirty
 
-[run_stop](../run_stop/README.md) ends with a list of PES's rules, each of which alone ends a run. These twenty are written here by hand, in the order the list asks them. Each takes the match's AI and the man and answers yes (his run is over) or no
+[run_stop](../run_stop/README.md) ends with a list of PES's rules, each of which alone ends a run. These thirty are written here by hand, in the order the list asks them. Each takes the match's AI and the man and answers yes (his run is over) or no
 (the list goes on); none writes anything.
 
 Verdicts: conditions and numbers are **CONFIRMED** (read from the code and compared with PES call by call). What a rule is *for* is **INF**. The
@@ -28,6 +28,16 @@ questions they still ask of PES's functions are named in `rules.hpp`; what some 
 | waited behind a shut way | a ball to him would be cut off, 2.2 s into the run, at most 2.5 m short of the line, ThinkGoing under 2 or his body's motion 3, 17 m or more from the ball, at most 2 m inside the box's width, 10 m or more ahead of the ball, the nearest opponent within 8 m goalward of him and not farther across on the ball's same side, and `0x140695110` saying no | `0x140693730` |
 | out wide when the ball is reached | nobody has the ball, his side has a man for it, the ball past the penalty mark, and by the time that man can be at it he will be at most 2 m inside the goal area's width or wider, on the ball's side and at most 0.5 m behind it; he is now 4 m or more from the middle | `0x14068B6E0` |
 | another has the counter | `0x14068CB80` says so (INF); or, 2.2 s into the run and less than 17 m short of the offside line: a team-mate well ahead of him is within 8.5 m across of the place found for him; or else, unless his planned place is wider than the goal area, he is more than 5 m inside the box's width, or he is inside it, within 20 m of the ball across and at most 5 m short of the line: the first team-mate on his side, where he is heading, at least as wide with a planned place at least as wide as his, is at most 8 m short of the offside line | `0x14068C680` |
+| the man on the ball sprints away from him | a ball to him would be cut off, the man on the ball is 17 m or more across from him, moves 2 m or more off, facing 145° or more and going 125° or more away from him, at 32.7 km/h or more, 100° or more off the team's way; and he is 9 m or more from the ball along the pitch | `0x14068E660` |
+| waited too long shut off | a ball to him would be cut off, 3 s into the run, within 45° of the team's way as seen from the ball, running and making for a point 95° or more off it, at most 0.2 m short of the offside line, and over 37 m from the ball, or 20 m or more from it with nobody of his side on it or that man facing 65° or more away from him | `0x14068B440` |
+| too far from the ball | never on a PES pitch: PES compares his distance in metres with 38 squared | `0x14068C050` |
+| no cross can reach him | the coach has no word for him, he is wide of the goal area (3.5 m), past a line 1 m short of the penalty mark, at most 5 m short of the offside line, no wider than the ball and on its side, his side about to cross; and he and the ball are at most 2.5 m short of the goal area's line, or he is past 40% of the way from the mark to it and an opponent other than the goalkeeper can cut a 75 km/h ball to him | `0x140693340` |
+| running wide of the box | the ball at most 5 m short of the box line, his motion takes him to within 3 to 6 m of the box's side edge or wider (more the deeper the ball), and he is 18 m or more across from the ball | `0x140692EA0` |
+| tiki-taka calls him back | his side plays that tactic (`0x140A63950` with 6, INF), its man on the ball faces 90° or more away from him, and he is 24 to 32 m from the ball | `0x140694BC0` |
+| the second-line run is spent | 1 s into a second-line run (unless `0x140A50250` counts above 0 and `0x140A64030` says yes, OPEN); more than 8 m ahead of the ball and making for a point within 45° of the line from the ball to him; or more than 13 m ahead of it, 5 m or more short of the offside line, with an opponent in the 70°, 20 m or the 170°, 2.5 m cone towards the team's way | `0x140691A80` |
+| the second-line run is past the line | on a second-line run of order kind 8: the ball less than 10 m short of the other side's line and he more than 90° off the team's way as seen from it; or 0.7 s into the run, at most 8.5 m short of the offside line, and `0x140A4EAF0` finds somebody in the 30°, 20 m cone towards the next point of his way | `0x140691D10` |
+| not needed for the cross | `0x1405A5FF0` allows it, the coach's word is not 0x0E, he is on the ball's side, 5 m or more inside the box's width or narrower, not going inwards by more than 4 m, 15 m past halfway, the man on the ball of a side about to cross, the ball less than 10 m short of the box line, and no opponent in that man's 90°, 40 m cone towards the team's way | `0x14068FA10` |
+| no cross is coming | the ball at the byline, he at most 1 m short of the box line and 2 m or more outside the goal area's width without heading inside it (held to the run: also wider than the box, at most 7 m ahead of the ball and within 12 m of it); then within 3 m across of the ball, wider than it, the ball near or inside the box's width, past the mark, his to reach within 60 frames, or nobody for it; else unless a near opponent marks the man the ball is for, that man is not well behind him, no opponent stands in his 50° cone and a team-mate on his side of the ball goes for the cross or stands before goal | `0x14068D0B0` |
 
 In "standing in cover" PES asks for an opponent in a 200° cone and drops the answer; the question stays. One thing PES does that reads wrong and is kept as it behaves: in "straight beyond the ball" it compares the signs of two angles that are the same
 angle, so the comparison always holds; it is left out here. "In the way to goal" compares bearings as plain numbers, with no care for the step from
@@ -59,5 +69,19 @@ Against PES's translated functions, the code of commit `2d8e2785b`, with stock g
   one of the ten answered both ways (the rarest yes 14 times).
 - Every line of `ahead.cpp`, `shut.cpp` and `wide.cpp` ran in a comparison, and every branch (gcov).
 - Whole matches in every byte of every frame, `pes_match` with all twenty against the same tree with PES's own: 711-701 seed 5 (45,727 frames) and
+  701-702 seed 3 (38,821), `--level 5`. Only the frame's computing time (`+0x2115c`) and the commit in `MatchDebug` differ.
+- `tools/dev/translate/check_calls.py`: 0 calls with an argument missing.
+
+### The third ten
+
+Against PES's translated functions, the code of commit `4425a7b31` with `origin/main` of 073f1f246 merged in, with stock game values.
+
+- `pes_match_check`, 0 differ in all ten: 711-701 seed 5, 701-702 seed 3 and 702-732 seed 7 with `--freehand 1` at `--level 5`, 701-702 seed 3 at
+  `--level 2`, and 711-701 seed 5 at `--level 0`.
+- Made-up situations (a harness, not kept in the tree): 165,000 calls, 0 differ, and the questions faked there were asked alike in every call. Nine of
+  the ten answered both ways; "too far from the ball" never says yes.
+- The made-up situations found one wrong reading the matches had not: the analysis keeps the line at `+0x68` as a whole number, not a float.
+- Every line of `spent.cpp` and `for_a_cross.cpp` ran in a comparison, and every branch (gcov).
+- Whole matches in every byte of every frame, `pes_match` with all thirty against the same tree with PES's own: 711-701 seed 5 (45,727 frames) and
   701-702 seed 3 (38,821), `--level 5`. Only the frame's computing time (`+0x2115c`) and the commit in `MatchDebug` differ.
 - `tools/dev/translate/check_calls.py`: 0 calls with an argument missing.

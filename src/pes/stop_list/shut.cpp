@@ -10,11 +10,6 @@ constexpr int kThinkNineteen = 0x13;  // of 0x140A580A0, OPEN
 constexpr int kKindCovered = 0x12;    // of the orders' kinds, OPEN
 constexpr int kBusy = 3;              // of ThinkGoing: this or more, OPEN
 
-float SignOf(float side) { return 0.0f > side ? -1.0f : 1.0f; }
-
-// PES's frames of `seconds`: what a run's age is compared with.
-uint32_t Frames(Match& match, float seconds) { return uint32_t(int64_t(match.FpsAsFloat() * seconds + 0.5f)); }
-
 }  // namespace
 
 // No when: he is busy (ThinkGoing 3 or more), less than 13 m across from the ball, more than 5 m inside the box's width, or more than 10 m short of

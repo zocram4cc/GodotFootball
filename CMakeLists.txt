@@ -156,6 +156,11 @@ if(_pes_frame_layer)
       src/pes/foul/pes_adapter.cpp
       src/pes/carrier_choice/choice.cpp
       src/pes/carrier_choice/pes_adapter.cpp
+      src/pes/keeper_think/pes_adapter.cpp
+      src/pes/carrier_keeper_clear/pes_adapter.cpp
+      src/pes/carrier_keeper_short/pes_adapter.cpp
+      src/pes/carrier_keeper_pass/pes_adapter.cpp
+      src/pes/carrier_keeper_carry/pes_adapter.cpp
       src/pes/carrier_cross/pes_adapter.cpp
       src/pes/carrier_high_ball/pes_adapter.cpp
       src/pes/carrier_restart_kick/pes_adapter.cpp
@@ -222,9 +227,11 @@ if(_pes_frame_layer)
       src/pes/run_stop/when.cpp
       src/pes/stop_list/ahead.cpp
       src/pes/stop_list/cross.cpp
+      src/pes/stop_list/for_a_cross.cpp
       src/pes/stop_list/out_wide.cpp
       src/pes/stop_list/pes_adapter.cpp
       src/pes/stop_list/shut.cpp
+      src/pes/stop_list/spent.cpp
       src/pes/stop_list/towards_goal.cpp
       src/pes/stop_list/wide.cpp
       src/pes/runs/pes_adapter.cpp

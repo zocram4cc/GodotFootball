@@ -30,7 +30,8 @@ enum { RCX = 1, RDX = 2, RSP = 4, R8 = 8 };
 constexpr uint64_t kFrame = 0x1D8;  // PES's stack below its caller's: what it calls runs there
 // What PES lends to its callees lies on its stack, at these places below its caller's stack pointer.
 constexpr uint64_t kBearing = 0x168, kLaneBearing = 0x160, kFrom = 0x158, kPlace = 0x148, kPlaceAtTheBall = 0x128, kFound = 0x108;
-constexpr uint64_t kClipMotion = 0x01, kCardHeightCm = 0x31, kTeamHeading = 0x250, kTeamTakesPart = 0x4C00;
+constexpr uint64_t kClipMotion = 0x01, kCardHeightCm = 0x31, kTeamHeading = 0x250, kTeamPositions = 0x4C00;
+constexpr int kGoalkeeper = 0;
 constexpr uint64_t kAnalysisNearestOpponent = 0x22E4C, kEachMan = 0xC8, kEachSide = 0x58;
 constexpr int kToFeet = 0, kIntoSpace = 3;
 
@@ -82,9 +83,9 @@ class Volley {
   }
   bool IsAnotherMan(uint32_t mate) const { return IsPlayer(mate) && mate != me_; }
   static bool IsAMan(uint32_t player) { return IsPlayer(player); }
-  bool TakesPart(uint32_t mate) {
+  bool IsGoalkeeper(uint32_t mate) {
     mate_motion_ = Ask<uint64_t>(pes_fn_140A48A10, Main(), mate);
-    return At<int32_t>(team_ + kTeamTakesPart + 4 * (mate % kTeamSize)) != 0;
+    return At<int32_t>(team_ + kTeamPositions + 4 * (mate % kTeamSize)) == kGoalkeeper;
   }
   bool CanGetIt(uint32_t mate) { return Ask<uint32_t>(pes_fn_142118D20, t_.view + kViewPasses, mate % kTeamSize) == kCanGetIt; }
   bool HasAPassToHisFeet(uint32_t mate) { return At<PassTo>(Ask<uint64_t>(pes_fn_142118C90, t_.view + kViewPasses, mate % kTeamSize)).openness >= 1; }
