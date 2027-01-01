@@ -23,6 +23,7 @@
 #include "turn_side.hpp"
 #include "wait_length.hpp"
 #include "way_forward.hpp"
+#include "won_ball.hpp"
 
 // PES's functions these call.
 #define PES_FUNCTIONS(X) \
@@ -41,7 +42,7 @@
   X(140456EA0) X(140A60340) X(1405082D0) X(140A4F720) X(140A58310) \
   X(140470D60) X(140439FE0) X(140A3AE30) \
   X(140A3AC20) X(140A3F390) X(140520E50) X(14063BF40) X(14063C5C0) \
-  X(14063C0F0) X(140227930)
+  X(14063C0F0) X(140227930) X(140A3E840) X(140A62F20) X(140A60320)
 #define DECLARE(va) void pes_fn_##va(PesState& s);
 PES_FUNCTIONS(DECLARE)
 #undef DECLARE
@@ -802,6 +803,32 @@ void MergeRuns(PesState& s) {
   s.gpr[RAX] = out;
 }
 
+// (the teams, a man, his record of the match)
+void CountHowHeWonIt(PesState& s) {
+  const uint64_t teams = s.gpr[RCX], record = s.gpr[R8];
+  const uint32_t man = uint32_t(s.gpr[RDX]);
+  constexpr uint64_t kTeamsEvents = 0xE0, kCount65C = 0x65C, kCount650 = 0x650;
+  const uint64_t entry = s.gpr[RSP], base = entry - 0x38, key = base + 0x40;
+  s.gpr[RSP] = base;
+  const uint32_t owner = CallFromPesFrame<uint32_t>(s, pes_fn_140A627E0, teams, 0);
+  const uint64_t events = At<uint64_t>(teams + kTeamsEvents);
+  if (owner == man && CallFromPesFrame<uint32_t>(s, pes_fn_140A3E840, events, 0) <= 1) {
+    for (int k = 0; k < place::kEventsLookedAt; ++k) {
+      const uint64_t event = CallFromPesFrame<uint64_t>(s, pes_fn_140A3E190, events, k);
+      if (place::IsPassedOver(At<int32_t>(event))) continue;
+      const uint64_t squad = CallFromPesFrame<uint64_t>(s, pes_fn_140A489D0, Main(), place::TeamOfMan(int32_t(man)));
+      At<uint64_t>(key) = CallFromPesFrame<uint64_t>(s, pes_fn_140A62F20, squad, man);
+      if (!CallFromPesFrame<bool>(s, pes_fn_140A60320, event + 4, key)) {
+        const int kind = At<int32_t>(event);
+        if (kind == place::kCountedAt65C) ++At<uint32_t>(record + kCount65C);
+        if (kind == place::kCountedAt650) ++At<uint32_t>(record + kCount650);
+      }
+      break;
+    }
+  }
+  s.gpr[RSP] = entry;
+}
+
 }  // namespace
 
 PES_REPLACE_ANSWERS_A_FLOAT(140A716C0, ReadMap)
@@ -830,3 +857,4 @@ PES_REPLACE(140679D00, TurningTheOtherWay, {s.gpr[R9], 1}, {At<uint64_t>(s.gpr[R
 PES_REPLACE_ANSWERS(140521BB0, WhichDefenderToGiveUp, 4)
 PES_REPLACE(14063BD70, SortFew, {s.gpr[RCX], s.gpr[RDX] - s.gpr[RCX]})
 PES_REPLACE_ANSWERS(14063B450, MergeRuns, 8, {s.gpr[RCX], 40})
+PES_REPLACE(140923B40, CountHowHeWonIt, {s.gpr[R8] + 0x650, 4}, {s.gpr[R8] + 0x65C, 4})
