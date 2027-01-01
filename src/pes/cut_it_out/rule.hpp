@@ -59,7 +59,7 @@ bool CanHe(He& he, const Numbers& n) {
   const float az = ball.z - meet.z, ax = ball.x - meet.x;
   const float squared = az * az + ax * ax;
   const float grace = float(int64_t(he.FramesASecond() * n.grace_s + 0.5f));
-  return float(frames) <= std::sqrt(squared) / a_frame + grace;
+  return !(float(frames) > std::sqrt(squared) / a_frame + grace);
 }
 
 }  // namespace pes::cut_it_out
