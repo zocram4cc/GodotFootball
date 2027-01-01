@@ -344,6 +344,33 @@ void MayRunThere(PesState& s) {
   s.gpr[RAX] = (s.gpr[RAX] & ~uint64_t{0xFF}) | uint64_t(may);
 }
 
+// (the choice, -, a man, the point): al
+void WideBallAtTheEnd(PesState& s) {
+  const uint64_t ctx = s.gpr[RCX], point_at = s.gpr[R9];
+  const uint32_t man = uint32_t(s.gpr[R8]);
+  constexpr uint64_t kPitchGoalHalfWidth = 8, kPitchLine = 0x10;
+  const uint64_t entry = s.gpr[RSP];
+  s.gpr[RSP] = entry - 0x48;
+  const Vec3& point = At<Vec3>(point_at);
+  const float goal_half_width = At<float>(At<uint64_t>(Main() + kMainPitch) + kPitchGoalHalfWidth);
+  bool may = true;
+  if (goal_half_width <= std::fabs(point.z)) {
+    const uint64_t knows = At<uint64_t>(ctx + kCtxKnows);
+    const uint64_t team = CallFromPesFrame<uint64_t>(s, pes_fn_140A48A30, Main(), uint32_t(man >= 11 && man < 22));
+    const float ahead = float(At<int8_t>(team + kTeamAttackByte)) * At<float>(knows + kKnowsBall);
+    const float line = At<float>(At<uint64_t>(Main() + kMainPitch) + kPitchLine);
+    const float ball_z = At<float>(knows + kKnowsBall + 8);
+    // PES asks for his body only when the ball alone does not settle it.
+    float own_z = 0;
+    if (!(line - 6.0f > ahead) && !(goal_half_width > std::fabs(ball_z)))
+      own_z = At<float>(CallFromPesFrame<uint64_t>(s, pes_fn_140A48A10, Main(), man) + kBodyPosition + 8);
+    may = run::NotOutsideAWideBallAtTheEnd(point.z, own_z, ahead, ball_z, goal_half_width, line);
+  }
+  s.gpr[RSP] = entry;
+  s.gpr[RAX] = (s.gpr[RAX] & ~uint64_t{0xFF}) | uint64_t(may);
+}
+
 }  // namespace
 
+PES_REPLACE_ANSWERS(140670A10, WideBallAtTheEnd, 1)
 PES_REPLACE_ANSWERS(140664EE0, MayRunThere, 1)

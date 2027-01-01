@@ -42,4 +42,14 @@ inline float Slowness(float speed_squared, float slow, float fast) {
   return (speed_squared - fast) / (slow - fast);
 }
 
+// 0x140670A10. The ball is wide (beyond `goal_half_width`) and less than 6 m short of `pitch_line`, towards the goal he attacks: a man no more than 7 m
+// wider than the ball may then run to a wide point on the ball's side only if it is less wide than the ball.
+inline bool NotOutsideAWideBallAtTheEnd(float point_z, float own_z, float ball_ahead, float ball_z, float goal_half_width, float pitch_line) {
+  const float point = std::fabs(point_z), ball = std::fabs(ball_z);
+  if (!(goal_half_width <= point)) return true;
+  if (pitch_line - 6.0f > ball_ahead || goal_half_width > ball || std::fabs(own_z) > ball + 7.0f) return true;
+  if ((0 <= point_z ? 1.0f : -1.0f) != (0 > ball_z ? -1.0f : 1.0f)) return true;
+  return ball > point;
+}
+
 }  // namespace pes::run_point
