@@ -218,6 +218,7 @@ if(_pes_frame_layer)
       src/pes/run_mate_wide/pes_adapter.cpp
       src/pes/goal_side/pes_adapter.cpp
       src/pes/kick_side/pes_adapter.cpp
+      src/pes/back_line_anew/pes_adapter.cpp
       src/pes/chance_who/pes_adapter.cpp
       src/pes/counter_named/pes_adapter.cpp
       src/pes/counter_run/pes_adapter.cpp
