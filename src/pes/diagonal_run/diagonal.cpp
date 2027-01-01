@@ -9,6 +9,7 @@ constexpr int kHolding = 0x1E, kAfterwards = 1;                 // orders (OPEN 
 constexpr int kRunningFlag = 21, kTurningFlag = 32;              // bits of a motion's flags (OPEN)
 constexpr float kDegreesPerRadian = 57.29578f, kTwoPi = 6.2831855f;
 constexpr uint32_t kEverybody = 0xFFFFFFFF;
+constexpr int kRunningJob = 0x30, kDefenderRoles = 3, kClassicNo10 = 8, kAnchorMan = 11, kPlayMaker = 13;
 constexpr int kRightFooted = 0, kLeftFooted = 1;
 constexpr int kOutletRoles = (1 << 3) | (1 << 4) | (1 << 6) | (1 << 9), kHighestRole = 9;
 
@@ -94,7 +95,7 @@ bool MayRunBehind(Match& m, uint32_t player, uint32_t number, int order, const N
 
 // The man on the ball carries it our way at a good pace, looking where he goes, with no kick under way.
 bool IsMovingForUs(Match& m, uint32_t on_ball, const Numbers& n) {
-  const float least = m.LeastSpeedOfTheBallMan();
+  const float least = m.RunSettings().least_speed;
   const Vec3 going = m.VelocityToo(on_ball);
   const float course = m.BearingOf(going);
   if (m.AngleBetween(m.AttackHeading(), course) > n.moving_turned) return false;
@@ -115,6 +116,23 @@ bool IsTurnedFromHim(Match& m, uint32_t on_ball, uint32_t player, const Numbers&
   return on_ball >= kPlayers || std::fabs(m.Turn(m.Facing(on_ball), m.Bearing(on_ball, player))) > n.pass_looks;
 }
 
+// May the man be offered at all: his order, the job the team gives him, how deep a defender is, and his styles.
+bool MayRunDiagonally(Match& m, uint32_t player, const Numbers& n) {
+  const uint32_t number = NumberOf(player);
+  if (m.RoleOf(number) == 0) return false;
+  const int order = m.Order(number);
+  if ((order == kOtherOrder || !m.IsFree(uint32_t(order), player)) && !m.MayAnyway(player)) return false;
+  if (order == kDiagonalOrder || m.Job(number) != kRunningJob) return false;
+  if (m.RoleOf(number) <= kDefenderRoles && m.TeamsOwnMan() != player && !m.IsLevelWith(player, n.short_of_defenders)) return false;
+  return !m.HasStyle(player, kClassicNo10) && !m.HasStyle(player, kAnchorMan) && !m.HasStyle(player, kPlayMaker);
+}
+
+// The ring round where the ball will be in which he may stand: wider the further he is from their line.
+float RingWidth(const Settings& s, float from_line, float cap, const Numbers& n) {
+  const float share = !(n.room_from < from_line) ? 0.0f : from_line >= n.room_to ? 1.0f : (from_line - n.room_from) / (n.room_to - n.room_from);
+  return std::fmin((s.ring_most - s.ring_most_urged) * (share * 100.0f) / 100.0f + s.ring_most_urged, cap);
+}
+
 }  // namespace
 
 uint32_t ManOnTheBall(Match& m) {
@@ -131,6 +149,59 @@ bool HasNoBallInFront(Match& m, uint32_t player, const Numbers& n) {
   if (std::fabs(m.BallAcross()) > wide || m.PitchGoalAreaHalfWidth() > wide) return true;
   if (!(wide > m.PitchHalfWidth() - n.wide_line_short)) return false;
   return m.BallInHisCone(player, n.ball_cone, n.ball_reach);
+}
+
+float Worth(Match& m, uint32_t player, uint8_t& how, const Numbers& n) {
+  if (player >= kPlayers || !m.IsOnThePitch(player) || m.IsTheReference(player) || m.IsDown(player) || !MayRunDiagonally(m, player, n))
+    return 0.0f;
+  const uint32_t number = NumberOf(player);
+  const bool marked = m.IsUnderWayMarked(player);
+  const float ahead = m.Forward() * (m.Place(player).x - m.BallPlace().x);
+  if ((marked ? n.ahead_least_marked : n.ahead_least) > ahead) return 0.0f;
+  if (m.Up(player) > m.PitchOuterLine() - n.end_short) return 0.0f;
+  const Settings& first = m.RunSettings();
+  const float from_line = m.UpOfTheirLine() - m.Up(player);
+  if (first.line_least > from_line || !m.StylesAllowRuns()) return 0.0f;
+  const Settings& s = m.RunSettings();
+  float angle_most = s.angle_most, ring_cap = s.ring_most, ahead_most = s.ahead_most;
+  if (m.IsToldTo(player, kDiagonalOrder)) {
+    angle_most = s.angle_most_urged, ring_cap = s.ring_most_urged, ahead_most = s.ahead_most_told;
+  } else if (m.IsUrgedOn()) {
+    angle_most = s.angle_most_urged, ring_cap = s.ring_most_urged, ahead_most = n.line_least_urged;
+  }
+  if (ahead > ahead_most) return 0.0f;
+
+  const float heading = m.AttackHeading(), course = m.BallCourse(), off_passer = m.BearingOffThePasser();
+  if (n.touchline_near > m.PitchHalfWidth() - std::fabs(m.Across(player))) {  // by the touchline: the ball must be turning back in
+    const float side = 0.0f > m.Turn(heading, off_passer) ? -1.0f : 1.0f;
+    if (!(0.0f > m.Turn(heading, course) * side)) return 0.0f;
+  }
+  const Vec3 ball = m.BallPlaceIn(n.soon), him = m.Place(player);
+  const float dz = ball.z - him.z, dx = ball.x - him.x, distance2 = dz * dz + dx * dx;
+  const float width = RingWidth(first, from_line, ring_cap, n);
+  const bool fit = IsFitToBreakAway(m, player, n);
+  if (fit) {
+    if (std::fabs(him.z - ball.z) > n.apart_when_fit) return 0.0f;
+  } else {
+    const float outer = first.ring_least + width;
+    if (distance2 > outer * outer || first.ring_least * first.ring_least > distance2) return 0.0f;
+  }
+  if (std::fabs(m.AngleFromPlace(course, -first.turn, player)) > angle_most) return 0.0f;
+  if (m.IsCrowdedOut(player) || m.IsShutOut(player)) return 0.0f;
+  if (!fit && !HasNoBallInFront(m, player, n)) return 0.0f;
+  if (m.AskBeforeSheet(player, n.asked) && std::fabs(m.SheetAcross(number) - him.z) > n.carrier_sheet) return 0.0f;
+  if (!m.HasTheLine(player) || !m.HasTheLane(player)) return 0.0f;
+  const Vec3 to = m.PlaceHeRunsTo(player);
+  if (m.IsTakenAlready(player, to)) return 0.0f;
+  if (n.close_to_ball > distance2) {
+    const float ball_z = m.BallPlace().z;
+    if ((0.0f > ball_z - him.z) == (0.0f > to.z - him.z) && !m.BallInConeTo(player, n.beaten_cone, n.beaten_reach) &&
+        !m.PasserHasRoom(n.beaten_cone, n.beaten_reach))
+      return 0.0f;
+  }
+  if (!m.IsWorthTheEnd(player)) return 0.0f;
+  how = !fit && marked ? 1 : 0;
+  return from_line;
 }
 
 bool MustEnd(Match& m, uint32_t player, const Numbers& n) {

@@ -59,6 +59,20 @@ struct Numbers {
   float sprint = 22.5f, sprint_share = 0.7f;  // km/h
   float turned = 120;
 
+  // The worth (0x140613910); the rest of its numbers are PES's settings (diagonal.hpp).
+  float point_worth = 100;         // a man of a run to a point
+  float short_of_defenders = -8;   // 0x140A4C9A0's margin: a defender not so far up may not
+  float ahead_least = 1, ahead_least_marked = -3;  // further up than the ball by this
+  float end_short = 2.5f;          // not nearer the pitch's +0x20 line
+  float line_least_urged = 8;      // not further ahead of the ball, graded on
+  float touchline_near = 8;
+  float soon = 0.1f;               // seconds: where the ball will be
+  float room_from = 5, room_to = 14;  // from the other side's line: the ring he may be in widens
+  float apart_when_fit = 15;       // across, from the ball to be
+  float close_to_ball = 56.25f;    // squared metres
+  float beaten_cone = 60, beaten_reach = 7.5f;
+  float carrier_sheet = 2;
+
   // When it stops.
   float lasts = 0.2f;              // not before
 };

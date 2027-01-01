@@ -29,13 +29,52 @@ struct Chosen {
   Kind kind;
 };
 
+// PES's settings 0xBD of the run, as they lie (OPEN what each is called).
+struct Settings {
+  uint8_t unknown_00[0x24];
+  float ahead_most;           // +0x24
+  float ahead_most_told;      // +0x28
+  uint8_t unknown_2c[4];
+  float line_least;           // +0x30: from the other side's line, not nearer
+  float angle_most;           // +0x34
+  uint8_t unknown_38[8];
+  float angle_most_urged;     // +0x40
+  float ring_most;            // +0x44
+  float ring_most_urged;      // +0x48: cap of the ring's width
+  float ring_least;           // +0x4C: metres
+  float turn;                 // +0x50: degrees
+  float least_speed;          // +0x54: km/h of the man on the ball
+};
+static_assert(sizeof(Settings) == 0x58);
+
 // What is asked of the match for the side the manager works for.
 class Match {
  public:
   virtual int Side() const = 0;
   virtual bool MustRunRegardless() = 0;               // the team block's +0xB6E0 (OPEN)
   virtual float AngleBetween(float a, float b) = 0;   // 0x14043A020, unsigned degrees
-  virtual float LeastSpeedOfTheBallMan() = 0;         // km/h, PES's setting 0xBD +0x54
+  virtual const Settings& RunSettings() = 0;          // 0x141E5D4C0 of 0xBD
+  virtual uint32_t TeamsOwnMan() = 0;                 // our team block +0x4B40 (OPEN)
+  virtual int Job(uint32_t number) = 0;               // our team block +0xB748 + number * 4 (OPEN); 0x30 may
+  virtual bool HasStyle(uint32_t player, int style) = 0;
+  virtual bool MayAnyway(uint32_t player) = 0;        // 0x1406171C0 (OPEN)
+  virtual bool IsUnderWayMarked(uint32_t player) = 0; // 0x140696BA0 (OPEN)
+  virtual float UpOfTheirLine() = 0;                  // the analysis' line of the other side, up our attack
+  virtual bool StylesAllowRuns() = 0;                 // the styles object +0x5D8 (OPEN)
+  virtual bool IsToldTo(uint32_t player, int order) = 0;  // 0x1405C0F00
+  virtual float BallCourse() = 0;                     // the bearing the ball goes
+  virtual float BearingOffThePasser() = 0;            // 0x140439F90 for the manager's man on the ball (OPEN)
+  virtual Vec3 BallPlaceIn(float seconds) = 0;        // PES's prediction
+  virtual float AngleFromPlace(float course, float turn, uint32_t player) = 0;  // 0x140A8F7C0 then 0x140439E50
+  virtual bool IsCrowdedOut(uint32_t player) = 0;     // 0x140615380 (OPEN)
+  virtual bool IsShutOut(uint32_t player) = 0;        // 0x140617480 (OPEN)
+  virtual bool HasTheLine(uint32_t player) = 0;       // 0x140612FC0 (OPEN)
+  virtual bool HasTheLane(uint32_t player) = 0;       // 0x140613620 (OPEN)
+  virtual Vec3 PlaceHeRunsTo(uint32_t player) = 0;    // 0x1406962C0 then 0x140695D60
+  virtual bool IsTakenAlready(uint32_t player, const Vec3& place) = 0;  // 0x1405A3080 (OPEN)
+  virtual bool BallInConeTo(uint32_t player, float cone, float reach) = 0;  // 0x140A53DA0 at the ball
+  virtual bool PasserHasRoom(float cone, float reach) = 0;  // 0x140A4E720 of the man on the ball
+  virtual bool IsWorthTheEnd(uint32_t player) = 0;    // 0x140612D70 (OPEN)
   virtual Vec3 VelocityToo(uint32_t player) = 0;      // 0x140A6C780, metres a tick
   virtual float BearingOf(const Vec3& going) = 0;     // 0x14046F230
   virtual float BallUpIn(float seconds) = 0;          // PES's prediction, towards the goal we attack
@@ -47,6 +86,7 @@ class Match {
   virtual bool InPlay() = 0;
   virtual bool WeHaveTheBall() = 0;
   virtual uint32_t Carrier() = 0;                     // PES's own, may be nobody
+  virtual bool IsOnThePitch(uint32_t player) = 0;
   virtual bool IsUrgedOn() = 0;                       // grade 0 of our man on the ball (OPEN), 0x140A50250
   virtual uint32_t TeamsManForTheBall() = 0;          // the team block's +0x78 (OPEN)
   virtual int RoleOf(uint32_t number) = 0;
@@ -123,6 +163,8 @@ class Match {
 uint32_t ManOnTheBall(Match& m);
 // The ball is not in front of him, up our attack, unless he is an outlet by role (3, 4, 6, 9) anyway.
 bool HasNoBallInFront(Match& m, uint32_t player, const Numbers& n);
+// The worth of a man's run: his distance short of the other side's line, or 0. `how` is what the run keeps about him.
+float Worth(Match& m, uint32_t player, uint8_t& how, const Numbers& n);
 // The run is over: too far from the ball, off his place, past the lines, turned away from, or no longer running at it.
 bool MustEnd(Match& m, uint32_t player, const Numbers& n);
 bool Stops(Match& m, uint32_t player, const Numbers& n);
