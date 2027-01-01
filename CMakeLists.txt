@@ -257,6 +257,7 @@ if(_pes_frame_layer)
       src/pes/far_side/pes_adapter.cpp
       src/pes/carrier_away/pes_adapter.cpp
       src/pes/near_restart/pes_adapter.cpp
+      src/pes/press_pick/pes_adapter.cpp
       src/pes/keeper_rush/rush.cpp
       src/pes/keeper_rush/pes_adapter.cpp
       src/pes/defender_press/press.cpp
