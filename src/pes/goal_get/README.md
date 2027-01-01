@@ -37,3 +37,5 @@ ball is still on its way (the carrier's body at 10, or a kind 5 event), for two 
 - Whole matches in every byte of every frame, `pes_match` against one built from b6f5c5c11: 711-701 seed 5 (51611 frames) and 701-702 seed 3 (43376
   frames). Only the frame's computing time (`+0x2115c`) differs.
 - The first version left out the third argument of `0x140A40110` (the team's block): the comparison did not see it and the whole match stopped on it.
+
+`lurker_adapter.cpp`: 0x14061EF90 by hand. UNPROVEN: not built, not compared.

@@ -34,10 +34,20 @@ The numbers are in `numbers.hpp`.
 - Off the keeper, PES also has a case for one crossing of the circle and for the nearer of two; a place inside the circle always has two and takes the farther,
   so only that is written.
 
-## Next
+## The depth
 
-The blend with the formation place, `0x140625E00` and `0x1406276B0`, then the rate `0x1406216A0`, in that order: they decide how far a marker follows his
-man out of the formation.
+`depth.cpp` (`0x140622A80`, `0x140625A70`, `0x140625B60`, `0x1406228E0`): how far back the formation lets him go (the ball wide, the man on it clear, at free
+kicks), where our last line stands, and where a marker goes when his man takes a corner. **UNPROVEN: not built, not compared.**
+
+## The rate
+
+`rate.cpp` (`0x1406216A0`, `0x1406213B0`, `0x140621550`): of 100, how far he follows his man out of the formation: less for a crosser turned away, all the way
+at set pieces and crosses into our box, more the more the side attacks. **UNPROVEN: not built, not compared.**
+
+## The two blends
+
+`blend_x.cpp` (`0x140625E00`) and `blend_z.cpp` (`0x1406276B0`) move the place from the formation toward the place against his man. **UNPROVEN: not built,
+not compared** as committed (along the pitch it matched in five matches before one more merge of main). The proof below is of the other functions.
 
 ## Proof
 

@@ -3,7 +3,7 @@
 One thought of the man on the ball (PES's function `0x14212AD40`), when his plan asks for it.
 
 - He thinks of it with the ball at his feet, or in danger also with a ball below 1.5 m coming to him.
-- The mate: with a long ball or a side change planned, the man the plan names, if it can reach him (`0x1421240B0`, translated); else one PES finds
+- The mate: with a long ball or a side change planned, the man the plan names, if it can reach him ([may he get a long ball](../long_mate/README.md), `0x1421240B0`); else one PES finds
   (`0x142128A20`, translated). He keeps him in mind for the next time.
 - To his feet if he is open enough (openness 3 with short passing as the team's way of building up, 4 with long), else high.
 

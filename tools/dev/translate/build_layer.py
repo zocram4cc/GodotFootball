@@ -107,10 +107,10 @@ OWN_FUNCTION = re.compile(r"^(?:void pes_fn_([0-9A-F]{9})\(PesState& \w*\) \{|PE
 
 
 def replaced_functions():
-    """The functions pes_match defines itself: in its own files, and by PES_REPLACE (src/pes/pes_replace.hpp) in a directory's pes_adapter.cpp,
+    """The functions pes_match defines itself: in its own files, and by PES_REPLACE (src/pes/pes_replace.hpp) in a directory's *adapter.cpp,
     or by PES_GUARDED (src/pes/guarded/guarded.hpp)."""
     out = set()
-    for path in glob.glob(os.path.join(REPO, "apps", "*.cpp")) + glob.glob(os.path.join(REPO, "src", "pes", "*", "pes_adapter.cpp")) + \
+    for path in glob.glob(os.path.join(REPO, "apps", "*.cpp")) + glob.glob(os.path.join(REPO, "src", "pes", "*", "*adapter.cpp")) + \
             glob.glob(os.path.join(REPO, "src", "pes", "packed_makers", "not_in_the_exe.cpp")) + \
             glob.glob(os.path.join(REPO, "src", "pes", "guarded", "*.cpp")):
         with open(path) as f:
@@ -360,7 +360,7 @@ def translated_units(exe, image, addresses, out, jobs, locals_form=False):
             names.add(name)
             failed += [why for _, why in result if why]
             unit(kept_apart("".join(text for text, _ in result if text), replaced, wrapped, patched))
-            originals += [text.replace("\nvoid pes_fn_%s(PesState& s) {" % va, "\nvoid pes_generated_%s(PesState& s) {" % va)
+            originals += [text.replace("pes_fn_%s(" % va, "pes_generated_%s(" % va)  # where it calls itself too
                           for va, (text, _) in zip(run, result) if va in replaced and text]
     if failed:
         raise SystemExit("%d listed functions cannot be in the layer:\n%s" % (len(failed), "\n".join(failed[:20])))
