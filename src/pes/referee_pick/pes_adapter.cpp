@@ -18,7 +18,8 @@ using pes::At;
 using pes::CallFromPesFrame;
 
 enum { RAX = 0, RCX = 1, RSP = 4 };
-constexpr uint64_t kFrame = 0x80, kAskerRecord = 0x3B8, kSettingsSides = 0x6E, kMainObject = 0x400, kLists = 0x253C4;
+constexpr uint64_t kFrame = 0x68;  // PES's own room below its caller
+constexpr uint64_t kAskerRecord = 0x3B8, kSettingsSides = 0x6E, kMainObject = 0x400, kLists = 0x253C4;
 constexpr uint64_t kNearestOfEach = 0x2470C, kSecondSide = 0x58;
 
 struct Match {
@@ -45,7 +46,8 @@ void Pick(PesState& s) {
   if (about > 21) about = At<uint32_t>(match.analysis + pes::touch::kAnalysisPassedTo);
   if (about > 21) {
     const uint64_t nearest = match.analysis + kNearestOfEach;
-    about = At<float>(nearest + kSecondSide + 4) <= At<float>(nearest + 4) ? At<uint32_t>(nearest + kSecondSide) : At<uint32_t>(nearest);
+    // The second side's also when one of the two distances is not a number.
+    about = At<float>(nearest + kSecondSide + 4) > At<float>(nearest + 4) ? At<uint32_t>(nearest) : At<uint32_t>(nearest + kSecondSide);
   }
   const uint32_t found = about > 21 ? pes::referee_pick::kNobody : pes::referee_pick::Pick(match);
   s.gpr[RSP] = entry;
