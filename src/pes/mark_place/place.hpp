@@ -13,6 +13,10 @@ float BlendAlong(PesState& s, marking::Marking& marking, const marking::Side& si
 // 0x1406276B0: the z of the place, and with it the x once more. `target_cell` is PES's address of the man marked.
 void BlendAcross(PesState& s, marking::Marking& marking, const marking::Side& side, uint64_t team, uint32_t man, uint64_t target_cell, float rate,
                  float z, float& x_cell, float& z_cell, bool danger);
+// 0x1406216A0 and the two under it: of 100, how far he follows his man out of the formation.
+float Rate(PesState& s, const marking::Side& side, uint64_t team, uint64_t man_cell, uint64_t target_cell, float ahead_frames, float& cell, bool danger);
+void RateAtAFreeKick(PesState& s, const marking::Side& side, uint32_t man, uint32_t target, float& rate);
+void RateAtAThrowIn(PesState& s, const marking::Side& side, uint64_t target_cell, float& rate);
 // 0x140623750: the place against his man.
 void Choose(PesState& s, marking::Marking& marking, const marking::Side& side, uint64_t team, uint32_t man, carrier::Vec3& out);
 // 0x140625BF0: whether he has the man he marks in view; if so it is noted for the team.

@@ -145,6 +145,24 @@ struct Numbers {
   float across_ability_low = 50, across_ability_high = 75, across_weak_share = 0.25f;  // a weak man follows a quarter less
   float away_from = 4, away_full = 10, away_drop = 3;  // m, in danger
 
+  // The rate (0x1406216A0): of 100, how far he follows out of the formation.
+  float rate_box_margin = 8, rate_deep_mark_share = 0.5f;  // m; share under a flag of the side (OPEN)
+  float rate_turned_out = 30, rate_cross_depth = 15;  // degrees off their heading; m beyond our box line
+  float rate_facing_him = 80, rate_facing_away = 160;  // degrees the crosser is turned from the man
+  float rate_ball_close = 8, rate_ball_far = 15;      // m the ball from the man
+  float rate_line_from = -2, rate_line_end = 3, rate_line_gone = 7;  // m the man is beyond our line
+  float rate_near_ball = 10, rate_far_ball = 30;      // m
+  float rate_coming_end = 6, rate_coming_gone = 8, rate_coming_near = 30, rate_coming_far = 40;  // m, the ball about to be played
+  float rate_ability_base = 60, rate_by_ability = 40;  // of 100 of the way up: the base, and what an ability of 100 adds (OPEN which)
+  uint32_t rate_first_seconds = 5;                    // s of the match's clock
+  float rate_facing_place = 50;                       // at the least for the man at his place of the sheet
+  float rate_keen_from = 2, rate_keen_full = 4, rate_keen_stopped = 3;  // attack levels
+  float rate_tight_end = 15, rate_tight_gone = 17;    // m beyond our line, under mark-tight
+  float rate_corner_near = 18, rate_corner_far = 35;  // m
+  float rate_humans_man = 80;                         // at the least
+  float rate_free_kick_near = 10, rate_free_kick_far = 20, rate_place_beyond = 8;  // m behind our box line; m
+  float rate_throw_deep = 2, rate_throw_shallow = 13, rate_throw_near = 12, rate_throw_far = 16;  // m
+
   // The limits.
   float past_goal_line = 0.62f;                       // m he may stand behind the goal line, and inside the touch line
   float keeper_room = 6;                              // m off our keeper in his area

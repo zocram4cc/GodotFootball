@@ -34,6 +34,11 @@ The numbers are in `numbers.hpp`.
 - Off the keeper, PES also has a case for one crossing of the circle and for the nearer of two; a place inside the circle always has two and takes the farther,
   so only that is written.
 
+## The rate
+
+`rate.cpp` (`0x1406216A0`, `0x1406213B0`, `0x140621550`): of 100, how far he follows his man out of the formation: less for a crosser turned away, all the way
+at set pieces and crosses into our box, more the more the side attacks. **UNPROVEN: not built, not compared.**
+
 ## The two blends
 
 `blend_x.cpp` (`0x140625E00`) and `blend_z.cpp` (`0x1406276B0`) move the place from the formation toward the place against his man. **UNPROVEN: not built,
