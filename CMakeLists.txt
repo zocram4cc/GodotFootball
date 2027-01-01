@@ -234,6 +234,8 @@ if(_pes_frame_layer)
       src/pes/own_man/pes_adapter.cpp
       src/pes/point_run/point_run.cpp
       src/pes/point_run/pes_adapter.cpp
+      src/pes/ran_into/pes_adapter.cpp
+      src/pes/ran_into/ran_into.cpp
       src/pes/stable_sort/pes_adapter.cpp
       src/pes/stop_first/another_runs_that_depth.cpp
       src/pes/stop_first/at_the_goal_area_line.cpp
