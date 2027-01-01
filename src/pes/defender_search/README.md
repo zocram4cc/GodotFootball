@@ -6,6 +6,7 @@
 | `0x140A51D50` | Has the man with the ball a free way? | `defender_press`, `match_up` |
 | `0x1405BEBD0` | Where will the ball be met? | `defender_tackle` |
 | `0x140A50E00` | Is there a man with the ball to go for, and who? | `defender_tackle` |
+| `0x140972870` | Does he slide at the carrier now? | `defender_tackle` |
 
 `numbers.hpp` holds the distances and angles, `rules.hpp` the rules that need only numbers, `pes_adapter.cpp` the reading of PES.
 

@@ -7,12 +7,15 @@
 #include "../pes_names.hpp"
 #include "../pes_replace.hpp"
 #include "rules.hpp"
+#include "slide_numbers.hpp"
 
 #define PES_FUNCTIONS(X)                                                                                                       \
   X(140A48A10) X(140A48A30) X(140A627E0) X(141E532D0) X(141E532E0) X(140A57720) X(140639100) X(140697050) X(140A41190)          \
   X(140A8F7C0) X(140A3E190) X(140A6CF70) X(140A74EC0) X(140439E50)          \
   X(140A50E00) X(140A48910) X(140A6E150) X(140A6E5E0) X(140A6E320) X(140A57710) X(140A57800) X(140A92D40) X(141E5CA20)          \
-  X(140A6C6D0) X(140A8FF10)
+  X(140A6C6D0) X(140A8FF10)          \
+  X(140A489F0) X(140A62FE0) X(140A3E7D0) X(140A60300) X(140A3E840) X(140A4C7A0) X(140A6E340) X(14124DAD0) X(1408CAF60)          \
+  X(1404583B0) X(140A6E3C0) X(140439EF0) X(14043A0A0) X(14043B8B0) X(140A4DD60) X(140581CE0) X(140591A10) X(140A4F160)
 #define DECLARE(va) void pes_fn_##va(PesState& s);
 PES_FUNCTIONS(DECLARE)
 #undef DECLARE
@@ -342,9 +345,127 @@ void AskBallToMeet(PesState& s) {
   s.gpr[RSP] += kBelow;
 }
 
+// Whether `man` slides now at `carrier`, the slide ending at `point`. The more daring, the further off the point may lie and the less the ball
+// has to have left the carrier.
+bool SlidesNow(PesState& s, uint64_t self, uint64_t point, uint32_t carrier, int32_t daring) {
+  const uint32_t man = At<uint32_t>(self + 4);
+  const uint32_t side = int32_t(man) >= 11 && int32_t(man) < 22;
+  const auto teams = [&] { return At<uint64_t>(self + 0x38); };
+  const uint64_t teams_at_first = teams();
+  const uint64_t main = At<uint64_t>(kMatchMain);
+  const uint64_t events = At<uint64_t>(teams_at_first + kTeamsEvents), analysis = At<uint64_t>(teams_at_first + kTeamsAnalysis);
+  const uint64_t ball = At<uint64_t>(main + kMainBall), match = At<uint64_t>(main + kMainMatch), field = At<uint64_t>(main + kMainField);
+  const auto now_main = [] { return At<uint64_t>(kMatchMain); };
+  const uint64_t player = CallFromPesFrame<uint64_t>(s, pes_fn_140A489F0, main, At<uint32_t>(self + 4));
+  const uint64_t me = CallFromPesFrame<uint64_t>(s, pes_fn_140A48A10, now_main(), At<uint32_t>(self + 4));
+  const uint64_t him = CallFromPesFrame<uint64_t>(s, pes_fn_140A48A10, now_main(), carrier);
+  const uint64_t move = CallFromPesFrame<uint64_t>(s, pes_fn_140A48910, now_main(), carrier);
+  const uint64_t team = CallFromPesFrame<uint64_t>(s, pes_fn_140A48A30, now_main(), side);
+  const int8_t forward = At<int8_t>(team + kTeamForward);
+  uint64_t key = CallFromPesFrame<uint64_t>(s, pes_fn_140A62FE0, teams(), At<uint32_t>(self + 4));
+  uint8_t room[32];
+  const uint64_t found = CallFromPesFrame<uint64_t>(s, pes_fn_140A3E7D0, events, AddressOf(room), 1);
+  if (CallFromPesFrame<bool>(s, pes_fn_140A60300, found, AddressOf(key))) {
+    // PES compares the record's address with the frame rate, not anything in it.
+    const uint32_t record = uint32_t(CallFromPesFrame<uint64_t>(s, pes_fn_140A3E840, events, 0));
+    if (record < CallFromPesFrame<uint32_t>(s, pes_fn_141E532E0)) return false;
+  }
+  if (CallFromPesFrame<bool>(s, pes_fn_140A4C7A0, teams_at_first, point, side)) return false;
+
+  const auto kind = [&] { return int32_t(At<int8_t>(move + kMoveKind)); };
+  if (daring < 2) {
+    const float towards = float(forward) * At<float>(point);
+    if (towards > At<float>(field) / kSlide.own_part_of_half_length) return false;
+    if (daring < 1 && (CallFromPesFrame<bool>(s, pes_fn_140A6E5E0, kind()) || CallFromPesFrame<bool>(s, pes_fn_140A6E340, kind()))) return false;
+  }
+
+  // The wait after an event, the longer the less able the man.
+  const uint64_t event = CallFromPesFrame<uint64_t>(s, pes_fn_140A3E190, events, 0);
+  CallFromPesFrame(s, pes_fn_14124DAD0, player);
+  uint64_t full = 0, none = 0;
+  CallFromPesFrame(s, pes_fn_1408CAF60, AddressOf(full), AddressOf(none), kSlide.stat_of_the_wait);
+  const uint64_t ability = CallFromPesFrame<uint64_t>(s, pes_fn_14124DAD0, player);
+  const float lo = float(uint8_t(full)), hi = float(uint8_t(none)), stat = float(At<uint8_t>(ability + 0x15));
+  float part = 1.0f;
+  if (lo < stat) part = stat < hi ? (stat - hi) / (lo - hi) : 0.0f;
+  const uint32_t least = uint32_t(int64_t(float(CallFromPesFrame<uint32_t>(s, pes_fn_141E532E0)) * kSlide.wait_s));
+  const float more = float(CallFromPesFrame<uint32_t>(s, pes_fn_141E532E0)) * part * kSlide.wait_s;
+  const uint32_t wait = least + uint32_t(int64_t(more));
+  if (At<uint32_t>(match + kMatchFrame) - At<uint32_t>(event + 0x10) < wait) return false;
+
+  if (CallFromPesFrame<bool>(s, pes_fn_140A6E150, kind()) || CallFromPesFrame<bool>(s, pes_fn_140A6E5E0, kind())) {
+    const uint16_t total = At<uint16_t>(move + kMoveFrames);
+    if (total != 0 && float(At<uint16_t>(move + kMoveFramesDone)) > float(total) * kSlide.move_part_done &&
+        CallFromPesFrame<float>(s, pes_fn_1404583B0, him + kMotionFacing, move + kMoveOtherAngle) >= kSlide.move_turned_deg)
+      return false;
+  }
+  if (CallFromPesFrame<bool>(s, pes_fn_140A6E3C0, move)) return false;
+  if (At<int8_t>(move + kMoveKind) == kSlide.move_kind_never) return false;
+
+  const uint64_t his_place = him + kMotionPosition, my_place = me + kMotionPosition;
+  const float to_point = CallFromPesFrame<float>(s, pes_fn_140439EF0, his_place, point);
+  const float to_me = CallFromPesFrame<float>(s, pes_fn_140439EF0, his_place, my_place);
+  const float off = std::fabs(CallFromPesFrame<float>(s, pes_fn_14043A0A0, to_point, to_me));
+  if (off > kSlide.reach_deg[daring >= 3 ? 3 : daring >= 2 ? 2 : daring >= 1 ? 1 : 0]) return false;
+  if (kSlide.least_43b8b0 > CallFromPesFrame<float>(s, pes_fn_14043B8B0, analysis, At<uint32_t>(self + 4), carrier)) return false;
+  const float least_time = kSlide.time_base - float(daring) * kSlide.time_per_daring;
+  if (least_time >= CallFromPesFrame<float>(s, pes_fn_140A4DD60, teams_at_first, carrier, point)) return false;
+
+  CallFromPesFrame(s, pes_fn_140A6CF70, ball, 0);
+  const float x = At<float>(him + kMotionVelocity) * kSlide.ahead_ticks + At<float>(his_place);
+  const float z = At<float>(him + kMotionVelocity + 8) * kSlide.ahead_ticks + At<float>(his_place + 8);
+  const Vec3& later = At<const Vec3>(CallFromPesFrame<uint64_t>(s, pes_fn_140A6CF70, ball, int(kSlide.ahead_ticks)));
+  const float dz = z - later.z, dx = x - later.x;
+  if (kSlide.ball_left_m[daring >= 3 ? 3 : daring >= 2 ? 2 : daring >= 1 ? 1 : 0] >= std::sqrt(dz * dz + dx * dx)) return false;
+
+  float direction;
+  const uint64_t to_him = CallFromPesFrame<uint64_t>(s, pes_fn_140439E50, AddressOf(direction), my_place, his_place);
+  const float turned = CallFromPesFrame<float>(s, pes_fn_1404583B0, me + kMotionFacing, to_him);
+  const auto ball_next = [&] { return At<Vec3>(CallFromPesFrame<uint64_t>(s, pes_fn_140A6CF70, ball, 1)); };
+  const Vec3 first = ball_next();
+  const float my_x = At<float>(my_place) - first.x, my_z = At<float>(my_place + 8) - first.z;
+  const Vec3 second = ball_next();
+  const float his_x = At<float>(his_place) - second.x, his_z = At<float>(his_place + 8) - second.z;
+  const uint64_t third = CallFromPesFrame<uint64_t>(s, pes_fn_140A6CF70, ball, 1);
+  CallFromPesFrame<uint64_t>(s, pes_fn_140439E50, AddressOf(direction), my_place, third);
+  if (turned > kSlide.behind_him_deg) return false;
+
+  // Where I am as he faces.
+  Vec3 from_him;
+  from_him.x = At<float>(my_place) - At<float>(his_place);
+  from_him.y = At<float>(my_place + 4) - At<float>(his_place + 4);
+  from_him.z = At<float>(my_place + 8) - At<float>(his_place + 8);
+  const uint64_t facing = CallFromPesFrame<uint64_t>(s, pes_fn_140581CE0, him + kMotionFacing, AddressOf(direction), -1.0f);
+  CallFromPesFrame(s, pes_fn_140591A10, AddressOf(from_him), facing);
+  if (kSlide.line_half_width_m > std::fabs(from_him.x) &&
+      std::sqrt(his_z * his_z + his_x * his_x) > std::sqrt(my_z * my_z + my_x * my_x))
+    return false;
+
+  if (!(std::fabs(At<float>(point + 8)) < At<float>(field + kFieldBoxHalfWidth)))
+    return std::fabs(At<float>(him + kMotionPosition + 8)) > std::fabs(At<float>(me + kMotionPosition + 8));
+  if (daring >= 2) return true;
+  // Else only if the man of the ball's road to the point is one of ours.
+  const float px = At<float>(my_place) - At<float>(point), pz = At<float>(my_place + 8) - At<float>(point + 8);
+  const uint32_t who = CallFromPesFrame<uint32_t>(s, pes_fn_140A4F160, teams_at_first, side, point, std::sqrt(pz * pz + px * px),
+                                                  kSlide.free_man_reach_deg, float(daring) * kSlide.free_man_per_daring + kSlide.free_man_base);
+  return who <= 21 && side == uint32_t(who >= 11);
+}
+// (self, point, carrier, daring) -> whether he slides
+void AskSlidesNow(PesState& s) {
+  constexpr uint64_t kBelow = 0x148;  // seven registers and 0x110 bytes
+  const uint64_t self = s.gpr[RCX], point = s.gpr[RDX];
+  const uint32_t carrier = uint32_t(s.gpr[R8]);
+  const int32_t daring = int32_t(s.gpr[R9]);
+  s.gpr[RSP] -= kBelow;
+  const bool slides = SlidesNow(s, self, point, carrier, daring);
+  s.gpr[RSP] += kBelow;
+  s.gpr[RAX] = slides;
+}
+
 }  // namespace
 
 PES_REPLACE_ANSWERS(140697560, FindPointToCover, 8, {s.gpr[RCX], sizeof(PointToCover)})
 PES_REPLACE_ANSWERS(140A51D50, AskWayIsOpen, 1)
 PES_REPLACE_ANSWERS(140A50E00, AskManToGoFor, 4)
+PES_REPLACE_ANSWERS(140972870, AskSlidesNow, 1)
 PES_REPLACE(1405BEBD0, AskBallToMeet, {s.gpr[R9], sizeof(Vec3)}, {s.rd(s.gpr[RSP] + 0x30, 8), 1})
