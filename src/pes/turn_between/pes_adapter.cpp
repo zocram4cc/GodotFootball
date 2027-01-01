@@ -2,6 +2,7 @@
 #include <cstdint>
 
 #include "../pes_replace.hpp"
+#include "../team_shape.hpp"
 #include "turn.hpp"
 
 namespace {

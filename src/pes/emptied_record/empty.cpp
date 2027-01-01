@@ -1,5 +1,7 @@
 #include "empty.hpp"
 
+#include <initializer_list>
+
 namespace pes::emptied_record {
 
 void Empty(Asks& ask, const Numbers& numbers) {
