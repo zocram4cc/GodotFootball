@@ -172,6 +172,7 @@ if(_pes_frame_layer)
       src/pes/holder_race/pes_adapter.cpp
       src/pes/take_refused/pes_adapter.cpp
       src/pes/zone_past_line/pes_adapter.cpp
+      src/pes/level_with_mate/pes_adapter.cpp
       src/pes/carrier_keeper_clear/pes_adapter.cpp
       src/pes/carrier_keeper_short/pes_adapter.cpp
       src/pes/carrier_keeper_pass/pes_adapter.cpp
