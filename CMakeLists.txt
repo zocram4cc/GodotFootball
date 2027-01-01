@@ -286,6 +286,7 @@ if(_pes_frame_layer)
       src/pes/goal_get/lurker_adapter.cpp
       src/pes/crossing_restart/pes_adapter.cpp
       src/pes/carrier_think/plain_command_adapter.cpp
+      src/pes/restart_part/pes_adapter.cpp
       src/pes/diagonal_run/diagonal.cpp
       src/pes/diagonal_run/search.cpp
       src/pes/diagonal_run/tests.cpp
