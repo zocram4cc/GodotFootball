@@ -30,7 +30,7 @@ class PesMatch final : public pes::position_rating::Match {
   float Level(uint32_t position) override { return float(uint16_t(Ask<uint32_t>(pes_fn_1408C7580, info_, position))); }
   bool FullAt(uint32_t position) override { return Ask<bool>(pes_fn_1408CB190, name_, position); }
   bool PartAt(uint32_t position) override { return Ask<bool>(pes_fn_1408CB0E0, name_, position); }
-  bool Has8CAFA0(uint32_t position) override { return Ask<bool>(pes_fn_1408CAFA0, name_, position); }
+  uint8_t Has8CAFA0(uint32_t position) override { return Ask<uint8_t>(pes_fn_1408CAFA0, name_, position); }
   bool Flag26() override { return (At<uint32_t>(name_ + 0x40) >> 26 & 1) != 0; }
   int MatchKind1168() override {
     return At<int32_t>(At<uint64_t>(At<uint64_t>(pes::carrier::kMatchMain) + pes::carrier::kMainMatch) + kMatchKind);

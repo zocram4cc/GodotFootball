@@ -17,7 +17,7 @@ class Match {
   virtual float Level(uint32_t position) = 0;    // 0x1408C7580 of his record, OPEN
   virtual bool FullAt(uint32_t position) = 0;    // 0x1408CB190
   virtual bool PartAt(uint32_t position) = 0;    // 0x1408CB0E0
-  virtual bool Has8CAFA0(uint32_t position) = 0;  // 0x1408CAFA0, OPEN
+  virtual uint8_t Has8CAFA0(uint32_t position) = 0;  // 0x1408CAFA0, OPEN; kept as it comes
   virtual bool Flag26() = 0;                     // bit 26 of the record's +0x40, OPEN
   virtual int MatchKind1168() = 0;               // the match's +0x1168, OPEN
 
