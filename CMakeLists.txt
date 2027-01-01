@@ -192,6 +192,7 @@ if(_pes_frame_layer)
       src/pes/ball_nearest/pes_adapter.cpp
       src/pes/brain_restart/pes_adapter.cpp
       src/pes/order_makers/pes_adapter.cpp
+      src/pes/path_step/pes_adapter.cpp
       src/pes/carrier_keeper_clear/pes_adapter.cpp
       src/pes/carrier_keeper_short/pes_adapter.cpp
       src/pes/carrier_keeper_pass/pes_adapter.cpp
