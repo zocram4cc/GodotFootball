@@ -27,6 +27,12 @@ struct Found {
   int32_t man;
   float across;  // from the side of the pitch the team counts from
 };
+// What 0x140A79640 sorts, one block of 0xC8 bytes: it reads the counts
+struct Rows {
+  Found of[2][kTeamSize];
+  uint8_t count[2], rank[kPlayers];
+};
+static_assert(sizeof(Rows) == 0xC8);
 uint64_t Address(const void* it) { return reinterpret_cast<uint64_t>(it); }
 
 bool Anew(PesState& s, uint64_t at, MenByLines& out, uint32_t& mask) {
@@ -41,10 +47,10 @@ bool Anew(PesState& s, uint64_t at, MenByLines& out, uint32_t& mask) {
   const uint8_t way = At<uint8_t>(shape.team + 0x254);
   const uint8_t back = pes::CallFromPesFrame<uint8_t>(s, pes_fn_14063FA70, team, shape.match, shape.team + 0xC48, 0);
 
-  Found found[2][kTeamSize];
-  for (auto& row : found)
+  Rows rows{};
+  for (auto& row : rows.of)
     for (Found& f : row) f = {kNobody, 0.0f};
-  uint8_t in_row[2] = {0, 0};
+  for (uint8_t& r : rows.rank) r = 10;
   uint8_t count = 0;
   float edge = At<float>(shape.pitch + 4);
   if (int8_t(way) >= 1) edge = -edge;
@@ -66,15 +72,15 @@ bool Anew(PesState& s, uint64_t at, MenByLines& out, uint32_t& mask) {
     ++count;
     mask |= 1u << (k & 31);
     const int row = m >= kTeamSize ? 1 : 0;
-    found[row][in_row[row]] = {m, std::fabs(At<float>(body + 0x564) - edge)};
-    ++in_row[row];
+    rows.of[row][rows.count[row]] = {m, std::fabs(At<float>(body + 0x564) - edge)};
+    ++rows.count[row];
   }
   if (count >= back) return false;
-  pes::CallFromPesFrame(s, pes_fn_140A79640, Address(found), 0);
+  pes::CallFromPesFrame(s, pes_fn_140A79640, Address(&rows), 0);
 
   pes::shape::MenOfALine& defenders = out.line[pes::shape::kDefenders];
   for (uint8_t j = 0;; ++j) {
-    const Found& f = team < 2 && j < kTeamSize ? found[team][j] : found[0][0];
+    const Found& f = team < 2 && j < kTeamSize ? rows.of[team][j] : rows.of[0][0];
     if (uint32_t(f.man) >= kPlayers) break;
     const int place = f.man % kTeamSize;
     auto& man = defenders.man[j];
