@@ -55,7 +55,7 @@ bool CounterStateForbids(Match& m, uint32_t man) {
   return m.IsDefensiveFullBack(man) ? m.CounterState() != 2 : m.CounterState() == 0;
 }
 
-// Two mates already where he would go: on his side of the pitch, level with him or ahead.
+// A mate already where he would go: on his side of the pitch, level with him or ahead.
 bool AMateIsAlreadyThere(Match& m, uint32_t man, uint32_t on_ball, float across, bool false_full_back, const Numbers& n) {
   for (int k = 0; k < int(kTeamSize); ++k) {
     const uint32_t mate = uint32_t((m.Side() != 0 ? kTeamSize : 0) + k);
@@ -231,7 +231,8 @@ bool MustStop(Match& m, uint32_t man, const Numbers& n) {
   const uint32_t on_ball = m.OurPasser();
   if (on_ball >= kPlayers) return false;
   const uint32_t number = NumberOf(man);
-  const bool overlapping = m.Order(number) == kOverlapOrder  /* a man PES cannot name reads as the first */;
+  // a man PES cannot name reads as the first
+  const bool overlapping = m.Order(number) == kOverlapOrder;
   const bool urged = IsUrgedOn(m, man, overlapping, n);
   if (overlapping && m.NoteTimed(number) != 0) {
     if (uint32_t(m.RunAge(man)) > uint32_t(m.Fps() * n.long_in) && TheBallIsOnTheOtherSide(m, man, on_ball, n)) return true;

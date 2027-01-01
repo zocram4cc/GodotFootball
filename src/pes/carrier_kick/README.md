@@ -4,7 +4,7 @@ While his kick is under way the man at the ball thinks of nothing else ([carrier
 `0x14210DD60`):
 
 1. **Break it off?** When a flag says he may, and PES finds a reason (`0x142110840`, translated), he carries the ball the way he moves instead.
-2. **Change it.** Far up the pitch, in a long pass's motion, having chosen a cross or a long ball: if a through pass into space has come up
+2. **Change it.** With the ball in the other half, in a long pass's motion, having chosen a cross or a long ball: if a through pass into space has come up
    meanwhile (and is old enough to act on), he plays that instead.
 3. Else the kick goes on by itself: no command.
 

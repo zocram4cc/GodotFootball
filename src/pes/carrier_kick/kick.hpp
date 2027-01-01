@@ -10,7 +10,7 @@ void GoThroughWithTheKick(Man& he) {
   if (he.MayBreakOffNow() && he.FindsReasonToBreakOff()) he.CarryTheBallInstead();
   else he.KeepKicking();
 
-  // A long kick far up: a through pass that has come up meanwhile is played instead.
+  // A long kick in the other half: a through pass that has come up meanwhile is played instead.
   if (he.IsUpThePitch() && he.IsInALongKick() && he.ChoseACrossOrALongBall() && he.SeesAThroughPassNow()) {
     he.PlayItInstead();
   } else if (!he.HasBrokenOff()) {
