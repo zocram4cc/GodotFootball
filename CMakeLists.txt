@@ -230,6 +230,7 @@ if(_pes_frame_layer)
       src/pes/partner_alongside/pes_adapter.cpp
       src/pes/far_side_run/pes_adapter.cpp
       src/pes/thought_command/pes_adapter.cpp
+      src/pes/long_ball_loose/pes_adapter.cpp
       src/pes/counter_named/pes_adapter.cpp
       src/pes/counter_run/pes_adapter.cpp
       src/pes/second_line_run/pes_adapter.cpp
