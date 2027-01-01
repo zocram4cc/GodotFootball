@@ -147,6 +147,8 @@ if(_pes_frame_layer)
       src/pes/run_beside/pes_adapter.cpp
       src/pes/run_for_place/run.cpp
       src/pes/run_for_place/pes_adapter.cpp
+      src/pes/gap_pass/gap.cpp
+      src/pes/gap_pass/pes_adapter.cpp
       src/pes/footwork/style.cpp
       src/pes/player_skills/pes_adapter.cpp
       src/pes/cutscenes/pes_adapter.cpp
