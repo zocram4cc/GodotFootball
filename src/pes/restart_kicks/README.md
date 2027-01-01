@@ -17,4 +17,4 @@ The choosers they ask (who the pass goes to) are still translated.
 
 ## Proof
 
-Not proven yet; see `HANDOVER.md`.
+UNPROVEN: not built, not compared.

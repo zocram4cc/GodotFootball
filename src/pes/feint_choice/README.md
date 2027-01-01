@@ -4,4 +4,4 @@ Called by [carrier_feint](../carrier_feint/README.md). `0x14212C0F0`: he looks f
 motion allows it and an opponent is within 10. `0x14212CB30`: tries up to four ways of building one (still translated), the first
 that answers wins.
 
-Proof: not proven yet.
+UNPROVEN: not built, not compared.
