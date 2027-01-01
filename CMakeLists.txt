@@ -216,6 +216,8 @@ if(_pes_frame_layer)
       src/pes/overlap_run/overlap.cpp
       src/pes/post_play_run/pes_adapter.cpp
       src/pes/post_play_run/post_play.cpp
+      src/pes/man_plans_clear/clear.cpp
+      src/pes/man_plans_clear/pes_adapter.cpp
       src/pes/reach_time/pes_adapter.cpp
       src/pes/room_grade/pes_adapter.cpp
       src/pes/brain_gate/gate.cpp
