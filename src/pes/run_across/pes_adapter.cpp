@@ -42,12 +42,12 @@ class WayAcross {
       if (0 > bearing) bearing += 6.2831855f;
       bearing *= 57.295776f;
     }
-    if (!(kPes.along_our_way <= Off(heading, bearing))) return true;
+    if (kPes.along_our_way > Off(heading, bearing)) return true;
 
     const uint64_t analysis = At<uint64_t>(teams_ + kTeamsAnalysis);
     const float ball_z = At<float>(analysis + kAnalysisBallAcross);
     if (SameSide(ball_z, place_.z, ahead_z)) return true;
-    if (!(std::abs(other_.z - ball_z) <= std::abs(place_.z - ball_z))) return true;
+    if (std::abs(other_.z - ball_z) > std::abs(place_.z - ball_z)) return true;
     return NobodyIsInTheWay(heading, analysis);
   }
 
@@ -87,7 +87,7 @@ class WayAcross {
       const float to_him = Ask<float>(pes_fn_140439EF0, my + kPlace, his + kPlace);
       const float his_off = Off(heading, to_him);
       if (Off(heading, to_place) > his_off) continue;
-      if (Off(to_place, to_him) <= kPes.covers) return false;
+      if (!(Off(to_place, to_him) > kPes.covers)) return false;
     }
     return true;
   }
