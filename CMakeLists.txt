@@ -259,6 +259,8 @@ if(_pes_frame_layer)
       src/pes/action_correction/correct.cpp
       src/pes/action_correction/pes_adapter.cpp
       src/pes/group_code/pes_adapter.cpp
+      src/pes/foul_chance/chance.cpp
+      src/pes/foul_chance/pes_adapter.cpp
       src/pes/keeper_rush/rush.cpp
       src/pes/keeper_rush/pes_adapter.cpp
       src/pes/defender_press/press.cpp
