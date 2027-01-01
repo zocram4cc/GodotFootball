@@ -1,0 +1,121 @@
+// Between PES's match and rules.hpp. Each rule is (the match's AI, the man, ...) -> whether, and writes nothing but its own stack.
+#include <cmath>
+#include <cstdint>
+
+#include "../defence_memory.hpp"
+#include "../pes_replace.hpp"
+#include "../runs/memory.hpp"
+#include "../touch_memory.hpp"
+#include "numbers.hpp"
+#include "rules.hpp"
+
+#define PES_FUNCTIONS(X)                                                                                                             \
+  X(140A627E0) X(140439EF0) X(14043A0A0) X(1404C8EA0) X(1405A7D10) X(14068BD90) X(140A48A30) X(140A76240) X(140A4D2C0) X(140596C30) X(1404587B0) X(1405A4830)  \
+  X(140A4C9A0) X(140A6C6D0) X(141E532D0)
+#define DECLARE(va) void pes_fn_##va(PesState& s);
+PES_FUNCTIONS(DECLARE)
+#undef DECLARE
+#undef PES_FUNCTIONS
+
+namespace {
+
+using pes::At;
+using pes::CallFromPesFrame;
+using pes::stop_first::Vec3;
+using pes::touch::AddressOf;
+using pes::touch::Main;
+
+enum { RAX = 0, RCX = 1, RDX = 2, RSP = 4, R8 = 8, R9 = 9 };
+
+constexpr uint64_t kFrame = 0x200, kPlaceAt = 0x60, kVectorAt = 0x80;  // what is handed to PES's functions lies in it
+constexpr uint64_t kCoachsWords = 0xB748, kCoachsZone = 0xB824, kStaysInside = 0xB6F6;  // of a team
+constexpr float kSlowest_m_s = pes::stop_first::kNumbers.walking_kmh_in_m_s;
+constexpr uint64_t kKickHeading = 0x11C;  // of what a man's body does
+constexpr uint64_t kAskedMotion = 0x14, kAskedTarget = 0x1C, kPassTarget = 0x1490, kAfterPass = 0x1494;  // of his info
+
+class Memory : public pes::stop_first::Match {
+ public:
+  Memory(PesState& s, uint64_t teams, uint32_t man) : s_(s), teams_(teams), man_(man), analysis_(At<uint64_t>(teams + pes::touch::kTeamsAnalysis)) {}
+
+  uint32_t Man() const override { return man_; }
+  uint32_t ManOnTheBall() override { return Ask<uint32_t>(pes_fn_140A627E0, teams_, 0); }
+  uint32_t PassedTo() override { return At<uint32_t>(analysis_ + pes::touch::kAnalysisPassedTo); }
+  Vec3 Ball() override { return At<Vec3>(analysis_ + pes::touch::kAnalysisBall); }
+  Vec3 Position(uint32_t player) override { return MotionOf(player).at; }
+  float Facing(uint32_t player) override { return MotionOf(player).facing; }
+  float BearingFromBall(uint32_t to) override {
+    return Ask<float>(pes_fn_140439EF0, analysis_ + pes::touch::kAnalysisBall, AddressOf(MotionOf(to).at));
+  }
+  float Turn(float from, float to) override { return Ask<float>(pes_fn_14043A0A0, from, to); }
+  float BearingBetween(uint32_t from, uint32_t to) override {
+    return At<float>(analysis_ + pes::touch::kAnalysisBearings + (uint64_t(from) * pes::touch::kPlayers + to) * 4);
+  }
+  float DistanceSquared(uint32_t a, uint32_t b) override { return Ask<float>(pes_fn_1404C8EA0, analysis_, a, b); }
+  uint32_t Nearest(int side, int at) override {
+    return At<pes::touch::Ranking>(analysis_ + pes::touch::kAnalysisNearest).men[side][at].number;
+  }
+  int Action(uint32_t player) override { return pes::touch::DoingOf(s_, player).action; }
+  float KickHeading(uint32_t player) override { return At<float>(AddressOf(pes::touch::DoingOf(s_, player)) + kKickHeading); }
+  Passing PassOf(uint32_t player, pes::stop_first::Match::Asked* asked) override {
+    const uint64_t info = pes::touch::InfoOf(s_, player);
+    *asked = {At<int32_t>(info + kAskedMotion), At<uint32_t>(info + kAskedTarget)};
+    return {At<uint32_t>(info + kPassTarget), At<int32_t>(info + kAfterPass)};
+  }
+
+  int CoachsWord(int number) override { return At<int32_t>(Team() + kCoachsWords + uint64_t(int64_t(number)) * 4); }
+  int CoachsZone() override { return At<int32_t>(Team() + kCoachsZone); }
+  int ZoneOfHisPlace() override { return Zone(AddressOf(MotionOf(man_).at)); }
+  int ZoneOfHisAim() override { return Zone(Ask<uint64_t>(pes_fn_140A76240, AddressOf(MotionOf(man_)))); }
+  float PlannedZ(uint32_t player) override {
+    Ask<void>(pes_fn_140596C30, Slot(kPlaceAt), teams_, player);
+    return At<Vec3>(Slot(kPlaceAt)).z;
+  }
+  bool StaysInsideTheBall() override { return At<uint8_t>(Team() + kStaysInside) != 0; }
+  int IndexInSide() override { return Ask<int32_t>(pes_fn_1404587B0, man_); }
+  bool CanTakePart(uint32_t player) override { return Ask<bool>(pes_fn_1405A4830, teams_, player, uint8_t{0}, uint8_t{1}); }
+  bool IsBeyond(float margin) override { return Ask<bool>(pes_fn_140A4C9A0, teams_, man_, margin); }
+  float SpeedSquaredRoot() override {
+    const pes::touch::Motion& motion = MotionOf(man_);
+    const float per_tick = kSlowest_m_s / FramesPerSecond();
+    const Vec3& v = At<Vec3>(Ask<uint64_t>(pes_fn_140A6C6D0, AddressOf(motion), Slot(kVectorAt), per_tick));
+    return std::sqrt(v.y * v.y + v.x * v.x + v.z * v.z);
+  }
+  float FramesPerSecond() override { return Ask<float>(pes_fn_141E532D0); }
+
+ private:
+  uint64_t Team() { return pes::touch::TeamOf(s_, man_ >= pes::stop_first::kTeamSize && man_ < pes::stop_first::kPlayers); }
+  uint64_t Slot(uint64_t at) { return s_.gpr[RSP] + at; }
+  int Zone(uint64_t point) { return Ask<int32_t>(pes_fn_140A4D2C0, teams_, point, uint8_t(At<uint8_t>(Team() + pes::touch::kTeamForward))); }
+  template <class R = bool, class... A>
+  R Ask(void (*fn)(PesState&), A... args) { return CallFromPesFrame<R>(s_, fn, args...); }
+  const pes::touch::Motion& MotionOf(uint32_t player) { return pes::touch::MotionOf(s_, player); }
+
+  PesState& s_;
+  const uint64_t teams_;
+  const uint32_t man_;
+  const uint64_t analysis_;
+};
+
+// A rule run as PES's function: arguments out of the registers first, then a stack of its own.
+template <class Rule>
+void Answer(PesState& s, Rule rule) {
+  const uint64_t teams = s.gpr[RCX], entry = s.gpr[RSP];
+  const uint32_t man = uint32_t(s.gpr[RDX]);
+  s.gpr[RSP] = entry - kFrame;
+  Memory match(s, teams, man);
+  const bool yes = rule(match);
+  s.gpr[RSP] = entry;
+  s.gpr[RAX] = yes;
+}
+void PassGoesToHim(PesState& s) {
+  const bool or_a_look = uint8_t(s.gpr[R8]) != 0;
+  Answer(s, [&](Memory& m) { return pes::stop_first::PassGoesToHim(m, or_a_look); });
+}
+void AnotherRunsThatDepth(PesState& s) {
+  Answer(s, [](Memory& m) { return pes::stop_first::AnotherRunsThatDepth(m); });
+}
+
+}  // namespace
+
+PES_REPLACE_ANSWERS(1405A7D10, PassGoesToHim, 1)
+PES_REPLACE_ANSWERS(14068BD90, AnotherRunsThatDepth, 1)

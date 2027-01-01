@@ -1,0 +1,35 @@
+// 0x14068BD90: another runs that depth already.
+#include <cmath>
+
+#include "numbers.hpp"
+#include "rules.hpp"
+
+namespace pes::stop_first {
+
+bool AnotherRunsThatDepth(Match& match) {
+  const uint32_t man = match.Man();
+  const int side = man >= kTeamSize && man < kPlayers;
+  const int number = man < kPlayers ? int(man % kTeamSize) : 0;
+  if (match.CoachsWord(number) != kNoWord) return false;
+  const int wanted = match.CoachsZone();
+  const int stands = match.ZoneOfHisPlace(), goes = match.ZoneOfHisAim();
+  if (stands != wanted && goes != wanted) return false;
+  const float place_z = match.PlannedZ(man);
+  if (match.StaysInsideTheBall() && std::fabs(place_z) > std::fabs(match.Ball().z)) return false;
+  // PES asks the same man's word in every turn of the loop: a word for him answers no.
+  const int index = match.IndexInSide();
+  bool somebody = false;
+  for (int at = 0; at < int(kTeamSize) && !somebody; ++at) {
+    if (match.CoachsWord(index) != kNoWord) continue;
+    const uint32_t mate = uint32_t(side) * kTeamSize + uint32_t(at);
+    if (!match.CanTakePart(mate)) continue;
+    // Himself among them.
+    somebody = kNumbers.same_depth_m > std::fabs(place_z - match.PlannedZ(mate));
+  }
+  if (!somebody) return false;
+  if (!match.CanTakePart(man) || !match.IsBeyond(kNumbers.beyond_margin_m)) return true;
+  const float speed = match.SpeedSquaredRoot();
+  return kNumbers.run_metres / (match.FramesPerSecond() * kNumbers.ticks_of_the_run) * kNumbers.run_share > speed;
+}
+
+}  // namespace pes::stop_first

@@ -1,0 +1,60 @@
+// The questions, free of PES's memory. Man = 0..21; a number above 21 is nobody.
+#pragma once
+#include <cstdint>
+
+#include "../touch_memory.hpp"
+
+namespace pes::stop_first {
+
+using Vec3 = pes::touch::Vec3;
+inline constexpr uint32_t kPlayers = pes::touch::kPlayers, kTeamSize = pes::touch::kTeamSize;
+inline constexpr int kNoWord = 0x30;  // the coach says nothing to a man
+
+class Match {
+ public:
+  virtual uint32_t Man() const = 0;
+  virtual uint32_t ManOnTheBall() = 0;
+  virtual uint32_t PassedTo() = 0;
+  virtual Vec3 Ball() = 0;
+  virtual Vec3 Position(uint32_t player) = 0;
+  virtual float Facing(uint32_t player) = 0;
+  virtual float BearingFromBall(uint32_t to) = 0;  // of that man
+  virtual float Turn(float from, float to) = 0;
+  virtual float BearingBetween(uint32_t from, uint32_t to) = 0;
+  virtual float DistanceSquared(uint32_t a, uint32_t b) = 0;
+  virtual uint32_t Nearest(int side, int at) = 0;  // the side's men, nearest the ball first
+  virtual int Action(uint32_t player) = 0;         // the motion he is in
+  virtual float KickHeading(uint32_t player) = 0;
+  struct Asked {
+    int motion;
+    uint32_t target;
+  };
+  struct Passing {
+    uint32_t target;
+    int after;  // OPEN: +0x1494 of his info, 0 while the pass target holds
+  };
+  virtual Passing PassOf(uint32_t player, Asked* asked) = 0;
+
+  // Another runs that depth
+  virtual int CoachsWord(int number) = 0;       // for the man at this number of the side
+  virtual int CoachsZone() = 0;                 // OPEN: team +0xB824
+  virtual int ZoneOfHisPlace() = 0;             // of where he stands
+  virtual int ZoneOfHisAim() = 0;               // of where his motion takes him
+  virtual float PlannedZ(uint32_t player) = 0;  // z of the place 0x140596C30 gives him
+  virtual bool StaysInsideTheBall() = 0;        // team +0xB6F6
+  virtual int IndexInSide() = 0;                // 0x1404587B0
+  virtual bool CanTakePart(uint32_t player) = 0;
+  virtual bool IsBeyond(float margin) = 0;      // 0x140A4C9A0
+  virtual float SpeedSquaredRoot() = 0;         // metres a tick
+  virtual float FramesPerSecond() = 0;
+
+ protected:
+  ~Match() = default;
+};
+
+// 0x1405A7D10: is a pass going to him? With `or_a_look`, a man on the ball who faces him from near is enough.
+bool PassGoesToHim(Match& match, bool or_a_look);
+// 0x14068BD90: does another already run at the depth he would?
+bool AnotherRunsThatDepth(Match& match);
+
+}  // namespace pes::stop_first
