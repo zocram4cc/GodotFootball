@@ -1,6 +1,6 @@
 # What makes a chance run worth it
 
-Two of the searches the [chance run](../chance_run/README.md) asks are written by hand here.
+Three of the searches the [chance run](../chance_run/README.md) asks are written by hand here.
 
 ## A place on the offside line (`0x14059ED10`)
 
@@ -33,6 +33,12 @@ One man at a time. In this order, he must:
 PES also tests for a ball past the box's front beside a man it has already refused for being that far forward; that test can never be
 true and is not written.
 
+## The run in behind for a pass (`0x14059DC20`)
+
+He must be near the box, behind and beside the ball, with a marker level or ahead of him. Nine places past the offside line beside the marker are tried: one
+he can run to onside and be passed to is worth up to 100 for nearness to goal and 100 for being there before the marker, less 100 when opponents are asked about
+(bug kept: PES's lead is never below 0, so that is always taken off). The worthiest wins.
+
 ## Proof
 
-Not proven yet: see `HANDOVER.md`.
+UNPROVEN: not built, not compared.

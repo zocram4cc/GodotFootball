@@ -4,6 +4,46 @@
 
 namespace pes::chance_worth {
 
+// The run in behind for a pass (0x14059DC20).
+struct RunInNumbers {
+  float short_of_box_m = 15.0f;      // he must be no further short of the box's front than this
+  float past_box_m = 2.0f;           // and no further past it
+  float wide_inside_box_m = 5.0f;    // further inside the box's sides than this, he is "central"
+  float central_ball_across_m = 12.0f;  // a central man needs the ball this far to the side of him
+  float asked_behind_m = -6.5f;      // 0x140A4C9A0 with this (OPEN what it measures)
+  float deep_enough_m = 8.5f;        // short of the box's front
+  float ball_along_m = 15.0f;
+  float ball_across_m = 30.0f;
+  float ball_deeper_m = 3.0f;
+  float ball_reach_sq_m2 = 900.0f;
+  float marker_across_m = 10.0f;     // the marker is this near across
+  float level_with_marker_m = 1.0f;
+  float marker_open_deg = 90.0f;     // within this of the side's heading, the marker's movement is looked at
+  float marker_pace = 15.0f;         // OPEN the unit (0x1404C8DC0 converts it)
+  float marker_turned_deg = 55.0f;
+  float step_m_s = 0.69444442f;      // 2.5 km/h
+  float beyond_line_m = 5.0f;        // the places: this far past the offside line
+  float at_most_ahead_m = 8.5f;      // or this far ahead of him, when the first is further away
+  float rows_apart_m = 4.0f;
+  float places_apart_m = 3.5f;
+  int rows = 3, places_a_row = 3;
+  float not_at_marker_deg = 5.0f;    // a place in line with the marker is passed over
+  float off_heading_deg = 32.0f;     // and one nearly straight ahead
+  float turn_deg = 135.0f;           // from where he faces
+  float passer_turn_deg = 90.0f;     // from where the man with the ball faces
+  float ray_m = 200.0f;
+  float short_pass_m = 14.0f;        // further only when 0x140A50250 counts somebody
+  int opponents_looked_at = 3;       // by angle off the ball
+  float opponent_reach_deg = 60.0f, opponent_reach_m = 20.0f;
+  float late_share = 1.1f;           // the ball's time to the opponent's spot, a tenth more
+  float near_goal_m = 15.0f, far_goal_m = 60.0f;
+  float worth_of_each = 100.0f;      // of nearness to goal, of being first there, of an opponent's lead
+  float race_lost_s = 0.4f;          // he this much later than the marker: nothing for being first
+  float race_won_s = -0.2f;          // this much earlier: all of it
+  float lead_none_s = -0.5f;
+};
+inline constexpr RunInNumbers kRunIn{};
+
 struct Numbers {
   // The place on the offside line (0x14059ED10).
   uint8_t certain = 100;             // the worth of a lane one of the ways in says yes to

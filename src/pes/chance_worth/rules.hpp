@@ -39,4 +39,27 @@ inline bool Faces(float facing, float bearing) {
 
 inline float Side(float v) { return 0.0f > v ? -1.0f : 1.0f; }
 
+inline float OnCircle(float a) { return 0.0f > a ? a + 360.0f : a >= 360.0f ? a - 360.0f : a; }
+
+// 1 within `near` of the goal, 0 beyond `far`.
+inline float Nearness(float to_goal_m) {
+  if (!(kRunIn.near_goal_m < to_goal_m)) return 1.0f;
+  if (!(to_goal_m < kRunIn.far_goal_m)) return 0.0f;
+  return (to_goal_m - kRunIn.far_goal_m) / -45.0f;
+}
+
+// Who is at the place first: `behind` is his ticks less the marker's; `lost` and `won` in ticks.
+inline float First(float behind, float lost, float won) {
+  if (!(won < behind)) return 1.0f;
+  if (!(behind < lost)) return 0.0f;
+  return (behind - lost) / (won - lost);
+}
+
+// How much an opponent's lead on the ball takes off. PES's lead is never below 0, so this is all of it.
+inline float Lead(float lead, float none) {
+  if (!(none < lead)) return 0.0f;
+  if (!(lead < 0.0f)) return 1.0f;
+  return (lead - none) / (0.0f - none);
+}
+
 }  // namespace pes::chance_worth
