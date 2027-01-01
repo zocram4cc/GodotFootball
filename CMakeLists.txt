@@ -216,6 +216,8 @@ if(_pes_frame_layer)
       src/pes/overlap_run/overlap.cpp
       src/pes/post_play_run/pes_adapter.cpp
       src/pes/post_play_run/post_play.cpp
+      src/pes/runs_cross/cross.cpp
+      src/pes/runs_cross/pes_adapter.cpp
       src/pes/keeper_hands/hands.cpp
       src/pes/keeper_hands/pes_adapter.cpp
       src/pes/depth_share/pes_adapter.cpp
