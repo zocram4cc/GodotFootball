@@ -13,6 +13,7 @@
 #include "short_ball.hpp"
 #include "numbers.hpp"
 #include "support_place.hpp"
+#include "touch_history.hpp"
 #include "way_forward.hpp"
 
 // PES's functions these call.
@@ -26,7 +27,8 @@
   X(1405A4790) X(140A76240) X(140A4C720) X(140A57800) \
   X(140A43110) X(140A63950) \
   X(140A3E940) X(140A62960) X(140A58550) \
-  X(140A3B320) X(14043B870) X(141084130)
+  X(140A3B320) X(14043B870) X(141084130) \
+  X(140A62FE0) X(140A3E190) X(140A60300) X(140A60530) X(140A6CBD0) X(140A62EA0)
 #define DECLARE(va) void pes_fn_##va(PesState& s);
 PES_FUNCTIONS(DECLARE)
 #undef DECLARE
@@ -468,6 +470,105 @@ void SlotMayBeTaken(PesState& s) {
   answer(At<int32_t>(slot + kState) == 0 && At<uint8_t>(slot + kByte) == 0);
 }
 
+// (what the asker keeps: [0] the teams; a man): al. An event: +0 kind, +4 side (and with it a man's key), +0x10 frame, +0x2C, +0x50 where.
+void NeitherShotNorBackPass(PesState& s) {
+  const uint64_t asker = s.gpr[RCX];
+  const uint32_t man = uint32_t(s.gpr[RDX]);
+  constexpr uint64_t kTeamsEvents = 0xE0, kEventSide = 4, kEventFrame = 0x10, kEventFlag = 0x2C, kEventWhere = 0x50;
+  constexpr uint64_t kMatchFrame = 0x1198, kMainPitch = 0x2AA8, kPitchPost = 8, kTeamAttackByte = 0x254, kTeamRoles = 0x4C00;
+  constexpr uint64_t kDepth = 0xB8, kOlder = 0x30, kNewer = 0x20, kKey = 0xD8;
+  const uint64_t entry = s.gpr[RSP], base = entry - kDepth;
+  const auto answer = [&](bool neither) {
+    s.gpr[RSP] = entry;
+    s.gpr[RAX] = (s.gpr[RAX] & ~uint64_t{0xFF}) | uint64_t(neither);
+  };
+  s.gpr[RSP] = base;
+  const uint64_t match = At<uint64_t>(Main() + kMainMatch);
+  const uint64_t events = At<uint64_t>(At<uint64_t>(asker) + kTeamsEvents);
+  const uint32_t side = man >= 11 && man < 22 ? 1 : 0;
+  const auto event = [&](int k) { return CallFromPesFrame<uint64_t>(s, pes_fn_140A3E190, events, k); };
+
+  int first = 0;  // the newest event that is this man's matter
+  for (;; ++first) {
+    if (first == place::kEvents) return answer(true);
+    At<uint64_t>(base + kKey) = CallFromPesFrame<uint64_t>(s, pes_fn_140A62FE0, At<uint64_t>(asker), man);
+    const uint64_t e = event(first);
+    if (CallFromPesFrame<bool>(s, pes_fn_140A60300, e + kEventSide, base + kKey)) break;
+  }
+
+  int theirs = -1, struck = -1;  // the newest event of the other side's play, and the one that sent the ball off
+  bool back = false;
+  for (int k = first; k < place::kEvents; ++k) {
+    const uint64_t e = event(k);
+    if (At<int32_t>(e) == place::kKindIgnored) continue;
+    if (!CallFromPesFrame<bool>(s, pes_fn_140A60530, e + kEventSide)) continue;
+    if (At<uint32_t>(e + kEventSide) == side) {
+      if (theirs != -1) {
+        back = true;
+        break;
+      }
+      const int kind = At<int32_t>(e);
+      if (kind < 8 || kind > 13) return answer(true);
+      continue;
+    }
+    const int kind = At<int32_t>(e);
+    if (theirs == -1) theirs = k;
+    if (kind == place::kKindAfterShot) {
+      if (theirs != k) {
+        const uint32_t since = At<uint32_t>(match + kMatchFrame) - At<uint32_t>(event(theirs) + kEventFrame);
+        if (CallFromPesFrame<uint32_t>(s, pes_fn_141E532E0) < since) break;
+      }
+      struck = k;
+      break;
+    }
+    if (kind == 10 || kind == 13) {
+      if (theirs == k) theirs = -1;
+      continue;
+    }
+    if (theirs == k) struck = k;
+    break;
+  }
+  if (theirs == -1) return answer(true);
+
+  if (!back && struck != -1) {
+    // Their ball: is it on its way into his goal?
+    const uint64_t pitch = At<uint64_t>(Main() + kMainPitch);
+    const uint32_t opponents = side ^ 1;
+    const float direction = float(At<int8_t>(CallFromPesFrame<uint64_t>(s, pes_fn_140A48A30, Main(), opponents) + kTeamAttackByte));
+    const int kind = At<int32_t>(event(first));
+    if (kind <= 0) return answer(false);
+    if (kind <= 7) return answer(true);
+    if (uint32_t(kind - 10) > 3) return answer(false);
+    for (int k = struck; first < k; --k) {
+      const uint64_t older = event(k);  
+      const uint64_t newer = event(k - 1);
+      CallFromPesFrame<void>(s, pes_fn_140A6CBD0, older + kEventWhere, base + kOlder);
+      CallFromPesFrame<void>(s, pes_fn_140A6CBD0, newer + kEventWhere, base + kNewer);
+      if (k != struck) {
+        if (At<uint32_t>(newer + kEventFrame) - At<uint32_t>(older + kEventFrame) < 6) continue;
+      } else if (At<uint8_t>(older + kEventFlag) != 0)
+        continue;
+      const Vec3& from = At<Vec3>(base + kOlder);
+      const Vec3& to = At<Vec3>(base + kNewer);
+      if (place::MissesTheGoal(to.x, to.z, from.x, from.z, direction, At<float>(pitch), At<float>(pitch + kPitchPost))) return answer(true);
+    }
+    return answer(false);
+  }
+
+  // A ball back: only to the goalkeeper, within a second.
+  const uint32_t second = CallFromPesFrame<uint32_t>(s, pes_fn_141E532E0);
+  const uint64_t of_theirs = event(theirs);
+  const uint64_t of_first = event(first);
+  if (second < At<uint32_t>(of_first + kEventFrame) - At<uint32_t>(of_theirs + kEventFrame)) return answer(true);
+  const uint64_t team = CallFromPesFrame<uint64_t>(s, pes_fn_140A48A30, Main(), side);
+  const uint64_t newest = event(0);
+  const uint32_t holder = CallFromPesFrame<uint32_t>(s, pes_fn_140A62EA0, At<uint64_t>(asker), At<uint64_t>(newest + kEventSide));
+  if (holder > 21) return answer(true);
+  if (At<int32_t>(team + kTeamRoles + 4 * (holder % kTeamSize)) != 0 || theirs != 1) return answer(true);
+  const int kind = At<int32_t>(newest);
+  answer(!(kind == 8 || kind == 10));
+}
+
 }  // namespace
 
 PES_REPLACE_ANSWERS_A_FLOAT(140A716C0, ReadMap)
@@ -485,3 +586,4 @@ PES_REPLACE_ANSWERS(140644650, OpenWayAhead, 1)
 PES_REPLACE_ANSWERS(142134A40, AimInTheGoal, 8, {s.gpr[RDX], 12})
 PES_REPLACE_ANSWERS(140A54220, AfterTheEvent, 1)
 PES_REPLACE_ANSWERS(140A3AC20, SlotMayBeTaken, 1)
+PES_REPLACE_ANSWERS(14050D8C0, NeitherShotNorBackPass, 1)
