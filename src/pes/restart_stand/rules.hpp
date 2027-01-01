@@ -22,7 +22,5 @@ inline GroundPoint PlaceByTheSpot(bool the_named_man, float spot_x, float spot_z
   return {x, 0, z};
 }
 
-// A pad's man (kinds 2 to 5 of 0x140A60F00) is not turned by the pad while it is him it holds; with any other kind he is.
-inline bool PadKindAsksWhom(int kind) { return kind >= 2 && kind <= 5; }
 
 }  // namespace pes::restart_stand
