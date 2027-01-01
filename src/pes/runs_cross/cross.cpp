@@ -38,14 +38,14 @@ Found DoTheyMeet(Match& m, Vec3& at, const Numbers& n) {
   int leg = 0;
   for (int i = 0; i < points - 1; ++i) {
     Leg mine{};
-    if (!LegAt(m, kOne, i, leg, mine)) return {};
+    if (!LegAt(m, kOne, i, leg, mine)) return found;
     m.Copy(kOther);
     const int others = m.Points(kOther);
     float before_other = 0.0f;
     int other_leg = 0;
     for (int j = 0; j < others - 1; ++j) {
       Leg his{};
-      if (!LegAt(m, kOther, j, other_leg, his)) return {};
+      if (!LegAt(m, kOther, j, other_leg, his)) return found;
       if (m.Crossing(mine.from, mine.to, his.from, his.to, at)) {
         const float one = Flat(mine.from, at) / mine.speed + before, other = Flat(his.from, at) / his.speed + before_other;
         found.crossed = true;
