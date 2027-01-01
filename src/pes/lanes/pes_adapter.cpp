@@ -3,9 +3,11 @@
 
 #include "../pes_call.hpp"
 #include "../pes_replace.hpp"
+#include "along_path.hpp"
 #include "callees.hpp"
 #include "cut_the_ball.hpp"
 #include "men_in_the_way.hpp"
+#include "pitch_parts.hpp"
 
 namespace {
 

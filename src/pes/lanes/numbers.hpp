@@ -25,6 +25,13 @@ struct Numbers {
   float run_scale = 100.0f;             // OPEN
   float body_m = 0.6f;                  // m: added to what he covers
   float surely_cuts_m = 0.5f;           // m off the way: this close he cuts however short the time
+
+  // Where a run along a path ends up (along_path.hpp).
+  float standing_km_h = 1.0f;           // km/h: a pace not above this goes nowhere
+
+  // Which parts of the pitch a place lies in (pitch_parts.hpp).
+  float channel_depth_m = 8.0f;         // m before the penalty area's front line: where the deep part of a flank begins
+  float flank_from_m = 12.0f;           // m from the halfway line: where the flank short of that begins
 };
 inline constexpr Numbers kNumbers{};
 
