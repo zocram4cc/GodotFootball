@@ -39,3 +39,201 @@ MADE_UP(1405FCDA0) { c.Call(Numbered(c), Word(c, int32_t(c.Int(0, kOfATeam - 1))
 MADE_UP(1405FD640) { c.Call(Numbered(c), Word(c, int32_t(c.Int(0, kOfATeam - 1))), Word(c, int32_t(c.Int(0, kOfATeam - 1))), c.Int(0, 100)); }
 MADE_UP(1405FD950) { c.Call(Numbered(c), Word(c, int32_t(c.Int(0, kOfATeam - 1)))); }
 MADE_UP(1405FDA20) { c.Call(Numbered(c), Word(c, int32_t(c.Int(0, kOfATeam - 1))), c.Int(0, 100)); }
+
+// ---- Pure memory: made up between two frames ----
+namespace {
+
+constexpr int kMen = 22;
+
+// A list of four-byte numbers with its count in front and a byte for each number that says where it was put (-1: nowhere).
+uint64_t NumberList(Case& c) {
+  const uint64_t list = c.Room(0x40, 0xFF);
+  const int held = int(c.Int(0, 6));
+  c.Poke(list, int32_t(held));
+  for (int number = 1; number <= 8; ++number)
+    if (c.Chance(0.4)) c.Poke(list + 0x2C + number, int8_t(c.Int(0, held)));
+  return list;
+}
+// Entries (man, value) in falling or rising order, ties among them.
+uint64_t Ranked(Case& c, int count, bool rising) {
+  const uint64_t entries = c.Room(8 * 64, 0);
+  float value = float(c.Int(0, 3));
+  for (int i = 0; i < count; ++i) {
+    c.Poke(entries + 8 * i, uint32_t(c.Int(0, kMen - 1)));
+    c.Poke(entries + 8 * i + 4, value);
+    value += float(c.Int(0, 2)) * (rising ? 1.0f : -1.0f);
+  }
+  return entries;
+}
+// A made-up body of a man, as far as its place goes.
+uint64_t Placed(Case& c) {
+  const uint64_t body = c.Room(0x600, 0);
+  c.Poke(body + 0x55C, c.Float(-55, 55));
+  c.Poke(body + 0x564, c.Float(-34, 34));
+  return body;
+}
+
+}  // namespace
+
+MADE_UP(1405FE590) { c.Call(NumberList(c)); }
+MADE_UP(1405FE5E0) { c.Call(NumberList(c), c.Int(0, 25)); }
+MADE_UP(1405ED220) {
+  const uint64_t context = c.Room(0x120, 0), record = c.Room(0x7C00, 0), analysis = c.Room(0x80, 0), team = c.Room(0x260, 0);
+  c.Poke(context + 0x10, team);
+  c.Poke(context + 0x20, analysis);
+  c.Poke(context + 0x110, uint32_t(c.Int(0, 2)));
+  c.Poke(team + 0x254, int8_t(c.One<int>({-1, 1})));
+  c.Poke(analysis + 0x38, c.Float(-55, 55));
+  c.Poke(analysis + 20 + 0x38, c.Float(-55, 55));
+  c.Poke(record + 0x7B50, c.Float(-60, 60));
+  c.Call(context, record);
+}
+MADE_UP(1405CBFA0) {
+  const uint64_t way = c.Room(16, 0);
+  c.Poke(way, c.Float(0, 360));
+  const uint64_t body = c.Chance(0.05) ? 0 : Placed(c);
+  // The other man is the match's own where there is one: the callee asks him where he is going.
+  c.Call(c.Room(16), way, body, uint64_t(0), c.Room(16));
+}
+MADE_UP(140A78640) {
+  const int a = int(c.Int(0, 12)), b = int(c.Int(0, 12));
+  const uint64_t first = Ranked(c, a, false), second = Ranked(c, b, false), out = c.Room(8 * 64);
+  c.Call(first, first + 8 * a, second, second + 8 * b, out, c.Int(0, 100), c.Int(0, 1));
+}
+MADE_UP(140A78700) {
+  const int a = int(c.Int(0, 12)), b = int(c.Int(0, 12));
+  const uint64_t first = Ranked(c, a, false), second = Ranked(c, b, false), out = c.Room(8 * 64);
+  const uint64_t list = c.Room(0x20, 0), appender = c.Room(8);
+  c.Poke(list + 8, out);
+  c.Poke(list + 16, out + 8 * c.Int(0, 30));
+  c.Poke(appender, list);
+  c.Call(out, first, first + 8 * a, second, second + 8 * b, appender, uint64_t(0), c.Int(0, 1));
+}
+
+// ---- Where the match has the objects: hooked on the caller, with its arguments ----
+
+// A lone man's post play: (context, man).
+MADE_UP_AT(14061F8B0, 14061F940) { c.Call(c.Arg(1), c.Chance(0.5) ? c.Arg(2) : uint64_t(c.Int(0, 21))); }
+MADE_UP_AT(14061FA40, 14061F940) { c.Call(c.Arg(1), c.Arg(2), c.Arg(3)); }
+MADE_UP_AT(140620CA0, 14061F940) { c.Call(c.Arg(1), c.Arg(2), c.Arg(3)); }
+MADE_UP_AT(1406210E0, 14061F940) { c.Call(c.Arg(1), c.Arg(2), c.Arg(3)); }
+
+// How far a marker follows at a free kick and at a throw-in: the restart of the match is set first.
+MADE_UP_AT(1406213B0, 1406216A0) {
+  const uint64_t match = At<uint64_t>(c.Main() + 0x270), rate = c.Room(8);
+  if (c.Chance(0.9)) c.Poke(match + 0x1554, int32_t(5));
+  c.Poke(rate, c.Float(0, 100));
+  c.Call(c.Arg(2), At<uint32_t>(c.Arg(4)), At<uint32_t>(c.Arg(5)), rate);
+}
+MADE_UP_AT(140621550, 1406216A0) {
+  const uint64_t match = At<uint64_t>(c.Main() + 0x270), rate = c.Room(8);
+  if (c.Chance(0.9)) c.Poke(match + 0x1554, int32_t(2));
+  if (c.Chance(0.7)) {
+    c.Poke(match + 0x155C, c.Float(-55, 55));
+    c.Poke(match + 0x1564, c.Float(-34, 34));
+  }
+  c.Poke(rate, c.Float(0, 100));
+  c.Call(c.Arg(2), c.Arg(5), rate);
+}
+MADE_UP_AT(14062ADE0, 14062ACF0) { c.Call(c.Arg(1), c.Int(0, 1)); }
+
+// The back line's steps. What they are asked lies on the caller's stack, so it is made up: empty, or small numbers.
+namespace {
+uint64_t LineAsked(Case& c) {
+  const uint64_t asked = c.Room(0x100, 0);
+  for (int at = 0; at < 0x60; at += 4)
+    if (c.Chance(0.5)) c.Poke(asked + at, c.Float(-40, 40));
+  return asked;
+}
+}  // namespace
+MADE_UP_AT(14062D150, 1406315B0) { c.Call(c.Arg(2), LineAsked(c), c.Int(0, 2)); }
+MADE_UP_AT(14062F8C0, 1406315B0) { c.Call(c.Arg(2), LineAsked(c), c.Int(0, 1)); }
+MADE_UP_AT(140631B60, 1406315B0) { c.Call(c.Arg(2), LineAsked(c), c.Arg(1)); }
+MADE_UP_AT(14062EDC0, 1406315B0) { c.Call(c.Arg(2), LineAsked(c)); }
+MADE_UP_AT(14062FF60, 1406315B0) { c.Call(c.Arg(2), LineAsked(c), c.Int(0, 5)); }
+MADE_UP_AT(140630780, 1406315B0) {
+  const uint64_t list = c.Room(0x100, 0);
+  c.Call(c.Arg(2), LineAsked(c), c.Int(0, 10), c.Int(0, 21), list);
+}
+
+// Partners of a run: (context, record, man ...) as 0x140634470 has them.
+MADE_UP_AT(140632780, 140634470) { c.Call(c.Arg(2), c.Arg(3), At<uint32_t>(c.Arg(1) + 4), At<uint32_t>(c.Arg(1)), c.Int(0, 6)); }
+MADE_UP_AT(140632850, 140634470) { c.Call(c.Arg(2), c.Arg(3), c.Int(0, 21)); }
+MADE_UP_AT(140633350, 140634470) { c.Call(c.Arg(2), c.Arg(3), c.Int(0, 21), c.Int(0, 3)); }
+
+// The bench: a keeper brought on, and the side thrown forward.
+MADE_UP_AT(140523A10, 140521090) { c.Call(c.Arg(1)); }
+MADE_UP_AT(1405242A0, 140521090) { c.Call(c.Arg(1)); }
+MADE_UP_AT(140520DE0, 140521090) { c.Call(c.Arg(1)); }
+
+MADE_UP_AT(140687FB0, 140682770) { c.Call(c.Arg(1), c.Arg(2), c.Room(0x100, 0)); }
+MADE_UP_AT(1409266E0, 140926B00) { c.Call(c.Arg(1), c.Arg(2), c.Arg(4)); }
+MADE_UP_AT(140A4F520, 140600E40) {
+  const uint64_t table = c.Room(0x400, 0);
+  for (int at = 0; at < 0x400; at += 4)
+    if (c.Chance(0.5)) c.Poke(table + at, int32_t(c.Int(0, 60)));
+  c.Call(c.Arg(2), table, c.Arg(4), c.Int(0, 60), c.Int(0, 1));
+}
+MADE_UP_AT(140A6B1F0, 140927D50) { c.Call(At<uint64_t>(c.Main() + 0x400), c.Int(0, 21)); }
+MADE_UP_AT(140A6BA90, 14044CE80) { c.Call(At<uint32_t>(c.Arg(1) + 0x27C0)); }
+MADE_UP_AT(1405B8000, 1405B7470) {
+  c.Call(c.Arg(1), c.Room(0x100, 0), c.Arg(3), c.Int(0, 21), c.Int(0, 40), c.Int(0, 1), c.Int(0, 1), c.Int(0, 255));
+}
+MADE_UP_AT(1405BBD70, 1405BC1F0) { c.Call(c.Arg(3)); }
+MADE_UP_AT(1421112C0, 1421111B0) { c.Call(c.Arg(1), c.Arg(2)); }
+MADE_UP_AT(142113390, 142112A50) {
+  c.Call(c.Arg(1), c.Arg(2), c.Arg(3), c.Room(0x40, 0), c.Room(0x40, 0), c.Room(0x40, 0), c.Room(0x40, 0), c.Room(0x40, 0));
+}
+MADE_UP_AT(14211F090, 142121920) {
+  const uint64_t from = c.Room(16, 0);
+  c.Poke(from, c.Float(-55, 55));
+  c.Poke(from + 8, c.Float(-34, 34));
+  c.Call(c.Room(16), c.Arg(3), c.Int(0, 21), from, c.Int(0, 1));
+}
+MADE_UP_AT(14211FE20, 142121920) {
+  const uint64_t to = c.Room(16, 0);
+  c.Poke(to, c.Float(-55, 55));
+  c.Poke(to + 8, c.Float(-34, 34));
+  c.Call(c.Arg(1), c.Arg(3), At<uint64_t>(c.Arg(3) + 0x20) + 64, to, c.Int(0, 21));
+}
+MADE_UP_AT(142120E60, 142121920) {
+  const uint64_t to = c.Room(16, 0);
+  c.Poke(to, c.Float(-55, 55));
+  c.Poke(to + 8, c.Float(-34, 34));
+  c.Call(c.Arg(1), c.Arg(3), At<uint64_t>(c.Arg(3) + 0x20) + 64, to, c.Int(0, 21));
+}
+MADE_UP_AT(142127FF0, 14212A700) { c.Call(c.Arg(3)); }
+MADE_UP_AT(1421373A0, 142135C50) { c.CallAsGiven(); }
+
+// No object is named by these: a chaser of one side, and a dial object.
+MADE_UP_AT(14050F580, 14062ACF0) { c.Call(c.Arg(1), c.Int(0, 1), c.Int(0, 1)); }
+
+MADE_UP(1406996C0) {
+  const uint64_t view = c.Room(0x1A0);
+  c.Poke(view + 0x16C, uint32_t(c.One<uint32_t>({0u, 1u, 0x800u, 0x1000u, 0x1800u, 0xFFFFE7FFu})));
+  c.Poke(view + 0x170, c.One<float>({-1.0f, -0.0f, 0.0f, 2.0f}));
+  c.Call(view);
+}
+MADE_UP(14063EA10) {
+  const uint64_t list = c.Room(8 + 8 * 32, 0);
+  const int held = int(c.Int(0, 16));
+  c.Poke(list + 4, uint32_t(held));
+  for (int i = 0; i < held; ++i) {
+    c.Poke(list + 8 + 8 * i, uint32_t(c.Int(0, 40)));
+    c.Poke(list + 8 + 8 * i + 4, uint32_t(c.Int(0, 3)));
+  }
+  c.Call(list);
+}
+// A rotation with nothing to move on one side, and one through a room too small for either: PES then moves in place.
+MADE_UP(140A78BB0) {
+  const int front = int(c.Int(0, 12)), back = int(c.Int(0, 12));
+  const uint64_t entries = Ranked(c, front + back, false);
+  const uint64_t room = c.Room(0x40, 0), held = c.Room(0x20, 0), memory = c.Room(8 * 32);
+  c.Poke(room + 0x20, held);
+  c.Poke(held, memory);
+  c.Poke(held + 8, memory);
+  c.Poke(held + 16, memory + 8 * c.Int(0, 32));
+  c.Call(entries, entries + 8 * front, entries + 8 * (front + back), int64_t(front), int64_t(back), room);
+}
+MADE_UP_AT(140923E90, 14092D580) { c.Call(uint64_t(0), c.Int(0, 1), c.Room(0x40, 0)); }
+MADE_UP_AT(140586A10, 142112A50) { c.Call(c.Arg(1), c.Int(0, 21), c.Int(0, 120), uint64_t(0), c.Room(8, 0)); }
