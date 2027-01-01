@@ -7,7 +7,8 @@ namespace {
 
 constexpr float kNearnessFrom = 10000.0f;
 constexpr int kOrderAfterwards = 1, kOrderDiagonal = 0x21;
-constexpr int kGoalMouthStyle = 4, kTargetStyle = 8, kDummyStyle = 0x0B, kCreatorStyle = 0x0D, kCutBackStyle = 2, kPostStyle = 3, kWidePostStyle = 0x12;
+// playing styles by their bit (docs/re/pes-re-carrier-ai.md 6.1), counted where active
+constexpr int kFoxInTheBox = 2, kPostPlayer = 3, kChanceMaker = 4, kClassicNo10 = 8, kAnchorMan = 11, kPlayMaker = 13, kInnerlap = 18;
 
 uint32_t NumberOf(uint32_t man) { return man < kPlayers ? man % kTeamSize : 0; }
 float Squared(float x) { return x * x; }
@@ -15,11 +16,11 @@ float Squared(float x) { return x * x; }
 // Urged on with the man on the ball not one of these kinds: only the front men next to the ball are offered.
 bool OnlyThoseByTheBall(Match& m, uint32_t carrier) {
   if (!m.IsUrgedOn(0)) return false;
-  if (m.HasStyle(carrier, kTargetStyle) || m.HasStyle(carrier, kDummyStyle) || m.HasStyle(carrier, kCreatorStyle)) return false;
+  if (m.HasStyle(carrier, kClassicNo10) || m.HasStyle(carrier, kAnchorMan) || m.HasStyle(carrier, kPlayMaker)) return false;
   const int role = m.RoleHanded(carrier % kTeamSize);
   if (role < 4 && role != 2) return false;
-  if (role == 2 && !m.HasStyle(carrier, kWidePostStyle)) return false;
-  return !(role < int(Role::kSecondStriker) && m.HasStyle(carrier, kGoalMouthStyle));
+  if (role == 2 && !m.HasStyle(carrier, kInnerlap)) return false;
+  return !(role < int(Role::kSecondStriker) && m.HasStyle(carrier, kChanceMaker));
 }
 
 bool IsBesideTheBall(Match& m, uint32_t man, const Numbers& n) {
@@ -106,7 +107,7 @@ uint32_t WhoMay(Match& m, const Numbers& n) {
       may |= 1u << (man % kTeamSize);
       continue;
     }
-    if (m.HasStyle(man, kPostStyle) || m.HasStyle(man, kCutBackStyle)) may |= 1u << (man % kTeamSize);
+    if (m.HasStyle(man, kPostPlayer) || m.HasStyle(man, kFoxInTheBox)) may |= 1u << (man % kTeamSize);
   }
   return may;
 }
@@ -137,7 +138,7 @@ float LayOffWorth(Match& m, uint32_t man, const Numbers& n) {
 
   const uint32_t passer = m.OurPasser();
   const float way = m.Bearing(m.Place(passer), m.Place(man));
-  if (!m.HasStyle(man, kPostStyle) && n.straight_ahead > std::fabs(m.Turn(m.AttackHeading(), way)) &&
+  if (!m.HasStyle(man, kPostPlayer) && n.straight_ahead > std::fabs(m.Turn(m.AttackHeading(), way)) &&
       m.OpponentInCone(passer, m.AttackHeading(), n.ahead_cone, n.ahead_reach, false, true))
     return 0.0f;
   if (!urged && std::fabs(m.Turn(m.Facing(passer), way)) > n.passer_turned &&
