@@ -10,7 +10,7 @@ template <typename Him>
 bool May(Him& he, const Numbers& n) {
   if (he.IsRuledOutByPes()) return false;
   he.LooksAtTheBall();
-  if (!(he.AcrossFromBall() > n.near_across_m) && he.SquaredToBall() > n.far_squared) return false;
+  if (he.AcrossFromBall() > n.near_across_m || he.SquaredToBall() > n.far_squared) return false;
   he.LooksAtHisWay();
   const float spot = he.SpotLine();
   if (std::fabs(he.BallZ()) > he.GoalAreaHalfWidth() - n.inside_goal_area_m && std::fabs(he.BallZ() - he.Z()) > n.across_from_ball_m &&

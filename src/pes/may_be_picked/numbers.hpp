@@ -4,8 +4,8 @@
 namespace pes::may_be_picked {
 
 struct Numbers {
-  float near_across_m = 20;            // this near the ball across the pitch ...
-  float far_squared = 1024;            // ... he may not be more than 32 m from it, squared
+  float near_across_m = 20;            // no farther from the ball across the pitch, and ...
+  float far_squared = 1024;            // ... no more than 32 m from it in all, squared
   float inside_goal_area_m = 2, across_from_ball_m = 3, ball_margin_m = 1.2f;  // a ball wide and far up ...
   float wide_ball_turn_deg = 70;       // ... his way has to be turned this far from the attack, at least
   float flank_m = -8, ahead_of_ball_m = 12;
