@@ -4,7 +4,7 @@ Without the ball a computer team pairs its men with opponents and orders them to
 orders (`0x140534A20`, every frame), the step inside it (`0x1405346E0`) that calls the passes and hands an opponent from one man to another, the back line's
 depth (`0x140531260`), who may mark at all (`0x140531490`), the list of who needs a marker (`0x1405325E0`), the plan's man marks (`0x14052F4F0`), the set
 pieces (`0x140530320`) and the two passes that pair the other listed opponents (`0x14052F720`, `0x140532F70`). The man at the carrier is
-[defender_press](../defender_press/README.md). With it, every pass of the marking is written by hand.
+[defender_press](../defender_press/README.md). With it, every pass of the marking is written by hand. What the passes ask before they give or move an opponent is in [marking_needs](../marking_needs/README.md).
 
 | file | holds |
 |---|---|
