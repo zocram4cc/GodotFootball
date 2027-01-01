@@ -1,6 +1,7 @@
 // A man's level in metres (0x140A4EB80), from PES's memory. See README.md.
 #include <cstdint>
 
+#include "../pes_call.hpp"
 #include "../pes_replace.hpp"
 #include "rules.hpp"
 
