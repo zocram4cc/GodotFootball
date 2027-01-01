@@ -13,7 +13,7 @@ uint32_t Choose(World& he, const Numbers& n = {}) {
   const uint32_t holder = he.HolderOrTheirManOfNote();
   if (holder > 21) return n.nobody;
   bool up = false;
-  if (!(he.BallUnknown04() <= 0.0f)) {
+  if (he.BallUnknown04() > 0.0f) {
     up = !(he.BallUnknown04() <= n.high_ball_m);
   } else {
     up = he.BallHeightNow() > n.high_ball_m;
