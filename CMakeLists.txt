@@ -216,6 +216,8 @@ if(_pes_frame_layer)
       src/pes/overlap_run/overlap.cpp
       src/pes/post_play_run/pes_adapter.cpp
       src/pes/post_play_run/post_play.cpp
+      src/pes/zone_lines/lines.cpp
+      src/pes/zone_lines/pes_adapter.cpp
       src/pes/curve_best/curve.cpp
       src/pes/curve_best/pes_adapter.cpp
       src/pes/ahead_stop/stop.cpp
