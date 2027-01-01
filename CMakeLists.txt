@@ -299,6 +299,7 @@ if(_pes_frame_layer)
       src/pes/sort_pass/pes_adapter.cpp
       src/pes/motion_timing/pes_adapter.cpp
       src/pes/motion_setup/pes_adapter.cpp
+      src/pes/motion_flag/pes_adapter.cpp
       src/pes/keeper_rush/rush.cpp
       src/pes/keeper_rush/pes_adapter.cpp
       src/pes/defender_press/press.cpp
