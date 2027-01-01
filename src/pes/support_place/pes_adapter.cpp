@@ -3,6 +3,7 @@
 #include "../pes_call.hpp"
 #include "../pes_replace.hpp"
 #include "../team_shape.hpp"
+#include "air_target.hpp"
 #include "cross_striker.hpp"
 #include "numbers.hpp"
 #include "support_place.hpp"
@@ -10,7 +11,8 @@
 // PES's functions these call.
 #define PES_FUNCTIONS(X) \
   X(140A48910) X(140A48A10) X(140A48A30) X(141E532D0) X(140A6C6D0) X(140A92D40) X(140A627E0) X(140A50250) X(140439E50) X(14063C910) X(140474C40) X(14043A0A0) \
-  X(1405DFC70) X(1405DFE40)
+  X(1405DFC70) X(1405DFE40) X(140A489D0) \
+  X(140A64030) X(140A61E00)
 #define DECLARE(va) void pes_fn_##va(PesState& s);
 PES_FUNCTIONS(DECLARE)
 #undef DECLARE
@@ -191,6 +193,24 @@ void StrikerForTheCross(PesState& s) {
   s.gpr[RAX] = (s.gpr[RAX] & ~uint64_t{0xFF}) | uint64_t(may);
 }
 
+// (what the chooser keeps: the teams, +8 OPEN, +0x18 his side; a man): al
+void AirTarget(PesState& s) {
+  const uint64_t kept = s.gpr[RCX];
+  const uint32_t man = uint32_t(s.gpr[RDX]);
+  constexpr uint64_t kSecond = 8, kSide = 0x18;
+  constexpr uint32_t kCheck = 10;  // of 0x140A64030, what it asks is OPEN
+  const Frame frame(s, 0x28);
+  const uint64_t second = At<uint64_t>(kept + kSecond);
+  const uint64_t squad = CallFromPesFrame<uint64_t>(s, pes_fn_140A489D0, Main(), At<uint32_t>(kept + kSide));
+  bool may = CallFromPesFrame<bool>(s, pes_fn_140A64030, man, kCheck, squad, second);
+  if (may) {
+    CallFromPesFrame<uint64_t>(s, pes_fn_140A489D0, Main(), place::TeamOfMan(int32_t(man)));  // the answer is dropped
+    may = place::IsTallAndGoodInTheAir(
+        [&](int which) { return int(CallFromPesFrame<uint64_t>(s, pes_fn_140A61E00, At<uint64_t>(kept), man, which) & 0xFF); });
+  }
+  s.gpr[RAX] = (s.gpr[RAX] & ~uint64_t{0xFF}) | uint64_t(may);
+}
+
 }  // namespace
 
 PES_REPLACE_ANSWERS_A_FLOAT(140A716C0, ReadMap)
@@ -199,3 +219,4 @@ PES_REPLACE_ANSWERS(1405DFE40, HisSpot, 8, {s.gpr[RCX], 12})
 PES_REPLACE_ANSWERS(1405E0010, Wish, 4)
 PES_REPLACE_ANSWERS(140698950, InZone, 1)
 PES_REPLACE_ANSWERS(1405A5FF0, StrikerForTheCross, 1)
+PES_REPLACE_ANSWERS(14061B590, AirTarget, 1)
