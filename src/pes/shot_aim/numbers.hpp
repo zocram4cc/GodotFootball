@@ -8,7 +8,7 @@ struct Numbers {
   int level_none = 0, level_full = 6;  // 0x140A60340: at none the points are drawn in fully, from full not at all (OPEN what the level is)
   float drawn_in = 3;              // the goal's half width over this: how far the points are moved
   float post_share = 0.75f;        // the two points across, of the half width less the ball
-  float ball = 0.217372f;          // metres off the post
+  float ball = 0.217371866f;       // metres off the post
   float lane_seconds = 0.4f, lane_angle = 60, lane_width = 1;  // 0x14063DE20, the first lane
   float keeper_seconds = 0.2f;     // where the keeper will be
   float keeper_near = 4;           // nearer the man than this he is left out

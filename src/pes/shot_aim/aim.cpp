@@ -5,7 +5,7 @@
 namespace pes::shot_aim {
 namespace {
 
-constexpr float kDegreesPerRadian = 57.29578f, kTwoPi = 6.2831855f;
+constexpr float kDegreesPerRadian = 57.2957763671875f, kTwoPi = 6.2831855f;  // PES's degrees a radian, one float short of 57.29578f
 
 // The bearing from `from` to (x, z) in degrees from 0 to 360; 0 when they are one place.
 float BearingFrom(Match& m, const Vec3& from, float x, float z) {
@@ -27,9 +27,9 @@ float DistanceFlat(const Vec3& a, const Vec3& b) {
 Vec3 Middle(Match& m, const Vec3& from, const Numbers& n) {
   float x = m.GoalLine();
   if (!m.AttacksUpward()) x = -x;
-  if (!(m.GoalHalfWidth() < std::fabs(from.z))) {
+  if (m.GoalHalfWidth() >= std::fabs(from.z)) {
     const float way = m.AttackDirection();
-    if (!(way * from.x < m.GoalLine() - n.wide_of_the_goal_by)) x += way;
+    if (way * from.x >= m.GoalLine() - n.wide_of_the_goal_by) x += way;
   }
   return {x, m.GoalHeight() * 0.5f, 0.0f};
 }
@@ -65,8 +65,8 @@ float TurnShare(float way, float faces, const Numbers& n) {
   float off = way - faces;
   if (std::fabs(off) > 180.0f) off -= (0.0f > off ? -1.0f : 1.0f) * 360.0f;
   off = std::fabs(off);
-  if (!(n.turn_full < off)) return 1.0f;
-  if (!(off < n.turn_none)) return 0.0f;
+  if (n.turn_full >= off) return 1.0f;
+  if (off >= n.turn_none) return 0.0f;
   return (off - n.turn_none) / -n.turn_span;
 }
 
