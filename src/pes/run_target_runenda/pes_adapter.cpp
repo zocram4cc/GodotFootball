@@ -24,8 +24,9 @@ using pes::touch::Vec3;
 
 enum { RCX = 1, RDX = 2, RSP = 4 };
 
-// Of our stack.
-constexpr uint64_t kFrame = 0x200, kBeforeAt = 0x40, kPlaceAt = 0x50, kSaidAt = 0x70, kAskAt = 0x90, kAngleAt = 0x1A0;
+// PES's own room below its caller, so that what it asks runs where it does in PES, and its records where PES has them. The angle lies where PES
+// keeps its caller's registers.
+constexpr uint64_t kFrame = 0x128, kSaidAt = 0x30, kBeforeAt = 0x50, kPlaceAt = 0x60, kAskAt = 0x70, kAngleAt = 0xF0;
 // Of the asker.
 constexpr uint64_t kMan = 0x18, kPointFrom = 0x61C, kFrom = 0x624, kKind = 0x698, kPlanner = 0x7D8, kTeams = 0x7E0, kRec = 0xC8, kTable = 0xA368,
                    kHold = 0xACC8, kPace = 0xACE0, kHandle = 0xAD28, kCount = 0xFED0;
@@ -55,7 +56,7 @@ struct Tick {
     const uint64_t match = pes::touch::Match();
     const int man = At<int32_t>(asker + kMan);
     const int side = man >= 11 && man < 22;
-    const uint64_t team = pes::touch::TeamOf(s, side);
+    const uint64_t team = Ask<uint64_t>(pes_fn_140A48A30, Main(), side);
     const uint64_t game = At<uint64_t>(Main() + kMainGame);
     const int since = Ask<int32_t>(pes_fn_140A51320, At<uint64_t>(asker + kTeams));
     if (Ask(pes_fn_140A606C0, game)) return;
@@ -94,7 +95,7 @@ struct Tick {
     if (Ask<uint32_t>(pes_fn_140A627E0, teams, 0) > 21) {
       const uint32_t tick = At<uint32_t>(match + pes::touch::kMatchTick);
       if (tick == At<uint32_t>(Ask<uint64_t>(pes_fn_140A3E190, events, 0) + 0x10)) {
-        const uint64_t his = Ask<uint64_t>(pes_fn_14124DAD0, pes::touch::InfoOf(s, uint32_t(man)));
+        const uint64_t his = Ask<uint64_t>(pes_fn_14124DAD0, Ask<uint64_t>(pes_fn_140A489F0, Main(), uint32_t(man)));
         At<float>(asker + kPace) = Ask<float>(pes_fn_140A927B0, asker + kTable, At<uint8_t>(his + 0x18), 0.0f) * 0.30000001192092896f;
       }
     } else {
