@@ -34,10 +34,10 @@ The numbers are in `numbers.hpp`.
 - Off the keeper, PES also has a case for one crossing of the circle and for the nearer of two; a place inside the circle always has two and takes the farther,
   so only that is written.
 
-## Next
+## The two blends
 
-The blend with the formation place, `0x140625E00` and `0x1406276B0`, then the rate `0x1406216A0`, in that order: they decide how far a marker follows his
-man out of the formation.
+`blend_x.cpp` (`0x140625E00`) and `blend_z.cpp` (`0x1406276B0`) move the place from the formation toward the place against his man. **UNPROVEN: not built,
+not compared** as committed (along the pitch it matched in five matches before one more merge of main). The proof below is of the other functions.
 
 ## Proof
 
