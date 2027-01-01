@@ -156,7 +156,7 @@ bool MayKick(PesState& s, uint64_t record, uint64_t context, uint64_t from, uint
     const float high = At<float>(view() + 0xB54), pressed = At<float>(view() + 0xB3C);
     const float low = high - kPes.pressure_room;
     float crowded = 0.0f;
-    if (!(low >= pressed)) crowded = !(pressed < high) ? 1.0f : (pressed - low) / (high - low);
+    if (!(low >= pressed)) crowded = pressed >= high ? 1.0f : (pressed - low) / (high - low);
     if (turn > allowed - crowded * kPes.pressure_takes_deg) return false;
     if (free && At<float>(measures + 0x170) > kPes.far_m) {
       if (no_pads) return false;
@@ -178,17 +178,15 @@ bool MayKick(PesState& s, uint64_t record, uint64_t context, uint64_t from, uint
         CallFromPesFrame<bool>(s, pes_fn_14063E960, teams(), man, kPes.skill_b))
       ability += kPes.skill_adds;
     const float at = At<float>(measures + 0x190), now = At<float>(measures + 0x170), end = At<float>(measures + 0x194);
-    float first = 0.0f;
-    if (at < now) first = now < end ? (now - at) / (end - at) : 1.0f;
+    const float first = Ramp(now, at, end, end - at);
     const float from2 = At<float>(measures + 0x198), now2 = At<float>(measures + 0x174), end2 = At<float>(measures + 0x19C);
-    float second = 0.0f;
-    if (from2 < now2) second = now2 < end2 ? (now2 - from2) / (end2 - from2) : 1.0f;
+    const float second = Ramp(now2, from2, end2, end2 - from2);
     const float turned_away = Ramp(off, kPes.facing_from_deg, kPes.facing_within_deg, kPes.facing_span_deg);
     float need = second * 0.5f + first * 0.5f;
     need += turned_away * kPes.facing_weight;
     if (need > Ramp(ability, kPes.ability_from, kPes.ability_to, kPes.ability_span)) return false;
     const float turn = std::fabs(Turned(facing - Wrapped(way)));
-    return !(allowed * 0.5f < turn);
+    return allowed * 0.5f >= turn;
   }
 
   if (!lets()) return false;

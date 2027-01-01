@@ -52,10 +52,10 @@ struct TriesInPes : Tries {
     return false;
   }
   bool Try587EC0() override {
-    // in a record it leaves its number where the others do; out of one, apart
+    // in a record it leaves its number where the others do, over what is there (0x140587EC0 may keep that); out of one, apart, zeroed
     const bool in = InARecord();
     int32_t& into = in ? first : early;
-    into = 0;
+    if (!in) into = 0;
     return pes::CallFromPesFrame<bool>(s, pes_fn_140587EC0, AddressOf(into), eighth, ctx);
   }
   bool Try58BCF0(bool in_record) override {

@@ -5,7 +5,8 @@
 namespace pes::keeper_hands {
 namespace {
 
-float Share(float value, float full) { return !(0.0f < value) ? 0.0f : !(value < full) ? 1.0f : value / full; }
+// Not a number stays one: PES's jumps let it through to the division.
+float Share(float value, float full) { return 0.0f >= value ? 0.0f : value >= full ? 1.0f : value / full; }
 float InTurn(float a) {
   if (0.0f > a) return a + 360.0f;
   return a < 360.0f ? a : a - 360.0f;
