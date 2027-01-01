@@ -38,7 +38,7 @@ void MayHeNotWait(He& he, const Numbers& n) {
   if (he.CarryHasADirection() && he.CarryKind() == 3) he.SetTurns();
   he.SetHurry(he.ViewSaysHurry());
   const int level = he.Level();
-  const auto over = [&](float degrees) { return !(he.Turn() <= degrees); };
+  const auto over = [&](float degrees) { return he.Turn() > degrees; };
   const auto hurry_if = [&](bool yes) {
     if (yes) he.SetHurry(1);
   };
