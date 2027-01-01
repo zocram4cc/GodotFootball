@@ -330,7 +330,8 @@ void OpenWayAhead(PesState& s) {
   if (direction * own_x > At<float>(At<uint64_t>(Main() + kMainPitch) + kPitchLine) + W::kPastLine) return answer(false);
   const uint64_t ball = At<uint64_t>(knows + kKnows) + kBallSpot;
   if (W::kAcrossFromBall > std::fabs(own_z - At<float>(ball + 8))) return answer(false);
-  if (CallFromPesFrame<bool>(s, pes_fn_140A4C720, At<float>(ball), own_x)) return answer(false);
+  // He must not be past the ball, towards the goal he attacks, by more than 1 m.
+  if (CallFromPesFrame<bool>(s, pes_fn_140A4C720, At<float>(ball), own_x, uint32_t{At<uint8_t>(team + kTeamAttackByte)}, 1.0f)) return answer(false);
   const auto somebody = [&](float way, float degrees, float metres) {
     return CallFromPesFrame<bool>(s, pes_fn_140A4E720, knows, uint32_t(man), way, degrees, metres, 0, 0, 0.0f);
   };
