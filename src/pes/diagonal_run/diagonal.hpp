@@ -66,7 +66,6 @@ class Match {
   virtual float BearingOffThePasser() = 0;            // 0x140439F90 for the manager's man on the ball (OPEN)
   virtual Vec3 BallPlaceIn(float seconds) = 0;        // PES's prediction
   virtual float AngleFromPlace(float course, float turn, uint32_t player) = 0;  // 0x140A8F7C0 then 0x140439E50
-  virtual bool IsCrowdedOut(uint32_t player) = 0;     // 0x140615380 (OPEN)
   virtual bool IsShutOut(uint32_t player) = 0;        // 0x140617480 (OPEN)
   virtual bool HasTheLine(uint32_t player) = 0;       // 0x140612FC0 (OPEN)
   virtual Vec3 PlaceHeRunsTo(uint32_t player) = 0;    // 0x1406962C0 then 0x140695D60
@@ -147,6 +146,11 @@ class Match {
   virtual float SpeedSquared(uint32_t player) = 0;    // along the ground
   virtual float Course(uint32_t player) = 0;          // the bearing he runs
   virtual float PerTickToo(float kmh) = 0;            // 0x1404C8DC0
+  virtual Vec3 GoingTo(uint32_t player) = 0;          // 0x140A76240 of his body
+  virtual bool IsUnderWay(uint32_t player) = 0;       // 0x140A6E6B0 above 1 (OPEN)
+  virtual float LeftToGo(uint32_t player) = 0;        // 0x140A760E0 from where he stands (OPEN)
+  virtual float BearingFrom(const Vec3& from, const Vec3& to) = 0;  // 0x140439EF0
+  virtual bool OpponentInConeClose(uint32_t of, float bearing, float cone, float reach) = 0;  // 0x140A4E720, its other flag
   virtual float Forward() = 0;                        // 1 or -1: the goal we attack
   virtual uint32_t ManARunToAPointIsOff() = 0;        // 0x140A63020 (OPEN)
   virtual float CrowdValue(uint32_t player) = 0;      // the analysis' measure at +0x2470C (OPEN)
@@ -167,6 +171,8 @@ uint32_t ManOnTheBall(Match& m);
 bool HasNoBallInFront(Match& m, uint32_t player, const Numbers& n);
 // The man on the ball is out towards a line with time and pace to play it along the run, looking that way.
 bool HasTheLane(Match& m, const Numbers& n);
+// His run takes him somewhere else already: sprinting up the pitch, back past the man on the ball, or to a spot with an opponent in the way.
+bool IsSetElsewhere(Match& m, uint32_t player, const Numbers& n);
 // The worth of a man's run: his distance short of the other side's line, or 0. `how` is what the run keeps about him.
 float Worth(Match& m, uint32_t player, uint8_t& how, const Numbers& n);
 // The run is over: too far from the ball, off his place, past the lines, turned away from, or no longer running at it.

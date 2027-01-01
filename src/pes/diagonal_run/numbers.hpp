@@ -78,6 +78,15 @@ struct Numbers {
   float lane_fast_m_per_hour = 18000, lane_moves = 10;  // from the first he needs nothing more; km/h
   float lane_to_line = 55, lane_from_attack = 115;
 
+  // Set elsewhere (0x140615380).
+  float set_speed = 100, set_speed_over = 22.5f;  // metres a tick from these over the frames a second
+  float set_up_the_pitch = 80, set_back = 120;    // degrees off our attack
+  float set_by_along = 3, set_by_least = 1, set_by_across = 3;
+  float set_off_the_ball = 12.25f;  // squared metres
+  float set_left = 4.5f;            // metres left of his run
+  int set_tracked = 3;
+  float set_going = 75, set_past_ball = 35, set_cone = 40, set_reach = 8;
+
   // When it stops.
   float lasts = 0.2f;              // not before
 };

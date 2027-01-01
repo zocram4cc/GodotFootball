@@ -170,6 +170,30 @@ bool HasTheLane(Match& m, const Numbers& n) {
   return !(std::fabs(m.Turn(heading, course)) > n.lane_from_attack) && !(std::fabs(m.Turn(heading, facing)) > n.lane_from_attack);
 }
 
+bool IsSetElsewhere(Match& m, uint32_t player, const Numbers& n) {
+  if (uint32_t(m.Order(NumberOf(player))) > uint32_t(kAfterwards)) return false;
+  const float heading = m.AttackHeading();
+  if (m.IsUnderWayMarked(player)) {
+    const float course = m.Course(player), speed2 = m.SpeedSquared(player);
+    const float least = n.set_speed / (m.FpsAsFloat() * n.set_speed_over);
+    if (std::fabs(m.Turn(heading, course)) < n.set_up_the_pitch && std::sqrt(speed2) > least) return true;
+    const uint32_t on_ball = ManOnTheBall(m);
+    if (on_ball < kPlayers && std::fabs(m.Turn(m.Course(on_ball), heading)) > n.set_back) {
+      const Vec3 him = m.Place(player), ball = m.BallPlace();
+      const float dx = std::fabs(him.x - ball.x), dz = std::fabs(him.z - ball.z);
+      if (dx < n.set_by_along && dz > n.set_by_least && dz < n.set_by_across) return true;
+    }
+  }
+  const Vec3 him = m.Place(player), ball = m.BallPlace();
+  const float dx = him.x - ball.x, dz = him.z - ball.z;
+  if (n.set_off_the_ball > dz * dz + dx * dx) return false;
+  if (!m.IsUnderWay(player) || n.set_left > m.LeftToGo(player) || m.Tracked(player) < n.set_tracked) return false;
+  const float going = m.BearingFrom(m.Place(player), m.GoingTo(player));
+  if (std::fabs(m.Turn(going, heading)) > n.set_going) return false;
+  if (std::fabs(m.Turn(going, m.BearingFrom(m.Place(player), m.BallPlace()))) < n.set_past_ball) return false;
+  return !m.OpponentInConeClose(player, going, n.set_cone, n.set_reach);
+}
+
 float Worth(Match& m, uint32_t player, uint8_t& how, const Numbers& n) {
   if (player >= kPlayers || !m.IsOnThePitch(player) || m.IsTheReference(player) || m.IsDown(player) || !MayRunDiagonally(m, player, n))
     return 0.0f;
@@ -206,7 +230,7 @@ float Worth(Match& m, uint32_t player, uint8_t& how, const Numbers& n) {
     if (distance2 > outer * outer || first.ring_least * first.ring_least > distance2) return 0.0f;
   }
   if (std::fabs(m.AngleFromPlace(course, -first.turn, player)) > angle_most) return 0.0f;
-  if (m.IsCrowdedOut(player) || m.IsShutOut(player)) return 0.0f;
+  if (IsSetElsewhere(m, player, n) || m.IsShutOut(player)) return 0.0f;
   if (!fit && !HasNoBallInFront(m, player, n)) return 0.0f;
   if (m.AskBeforeSheet(player, n.asked) && std::fabs(m.SheetAcross(number) - him.z) > n.carrier_sheet) return 0.0f;
   if (!m.HasTheLine(player) || !HasTheLane(m, n)) return 0.0f;
