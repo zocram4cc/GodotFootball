@@ -1,11 +1,14 @@
 // UNPROVEN: not built, not compared.
 #include "share.hpp"
 
+#include "../carrier_memory.hpp"
 #include "../pes_call.hpp"
 
 void pes_fn_140A6BD80(PesState& s);
 
 namespace pes::time_share {
+
+using pes::carrier::AddressOf;
 
 void Write(PesState& s, uint64_t record, int32_t which) {
   constexpr float kMost = 0.4f, kShort = 3000, kLong = 6000;  // of the share; seconds: 50 and 100 minutes
