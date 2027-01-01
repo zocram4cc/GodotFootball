@@ -292,6 +292,7 @@ if(_pes_frame_layer)
       src/pes/motion_follow/pes_adapter.cpp
       src/pes/motion_share/share.cpp
       src/pes/motion_share/pes_adapter.cpp
+      src/pes/next_motion/pes_adapter.cpp
       src/pes/keeper_rush/rush.cpp
       src/pes/keeper_rush/pes_adapter.cpp
       src/pes/defender_press/press.cpp
