@@ -216,6 +216,7 @@ if(_pes_frame_layer)
       src/pes/overlap_run/overlap.cpp
       src/pes/post_play_run/pes_adapter.cpp
       src/pes/post_play_run/post_play.cpp
+      src/pes/depth_share/pes_adapter.cpp
       src/pes/press_gate/gate.cpp
       src/pes/press_gate/pes_adapter.cpp
       src/pes/zone_lines/lines.cpp
