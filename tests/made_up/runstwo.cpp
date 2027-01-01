@@ -61,8 +61,8 @@ MADE_UP_AT(140631420, 140639100) {
   c.Poke(place + 8, c.Float(-34.0f, 34.0f));
   c.Call(asker, c.Int(0, 22), place);
 }
-// (the teams, a side): the man on the ball, or the one for it.
-MADE_UP_AT(140632BC0, 140639100) { c.Call(c.Arg(2), c.Int(0, 1)); }
+// (a side, the teams): the man on the ball, or the one for it.
+MADE_UP_AT(140632BC0, 140639100) { c.Call(c.Int(0, 1), c.Arg(2)); }
 // (-, a side, out, out): the side's two deepest men.
 MADE_UP_AT(14063FBC0, 140639100) { c.Call(c.Arg(2), c.Int(0, 1), c.Room(4), c.Room(4)); }
 // (the teams, a man, his record of the match): only the man on the ball counts anything; two words at +0x650 and +0x65C.

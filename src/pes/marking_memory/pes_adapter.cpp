@@ -5,7 +5,7 @@
 #include "../touch_memory.hpp"
 #include "rules.hpp"
 
-#define PES_FUNCTIONS(X) X(140A428C0) X(140A40820)
+#define PES_FUNCTIONS(X) X(140A428C0) X(140A40820) X(140A48A30)
 #define DECLARE(va) void pes_fn_##va(PesState& s);
 PES_FUNCTIONS(DECLARE)
 #undef DECLARE
@@ -30,7 +30,7 @@ void HowManyPress(PesState& s) {
   const uint64_t entry = s.gpr[RSP];
   const int side = static_cast<int32_t>(s.gpr[RDX]);
   s.gpr[RSP] = entry - kFrame;
-  const int32_t kept = At<int32_t>(touch::TeamOf(s, side) + kTeamPressers);
+  const int32_t kept = At<int32_t>(CallFromPesFrame<uint64_t>(s, pes_fn_140A48A30, touch::Main(), side) + kTeamPressers);
   const uint64_t match = touch::Match();
   s.gpr[RSP] = entry;
   s.gpr[RAX] = static_cast<uint32_t>(
@@ -56,7 +56,7 @@ void TakeTheRoleAway(PesState& s) {
   s.gpr[RSP] = entry - kFrame;
   for (int place = 0; place < kMenOfASide; ++place) {
     CallFromPesFrame<void>(s, pes_fn_140A428C0, orders, place, uint32_t{0xFF});
-    const uint64_t team = touch::TeamOf(s, static_cast<int32_t>(At<uint32_t>(record + kRecordSide)));
+    const uint64_t team = CallFromPesFrame<uint64_t>(s, pes_fn_140A48A30, touch::Main(), At<uint32_t>(record + kRecordSide));
     if (At<uint32_t>(team + kTeamRoles + place * 4) == kRoleCancelled) CallFromPesFrame<void>(s, pes_fn_140A40820, orders, place);
   }
   s.gpr[RSP] = entry;

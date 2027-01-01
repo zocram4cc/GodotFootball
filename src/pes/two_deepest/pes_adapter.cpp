@@ -13,13 +13,13 @@ namespace {
 using pes::At;
 
 enum { RDX = 2, RSP = 4, R8 = 8, R9 = 9 };
-constexpr uint64_t kFrame = 0x200, kListAt = 0x40;
+constexpr uint64_t kFrame = 0x138, kListAt = 0x20;  // PES's own room below its caller, and its list in it
 constexpr uint64_t kEntries = 0x00, kEntryBytes = 8, kCounts = 0xB0, kPlaces = 0xB2;  // PES's list of all men by a value
 
 class Asked : public pes::two_deepest::Match {
  public:
   Asked(PesState& s, int side) : s_(s), side_(side), list_(s.gpr[RSP] + kListAt) {
-    forward_ = At<int8_t>(pes::touch::TeamOf(s_, side_) + pes::touch::kTeamForward);
+    forward_ = At<int8_t>(pes::CallFromPesFrame<uint64_t>(s_, pes_fn_140A48A30, pes::touch::Main(), side_) + pes::touch::kTeamForward);
     match_ = pes::touch::Match();
     for (uint64_t i = 0; i < pes::two_deepest::kPlayers; ++i) At<uint64_t>(list_ + kEntries + kEntryBytes * i) = pes::two_deepest::kNobody;
     std::memset(reinterpret_cast<void*>(list_ + kCounts), 0, 2);
@@ -27,7 +27,10 @@ class Asked : public pes::two_deepest::Match {
   }
 
   bool IsOnThePitch(uint32_t player) override { return At<uint8_t>(match_ + pes::touch::kMatchOnPitch + player) != 0; }
-  float Along(uint32_t player) override { return float(forward_) * pes::touch::MotionOf(s_, player).at.x; }
+  float Along(uint32_t player) override {
+    const uint64_t motion = pes::CallFromPesFrame<uint64_t>(s_, pes_fn_140A48A10, pes::touch::Main(), player);
+    return float(forward_) * At<pes::touch::Motion>(motion).at.x;
+  }
   void Enter(uint32_t player, float along) override {
     const uint32_t team = player >= pes::two_deepest::kTeamSize;
     const uint8_t count = At<uint8_t>(list_ + kCounts + team);

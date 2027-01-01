@@ -19,7 +19,9 @@ using pes::At;
 using pes::CallFromPesFrame;
 
 enum { RAX = 0, RCX = 1, RDX = 2, RSP = 4, R8 = 8 };
-constexpr uint64_t kFrame = 0x80;
+constexpr uint64_t kFrame = 0x80;  // of Reset
+// PES's own room below their callers, so that what they ask runs where it does in PES.
+constexpr uint64_t kLetGoFrame = 0x28, kBlockFrame = 0x28, kOpenFrame = 0x68;
 
 template <class R, class... A>
 R Method(PesState& s, uint64_t object, uint64_t slot, A... args) {
@@ -31,7 +33,7 @@ void LetGo(PesState& s) {
   constexpr uint64_t kResource = 0x10, kBlock = 0x20, kReleased = 0x18, kOwner = 0x10, kRelease = 0x1404335C0;
   const uint64_t record = s.gpr[RCX], entry = s.gpr[RSP];
   if (At<uint64_t>(record + kBlock) == 0) return;
-  s.gpr[RSP] = entry - kFrame;
+  s.gpr[RSP] = entry - kLetGoFrame;
   const uint64_t resource = At<uint64_t>(record + kResource);
   if (__atomic_exchange_n(&At<int32_t>(resource + kReleased), 1, __ATOMIC_SEQ_CST) == 0) {
     const uint64_t owner = At<uint64_t>(resource + kOwner);
@@ -70,7 +72,7 @@ void Reset(PesState& s) {
 void Block(PesState& s) {
   constexpr uint64_t kOpened = 0x08, kResource = 0x10, kBlock = 0x20, kLoaded = 0x10, kInLoaded = 5576;
   const uint64_t record = s.gpr[RCX], entry = s.gpr[RSP];
-  s.gpr[RSP] = entry - kFrame;
+  s.gpr[RSP] = entry - kBlockFrame;
   if (At<uint8_t>(record + kOpened) == 0) {
     const uint64_t first = Method<uint64_t>(s, record, 0x10);
     const uint64_t second = Method<uint64_t>(s, record, 0x08);
@@ -95,7 +97,7 @@ void Open(PesState& s) {
   const auto name = [](uint64_t text) {
     return Name{text != 0 ? text : kNoName, text != 0 ? std::strlen(&At<char>(text)) : 0};
   };
-  s.gpr[RSP] = entry - kFrame;
+  s.gpr[RSP] = entry - kOpenFrame;
   At<Name>(s.gpr[RSP] + kSecondAt) = name(second);
   At<Name>(s.gpr[RSP] + kFirstAt) = name(first);
   CallFromPesFrame<void>(s, pes_fn_141B55730, s.gpr[RSP] + kFirstAt, s.gpr[RSP] + kSecondAt, record + kResource, kMake, uint32_t{1},

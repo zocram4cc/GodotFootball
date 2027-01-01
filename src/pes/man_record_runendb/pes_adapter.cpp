@@ -24,7 +24,9 @@ using pes::touch::Main;
 
 enum { RCX = 1, RDX = 2, RSP = 4, R8 = 8 };
 constexpr uint64_t kMainPads = 0x180, kPadBytes = 116, kPadMan = 0x20, kPadFlag = 0x0D, kPads = 24;
-constexpr uint64_t kPositions = 0x4BD4, kDoingStick = 0x124, kFrame = 0x80, kOutAt = 0x40;
+constexpr uint64_t kPositions = 0x4BD4, kDoingStick = 0x124;
+// PES's own room below its caller, and where 0x140470D60 and 0x140A40BD0 answer into (its caller's slot for the third argument).
+constexpr uint64_t kFrame = 0x98, kOutAt = 0xB0;
 
 class Asked : public pes::man_record::Match {
  public:
@@ -34,10 +36,10 @@ class Asked : public pes::man_record::Match {
     side_ = man >= pes::man_record::kTeamSize;
     pads_ = At<uint64_t>(Main() + kMainPads);
     side_record_ = Ask<uint64_t>(pes_fn_140A489D0, Main(), side_);
-    team_ = pes::touch::TeamOf(s_, side_);
-    info_ = pes::touch::InfoOf(s_, man);
-    motion_ = AddressOf(pes::touch::MotionOf(s_, man));
-    doing_ = AddressOf(pes::touch::DoingOf(s_, man));
+    team_ = Ask<uint64_t>(pes_fn_140A48A30, Main(), side_);
+    info_ = Ask<uint64_t>(pes_fn_140A489F0, Main(), man);
+    motion_ = Ask<uint64_t>(pes_fn_140A48A10, Main(), man);
+    doing_ = Ask<uint64_t>(pes_fn_140A48910, Main(), man);
   }
   int32_t FromSideRecord(uint32_t number) override { return Ask<int32_t>(pes_fn_140A3AE30, side_record_, number); }
   float AttackHeading() override { return At<float>(team_ + pes::touch::kTeamHeading); }

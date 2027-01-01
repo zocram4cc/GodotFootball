@@ -18,7 +18,9 @@ using pes::At;
 using pes::CallFromPesFrame;
 
 enum { RAX = 0, RCX = 1, RDX = 2, RSP = 4, R8 = 8, R9 = 9 };
-constexpr uint64_t kFrame = 0x100, kListAt = 0x30;
+// PES's own room below its caller, for the one that looks at the match and for the plain one, and where the list is handed back in it.
+constexpr uint64_t kFrame = 0xE8, kPlainFrame = 0xC8, kListAt = 0x50;
+constexpr uint8_t kWholeList = 1;  // the fourth argument of 0x140A40CA0, which it reads
 constexpr uint64_t kFirstSideList = 68, kSecondSideList = 33284;  // of the asker
 constexpr uint64_t kVariant = 0x14, kVariantByte = 0x18;
 // PES's three tables of ranks, by place in the ordering; the second side's follow the first's.
@@ -54,11 +56,11 @@ void IsAmongTheFirst(PesState& s) {
   const int limit = int32_t(s.gpr[R8]);
   bool among = false;
   if (man <= 21) {
-    s.gpr[RSP] = entry - kFrame;
+    s.gpr[RSP] = entry - (kPlain ? kPlainFrame : kFrame);
     Says says{s, asker, match, {}, kPlain};
     for (uint32_t& one : says.listed) one = 255;
     const uint64_t list = CallFromPesFrame<uint64_t>(s, pes_fn_140A40CA0, asker + (man < 11 ? kFirstSideList : kSecondSideList),
-                                                     s.gpr[RSP] + kListAt, uint8_t(man >= 11));
+                                                     s.gpr[RSP] + kListAt, uint8_t(man >= 11), kWholeList);
     uint32_t count = At<uint32_t>(list);
     if (count > 11) count = 11;
     for (uint32_t i = 0; i < count; ++i) says.listed[i] = At<uint32_t>(list + 4 + uint64_t(i) * 4);

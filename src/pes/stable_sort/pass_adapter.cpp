@@ -15,7 +15,8 @@ using pes::At;
 using pes::CallFromPesFrame;
 
 enum { RCX = 1, RDX = 2, RSP = 4, R8 = 8, R9 = 9 };
-constexpr uint64_t kFrame = 0x80, kCountAt = 0x28, kOrderAt = 0x30, kBytes = 24;
+constexpr uint64_t kFrame = 0x58;  // PES's own room below its caller
+constexpr uint64_t kCountAt = 0x28, kOrderAt = 0x30, kBytes = 24;
 
 struct Steps {
   PesState& s;

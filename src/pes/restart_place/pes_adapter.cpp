@@ -19,7 +19,7 @@ using pes::CallFromPesFrame;
 using pes::touch::Vec3;
 
 enum { RCX = 1, RDX = 2, RSP = 4, R8 = 8, R9 = 9 };
-constexpr uint64_t kFrame = 0x80;
+constexpr uint64_t kFrame = 0x48;  // PES's own room below its caller
 constexpr uint64_t kMan = 0x18, kPlace = 0x624, kTeams = 0x7E0, kOwnPlace = 0xACA0, kWay = 0xACAC, kFlag = 0xC76D;  // of the asker
 constexpr uint64_t kMatchState = 0x116C, kMatchKindByte = 0x11B0, kMatchStep = 0x1554, kMatchSide = 0x1558;
 constexpr uint64_t kDuties = 0xA2A0, kPlaces = 0x26C, kPlaceBytes = 0x40;  // of the set piece's record, by a man's number

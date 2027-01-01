@@ -18,10 +18,10 @@ using pes::At;
 using pes::CallFromPesFrame;
 
 enum { RAX = 0, RCX = 1, RSP = 4 };
-constexpr uint64_t kFrame = 0x100;
+constexpr uint64_t kFrame = 0x88;  // PES's own room below its caller
 constexpr uint64_t kFirst = 0x14, kTurn = 0x164, kOtherNumber = 0x16C, kOwnNumber = 0x170;  // of the shoot-out
 // The holder on our stack: its class, whether it holds, the resource, the data, and the name.
-constexpr uint64_t kHolderAt = 0x20, kHolds = 0x08, kResource = 0x10, kData = 0x18, kNameAt = 0x60, kNameBytes = 32;
+constexpr uint64_t kHolderAt = 0x20, kHolds = 0x08, kResource = 0x10, kData = 0x18, kNameAt = 0x50, kNameBytes = 32;
 constexpr uint64_t kHolderClass = 0x1425968E8, kBaseClass = 0x1425968A8;
 constexpr uint64_t kNameForm = 0x142596830, kOtherName = 0x142596828, kOwnName = 0x14259682C;
 

@@ -21,10 +21,10 @@ uint32_t Pick(Match& match) {
     }
     if (!on) continue;
     for (int n = 0; n < kLists; ++n) {
-      const uint32_t list = match.List(side, n);
-      if (list != 0) {
+      if (match.List(side, n) != 0) {
         for (uint32_t man = uint32_t(side) * kTeamSize; man < uint32_t(side + 1) * kTeamSize; ++man) {
-          if ((list >> (man & 31) & 1) && match.Passes(man)) {
+          // PES reads the list again for every man, after whatever the test of the last one did.
+          if ((match.List(side, n) >> (man & 31) & 1) && match.Passes(man)) {
             found = man;
             break;
           }
