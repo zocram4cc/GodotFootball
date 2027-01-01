@@ -17,6 +17,7 @@
 #include "over_his_reach.hpp"
 #include "room_ahead.hpp"
 #include "short_ball.hpp"
+#include "small_records.hpp"
 #include "numbers.hpp"
 #include "support_place.hpp"
 #include "touch_history.hpp"
@@ -42,7 +43,7 @@
   X(140456EA0) X(140A60340) X(1405082D0) X(140A4F720) X(140A58310) \
   X(140470D60) X(140439FE0) X(140A3AE30) \
   X(140A3AC20) X(140A3F390) X(140520E50) X(14063BF40) X(14063C5C0) \
-  X(14063C0F0) X(140227930) X(140A3E840) X(140A62F20) X(140A60320)
+  X(14063C0F0) X(140227930) X(140A3E840) X(140A62F20) X(140A60320) X(14063A490) X(140A62180)
 #define DECLARE(va) void pes_fn_##va(PesState& s);
 PES_FUNCTIONS(DECLARE)
 #undef DECLARE
@@ -840,6 +841,39 @@ void FindTheFirstAfter(PesState& s) {
   }));
 }
 
+// (the record): itself
+void SetUpRecord(PesState& s) {
+  const uint64_t record = s.gpr[RCX];
+  place::ClearRecord(reinterpret_cast<unsigned char*>(record));
+  const Frame frame(s, 0x28);
+  CallFromPesFrame<void>(s, pes_fn_14063A490, record);
+  s.gpr[RAX] = record;
+}
+void ZeroRecord(PesState& s) { place::ClearRecord(reinterpret_cast<unsigned char*>(s.gpr[RCX])); }
+
+// (the record): itself, its three counts at 1
+void ThreeOnes(PesState& s) {
+  int32_t* of = &At<int32_t>(s.gpr[RCX]);
+  of[1] = of[0] = of[2] = 1;
+  s.gpr[RAX] = s.gpr[RCX];
+}
+// (the record, a number's address): al, is it the record's second
+void IsTheSecondOfRecord(PesState& s) {
+  const bool same = At<uint32_t>(s.gpr[RCX] + 4) == At<uint32_t>(s.gpr[RDX]);
+  s.gpr[RAX] = (At<uint32_t>(s.gpr[RDX]) & ~uint64_t{0xFF}) | uint64_t(same);
+}
+// (out, the teams, a side): three of the side's switches
+void ThreeSwitchesOfSide(PesState& s) {
+  const uint64_t out = s.gpr[RCX], teams = s.gpr[RDX];
+  const int side = int32_t(s.gpr[R8]);
+  if (side >= 2) return;
+  const Frame frame(s, 0x28);
+  const auto of = [&](int which) { return CallFromPesFrame<uint32_t>(s, pes_fn_140A62180, teams, side, which); };
+  At<uint32_t>(out + 4) = of(1);
+  At<uint32_t>(out) = of(0);
+  At<uint32_t>(out + 8) = of(2);
+}
+
 }  // namespace
 
 PES_REPLACE_ANSWERS_A_FLOAT(140A716C0, ReadMap)
@@ -870,3 +904,8 @@ PES_REPLACE(14063BD70, SortFew, {s.gpr[RCX], s.gpr[RDX] - s.gpr[RCX]})
 PES_REPLACE_ANSWERS(14063B450, MergeRuns, 8, {s.gpr[RCX], 40})
 PES_REPLACE(140923B40, CountHowHeWonIt, {s.gpr[R8] + 0x650, 4}, {s.gpr[R8] + 0x65C, 4})
 PES_REPLACE_ANSWERS(14063C360, FindTheFirstAfter, 8)
+PES_REPLACE_ANSWERS(14063A290, SetUpRecord, 8, {s.gpr[RCX], 0x74})
+PES_REPLACE(14063A3B0, ZeroRecord, {s.gpr[RCX], 0x74})
+PES_REPLACE_ANSWERS(14063A370, ThreeOnes, 8, {s.gpr[RCX], 12})
+PES_REPLACE_ANSWERS(14063A3A0, IsTheSecondOfRecord, 1)
+PES_REPLACE(14063A420, ThreeSwitchesOfSide, {s.gpr[RCX], 12})
