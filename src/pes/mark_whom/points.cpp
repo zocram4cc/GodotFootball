@@ -79,8 +79,8 @@ float ForBeingHeld(const Numbers& n, const Man& man, float points) {
   return points;
 }
 
-// Level with the opponent lengthwise and with a formation place near him; points off for being aside of him.
-float ForBeingLevel(const Numbers& n, const Opponent& him, const Manner& manner, const Man& man, float points) {
+// A short way to him and a formation place near where he goes; points off for being aside of him.
+float ForBeingNear(const Numbers& n, const Opponent& him, const Manner& manner, const Man& man, float points) {
   const float along = std::fabs(him.x - man.x);
   const float level = manner.urgent || manner.asked14 ? Rises(along, 2, 5, 3) : Rises(along, 3, 8, 5);
   const float shift = level * 5.0f;
@@ -89,9 +89,9 @@ float ForBeingLevel(const Numbers& n, const Opponent& him, const Manner& manner,
   if (manner.fight) return points;
   float angle;
   if (manner.urgent || manner.asked14)
-    angle = Falls(along, 5, 40);
+    angle = Falls(man.reach, 5, 40);
   else
-    angle = Falls(along, 5, 60);
+    angle = Falls(man.reach, 5, 60);
   const float place = Falls(man.place_gap, n.place_near_m, n.place_far_m);
   const float off = aside * n.off_lane_points;
   float level_points = place * angle * n.level_points;
@@ -127,7 +127,7 @@ float Points(const Numbers& n, const Opponent& him, const Manner& manner, const 
   points = ForKeepingHim(n, manner, man, points);
   points = ForTheWay(n, him, manner, man, points);
   points = ForBeingHeld(n, man, points);
-  points = ForBeingLevel(n, him, manner, man, points);
+  points = ForBeingNear(n, him, manner, man, points);
   points = ForTheGoalSide(n, him, manner, man, points);
   return points;
 }

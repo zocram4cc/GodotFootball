@@ -20,8 +20,8 @@ struct Numbers {
   float busy = 5.0f;                 // points off while in an action that holds him
   float far_from_point_from_m = 20.0f, far_from_point_to_m = 40.0f;  // the opponent's distance to the analysis' point, 0 to 1
 
-  // Being level with him.
-  float level_points = 10.0f;        // for his side of the goal bearing, times how near the formation place is
+  // Being near him.
+  float level_points = 10.0f;        // for a short way to him, times how near the formation place is
   float off_lane_points = 10.0f;     // off for being aside of him
   float place_near_m = 10.0f, place_far_m = 20.0f;  // full points up to near, none from far
 
