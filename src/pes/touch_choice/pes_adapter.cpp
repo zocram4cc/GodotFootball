@@ -29,7 +29,10 @@ constexpr uint64_t kAskingMan = 0x04, kAskingTeams = 0x38, kAskingObject = 0x40;
 constexpr uint64_t kDelays = 0x6A4, kOrderOfMan = 0x5D0, kLists = 0x24840, kListBytes = 88;
 constexpr uint64_t kBoxLine = 0x18, kBoxHalfWidth = 0x1C, kHalfLength = 0x00;
 constexpr uint64_t kFifth = 0x28, kSixth = 0x30, kEighth = 0x40;  // arguments on the stack
-constexpr uint64_t kLocalsAt = 0x80, kFrame = (kLocalsAt + sizeof(Locals) + 0x100) & ~uint64_t{15};
+// PES's own room below its caller (seven pushes and 0x300), so that what it asks runs where it does in PES; the locals lie above the
+// arguments of the longest call.
+constexpr uint64_t kFrame = 0x338, kLocalsAt = 0x80;
+static_assert(kLocalsAt + sizeof(Locals) <= kFrame);
 
 class Asked : public Match {
  public:
@@ -69,7 +72,7 @@ class Asked : public Match {
   float ListValue(int side) override { return pes::At<float>(List(side) + 4); }
   float SoonestOf() override { return Ask<float>(pes_fn_14044E020, Analysis() + kLists, man_); }
   bool AnalysisFlag(uint32_t at, int side) override { return pes::At<uint8_t>(Analysis() + at + uint64_t(side)) != 0; }
-  bool BallFlag() override { return pes::At<uint8_t>(BallObject()) != 0; }
+  bool SixthFlag() override { return pes::At<uint8_t>(sixth_) != 0; }
   float BallHeight() override { return pes::At<pes::touch_choice::Vec3>(Ask<uint64_t>(pes_fn_140A57800, BallObject())).y; }
   float BallMeasure() override { return Ask<float>(pes_fn_140A57650, BallObject(), 0); }
   pes::touch_choice::Vec3 BallAhead(int frames) override {
@@ -99,14 +102,14 @@ class Asked : public Match {
     return Ask<bool>(pes_fn_14058BD90, Local(l_.frames), Local(l_.v68), Local(l_.v50), Local(l_.ahead), velocity_, facing, Local(l_.kind_80),
                      fifth_, Local(l_.a), Local(l_.b78), Local(l_.b), asking_, detail_);
   }
-  bool Rule58EB90() override { return Ask<bool>(pes_fn_14058EB90, Local(l_.frames), mind_, asking_, BallObject()); }
+  bool Rule58EB90() override { return Ask<bool>(pes_fn_14058EB90, Local(l_.frames), mind_, asking_, sixth_); }
   bool Rule58E680() override {
-    return Ask<bool>(pes_fn_14058E680, Local(l_.frames), mind_, fifth_, BallObject(), asking_, detail_, Local(l_.b));
+    return Ask<bool>(pes_fn_14058E680, Local(l_.frames), mind_, fifth_, sixth_, asking_, detail_, Local(l_.b));
   }
   bool Rule58F430(uint8_t frames) override { return Ask<bool>(pes_fn_14058F430, teams_, man_, frames); }
   bool Rule585020(uint8_t Locals::*out) override { return Ask<bool>(pes_fn_140585020, asking_, mind_, fifth_, Local(l_.*out)); }
   bool Rule58C870(bool was_71) override {
-    return Ask<bool>(pes_fn_14058C870, Local(l_.frames), Local(l_.b76), Local(l_.b), mind_, fifth_, BallObject(), asking_, detail_,
+    return Ask<bool>(pes_fn_14058C870, Local(l_.frames), Local(l_.b76), Local(l_.b), mind_, fifth_, sixth_, asking_, detail_,
                      uint8_t(was_71));
   }
   bool Rule587EC0() override { return Ask<bool>(pes_fn_140587EC0, Local(l_.frames), mind_, asking_); }
@@ -144,7 +147,7 @@ void Run(PesState& s) {
                  mind = pes::At<uint64_t>(entry + kEighth);
   const uint32_t man = pes::At<uint32_t>(asking + kAskingMan);
   const int side = man >= kTeamSize && man < kPlayers;
-  s.gpr[RSP] = (entry - kFrame) & ~uint64_t{15};  // Locals wants 16
+  s.gpr[RSP] = entry - kFrame;  // 16-aligned, as PES's is; Locals wants that
   Locals& locals = *new (reinterpret_cast<void*>(s.gpr[RSP] + kLocalsAt)) Locals{};
   Asked match(s, locals, asking, detail, flag9, fifth, sixth, mind, side);
   ChooseTouch(match, pes::At<Choice>(choice), pes::At<Detail>(detail), pes::At<Mind>(mind), locals, side);

@@ -70,7 +70,7 @@ struct Locals {
   uint64_t aim;
   Vec3 ahead, velocity, point;
   alignas(16) uint8_t work_a[0x70];   // OPEN: two records 0x1406B4580 is handed
-  alignas(16) uint8_t work_b[0x200];
+  alignas(16) uint8_t work_b[0x150];
 };
 
 }  // namespace pes::touch_choice

@@ -11,6 +11,9 @@ struct Numbers {
   float pass_box_m = 2.5f;             // the same, with the ball still to come
   float pressed = 5.0f;                // 0x140477130, OPEN what it measures
   float cue_pressed = 10.0f;
+  float pass_box_side_m = 0.5f;        // off the box's half width besides the margin, with the ball still to come
+  float behind_box_m = 1.0f;           // past the box line, how far the ball to come may still be
+  float seconds_an_hour = 3600.0f;
   float ball_radius_m = 0.10868593f;
   float wait_least_s = 0.2f;           // after the delay, less than this is not waited
   int wait_most_frames = 250;

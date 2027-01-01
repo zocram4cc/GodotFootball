@@ -18,7 +18,6 @@ struct Turn {
   Locals& locals;
   int side;
   int action;  // of his body when the choice began
-  bool b = false;
   bool fresh = false;  // the big record was not written this tick
 
   void Give(Kind kind) {
@@ -67,12 +66,13 @@ void Turn::Run() {
   const uint32_t number = man < kPlayers ? man % kTeamSize : 0;
   const int delay = match.Delay(number);
   fresh = mind.tick != match.Tick();
+  bool past_contact = false;
   if (match.IsTimed(action)) {
     const uint16_t contact = match.ContactFrame(man);
     if (!(match.Frame(man) <= contact)) {
-      b = true;
+      past_contact = true;
     } else if (contact == 0) {
-      if (match.ContactNow()) b = true;
+      if (!match.ContactNow()) past_contact = true;
     }
   }
   const bool kicking = uint32_t(action - 2) <= 1 || action == 55;
@@ -80,7 +80,7 @@ void Turn::Run() {
   const bool order_67_to_75 = uint32_t(locals.order - 67) <= 8;
   bool earlier = (kicking && !order_67_to_75) || uint32_t(action - 71) <= 1;
   if (!earlier && action == 7) earlier = !match.Check863350();
-  if (!earlier) earlier = choice.kind == kKind77 || b;
+  if (!earlier) earlier = choice.kind == kKind77 || past_contact;
   if (!earlier) {
     const int own = match.Action(man);
     if (choice.kind == kNone && (own == 8 || own == 11)) return Kicking();
@@ -93,9 +93,9 @@ void Turn::Run() {
   }
 
   // Record 251FC of the analysis: a side's flag, OPEN.
-  if (!match.Flag9() && match.AnalysisFlag(0x251FC, side) && !(kNumbers.ball_high_m <= match.BallHeight())) {
-    const float bound = kNumbers.closing_m / (match.FpsAsFloat() * 3600.0f);
-    if (!(bound <= match.BallMeasure())) {
+  if (!match.Flag9() && match.AnalysisFlag(0x251FC, side) && kNumbers.ball_high_m > match.BallHeight()) {
+    const float bound = kNumbers.closing_m / (match.FpsAsFloat() * kNumbers.seconds_an_hour);
+    if (bound > match.BallMeasure()) {
       const uint32_t first = match.FirstOfOtherList(side ^ 1);
       if ((first >= kPlayers || !match.IsKind320(match.Action(first))) && match.Rule6B4580()) {
         choice.kind = kKind87;
@@ -135,7 +135,7 @@ void Turn::AfterFirst(int first_kind, bool first) {
       Restore();
       return Gate();
     }
-    if (match.BallFlag() && locals.order != kOrder62) {
+    if (match.SixthFlag() && locals.order != kOrder62) {
       Restore();
       return Gate();
     }
@@ -162,7 +162,7 @@ void Turn::AfterFirst(int first_kind, bool first) {
   // A later frame: look at where he aims.
   match.Aim();
   locals.b74 = 0;
-  const float margin = kNumbers.pressed <= match.Measure477130() ? kNumbers.near_box_m : kNumbers.near_box_pressed_m;
+  const float margin = kNumbers.pressed > match.Measure477130() ? kNumbers.near_box_pressed_m : kNumbers.near_box_m;
   if (!match.Rule58F430(uint8_t(locals.v68))) {
     locals.kind_80 = locals.frames;
     if (match.Rule58E680()) Give(kKind68);
@@ -171,7 +171,7 @@ void Turn::AfterFirst(int first_kind, bool first) {
   }
   if (!match.Flag9()) {
     const Vec3 aim = match.AimPoint();
-    if ((margin + match.BoxLine() > std::abs(aim.x) || !(std::abs(aim.z) <= match.BoxHalfWidth() - margin)) &&
+    if ((margin + match.BoxLine() > std::abs(aim.x) || std::abs(aim.z) > match.BoxHalfWidth() - margin) &&
         match.Rule585020(&Locals::b74)) {
       choice.kind = kKind21;
       detail.b1996 = locals.b74;
@@ -183,11 +183,11 @@ void Turn::AfterFirst(int first_kind, bool first) {
   if (locals.order == kOrder77) further = match.FirstOfOtherList(side) == man;
   if (further && match.IsTimed(action)) {
     const float soonest = match.SoonestOf();
-    further = !(match.ListValue(side ^ 1) <= match.FpsAsFloat() + soonest);
+    further = match.ListValue(side ^ 1) > match.FpsAsFloat() + soonest;
   }
   if (further) {
     if ((match.Fps() * 3) >> 1 < locals.frames && locals.frames - (((match.Fps() * 3) >> 1) + 2) < 0 &&
-        !(kNumbers.cue_pressed <= match.Measure477130()))
+        kNumbers.cue_pressed > match.Measure477130())
       detail.cue = 25;
     mind.b139B = 1;
   }
@@ -226,9 +226,9 @@ void Turn::Choose(bool first) {
     Give(kKind75);
     return Gate();
   }
-  if (b) return Gate();
+  if (locals.b != 0) return Gate();
   locals.b76 = 0;
-  if (match.BallFlag() && mind.b1322 == 0 && locals.order != kOrder62) return Gate();
+  if (match.SixthFlag() && mind.b1322 == 0 && locals.order != kOrder62) return Gate();
   if (match.Rule58C870(action == 71) && action != 7) {
     if (locals.b76) {
       Give(kKind74);
@@ -263,7 +263,7 @@ void Turn::Finish() {
   if (locals.frames <= 0) {
     locals.point = {};
     locals.b78 = locals.b77 = locals.b76 = locals.b74 = 0;
-    const bool try_73 = !b || (match.Order() == kOrder62 && !(kNumbers.ball_high_m <= match.BallHeight()));
+    const bool try_73 = locals.b == 0 || (match.Order() == kOrder62 && kNumbers.ball_high_m > match.BallHeight());
     if (try_73 && detail.held == 0 && match.Rule587EC0()) {
       Give(kKind73);
       if (mind.b1329 == 0 && mind.age > int(uint32_t(match.Fps()) >> 1)) mind.b139B = 1;
@@ -273,7 +273,7 @@ void Turn::Finish() {
       choice.kind = kKind71;
       return;
     }
-    if (fresh && match.Rule588B60(b)) {
+    if (fresh && match.Rule588B60(locals.b)) {
       Give(kKind72);
       detail.b1996 = locals.b76;
       detail.b1997 = locals.b74;
@@ -282,7 +282,7 @@ void Turn::Finish() {
       if (match.Rule506BA0(1, uint8_t(locals.frames))) choice.kind = kKind80;
       return;
     }
-    if (!b && match.Rule506BA0(0, uint8_t(locals.frames))) {
+    if (locals.b == 0 && match.Rule506BA0(0, uint8_t(locals.frames))) {
       choice.kind = kKind80;
       return;
     }
@@ -298,12 +298,13 @@ void Turn::Finish() {
   }
 
   if (match.PassedTo() < kPlayers) {
-    const float margin = kNumbers.pressed <= match.Measure477130() ? kNumbers.pass_box_m : kNumbers.near_box_pressed_m;
+    const float margin = kNumbers.pressed > match.Measure477130() ? kNumbers.near_box_pressed_m : kNumbers.pass_box_m;
     const Vec3 at = match.Where();
-    const bool near_box = margin + match.BoxLine() > std::abs(at.x) || std::abs(at.z) > match.BoxHalfWidth() - margin - 0.5f;
+    const bool near_box = margin + match.BoxLine() > std::abs(at.x) ||
+                          std::abs(at.z) > match.BoxHalfWidth() - margin - kNumbers.pass_box_side_m;
     if (near_box && match.AnalysisFlag(0x251FA, side)) {
       const uint32_t n = uint32_t(locals.frames) + uint32_t(match.Fps()) * 3;
-      if (!(float(int64_t(n)) <= match.ListValue(side ^ 1)) && match.Rule585020(&Locals::b75)) {
+      if (float(int64_t(n)) > match.ListValue(side ^ 1) && match.Rule585020(&Locals::b75)) {
         choice.kind = kKind21;
         detail.b1996 = locals.b75;
         return;
@@ -313,7 +314,7 @@ void Turn::Finish() {
     return;
   }
   const Vec3 ball = match.BallAhead(locals.frames);
-  if (match.BoxLine() + 1.0f <= std::abs(ball.x)) return;
+  if (!(match.BoxLine() + kNumbers.behind_box_m > std::abs(ball.x))) return;
   if (match.Rule585020(&Locals::b75)) {
     choice.kind = kKind21;
     detail.b1996 = locals.b75;

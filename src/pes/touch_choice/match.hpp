@@ -36,7 +36,7 @@ class Match {
   virtual float ListValue(int side) = 0;               // +4 of that list
   virtual float SoonestOf() = 0;                       // 0x14044E020 for him
   virtual bool AnalysisFlag(uint32_t at, int side) = 0;
-  virtual bool BallFlag() = 0;                         // the ball object's first byte
+  virtual bool SixthFlag() = 0;                        // the byte handed in sixth
   virtual float BallHeight() = 0;
   virtual float BallMeasure() = 0;                     // 0x140A57650
   virtual Vec3 BallAhead(int frames) = 0;
