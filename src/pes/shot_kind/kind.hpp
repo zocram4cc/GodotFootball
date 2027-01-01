@@ -95,9 +95,9 @@ int ShotInRange(Man& he, float body, float to_target, bool keeper_busy, bool fro
   }
   bool hurried = he.KeeperDistanceSquared() > kNumbers.keeper_far_squared;
   he.LookAtTheLastEvent();
+  // Only a ball that is not coming to him is judged by the last event.
   if (!he.IsTheBallComing()) {
     if (he.HasSkillByNumber(kNumbers.skill_11) && std::fabs(he.BallsWayOffTheGoal()) > kNumbers.far_post_off) hurried = true;
-  } else {
     const int event = he.EventKind();
     if (uint32_t(event - 1) <= 2 || event == 16) {
       if (uint32_t(he.EventHow() - 3) <= 1) {
@@ -108,17 +108,17 @@ int ShotInRange(Man& he, float body, float to_target, bool keeper_busy, bool fro
         const float from = std::fabs(TheShortWay(he.EventAngle() - he.WayToTheBall()));
         if (!(kNumbers.slow_ball > speed)) {
           if (kNumbers.pass_off_low > from) return kNumbers.no_shot;
-          if (!(kNumbers.pass_off_high <= from)) hurried = true;
+          if (kNumbers.pass_off_high > from) hurried = true;
         }
       }
     }
   }
-  if (!he.IsTheBallComing() && front_free && just_turned && !(he.Distance() <= kNumbers.close_m) && he.EventKind() == kNumbers.event_7) {
+  if (!he.IsTheBallComing() && front_free && just_turned && he.Distance() > kNumbers.close_m && he.EventKind() == kNumbers.event_7) {
     he.MarkAsked();
     return kNumbers.no_shot;
   }
   he.AskAboutTheCone();
-  if (!hurried && front_free && !(he.Distance() <= kNumbers.close_m) && he.IsTheBlockThere()) {
+  if (!hurried && front_free && he.Distance() > kNumbers.close_m && he.IsTheBlockThere()) {
     he.MarkAsked();
     return kNumbers.no_shot;
   }
