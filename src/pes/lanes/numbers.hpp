@@ -185,6 +185,10 @@ struct Numbers {
   // A wide man near the ball (wide_near_ball.hpp).
   float outer_than_ball_m = 5.0f;       // m
   float let_through_m2 = 64.0f;         // m2: 8 m
+
+  // Two men in range (man_in_range.hpp).
+  float range_margin_m = 5.0f;          // m
+  uint32_t out_of_range_answer = 5;     // OPEN: the answer when they are not
 };
 inline constexpr Numbers kNumbers{};
 
