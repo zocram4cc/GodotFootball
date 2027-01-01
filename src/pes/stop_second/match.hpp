@@ -25,7 +25,6 @@ class Match {
   virtual float Facing(uint32_t player) = 0;
   virtual float Course(uint32_t player) = 0;    // where he runs, or looks if he is slower than 0.69 m a second
   virtual float KickBearing(uint32_t player) = 0;
-  virtual float BallBearing(const Vec3& to) = 0;                    // the bearing from the ball to a place
   virtual float BearingBetween(uint32_t from, uint32_t to) = 0;     // from the match's own table
   virtual float Atan2(float along_x, float along_z) = 0;            // radians
 
@@ -38,7 +37,11 @@ class Match {
 
   virtual bool IsBeyondOffsideLine(float margin) = 0;
   virtual bool IsPast(float than_x, float x, uint8_t forward, float margin) = 0;  // 0x140A4C720
-  virtual bool OpponentInCone(uint32_t of, float bearing, float cone_deg, float reach_m) = 0;
+  virtual bool OpponentInCone(uint32_t of, float bearing, float cone_deg, float reach_m, uint8_t flag = 1) = 0;  // flag: OPEN
+  virtual float OffsideLine(int side) = 0;
+  virtual float BoxLine() = 0;                  // from halfway
+  virtual float BearingFromBall(const Vec3& to) = 0;
+  virtual uint8_t ForwardRank(uint32_t player) = 0;  // his place among the men ordered by how far forward they are
   virtual Vec3 AdjustedPlace() = 0;             // finds his place, then PES's adjustment of it
 };
 

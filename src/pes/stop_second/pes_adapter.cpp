@@ -9,7 +9,7 @@
 
 #define PES_FUNCTIONS(X)                                                                                                             \
   X(140A627E0) X(1405969B0) X(140A580A0) X(140A401C0) X(141E532D0) X(140458740) X(1404AB8E0) X(140439EF0) X(140439FE0) X(140A92D40) \
-  X(140A4C9A0) X(140A4C720) X(140A4E720) X(140596C30) X(140599FF0)
+  X(140A4C9A0) X(140A4C720) X(140A4E720) X(140596C30) X(140A714E0) X(140599FF0)
 #define DECLARE(va) void pes_fn_##va(PesState& s);
 PES_FUNCTIONS(DECLARE)
 #undef DECLARE
@@ -22,10 +22,11 @@ using pes::CallFromPesFrame;
 using pes::stop_second::Vec3;
 using pes::touch::AddressOf;
 
-enum { RAX = 0, RCX = 1, RDX = 2, RSP = 4 };
+enum { RAX = 0, RCX = 1, RDX = 2, RSP = 4, R8 = 8 };
 
 // Where the things handed to PES's functions lie on the stack, and how much stack that takes.
 constexpr uint64_t kFrame = 0x200, kWordAt = 0x40, kPlaceAt = 0x60, kAdjustedAt = 0x80;
+constexpr uint64_t kFieldBoxLine = 0x18, kForwardRanks = 0xB2;
 
 class Asked : public pes::stop_second::Match {
  public:
@@ -46,8 +47,15 @@ class Asked : public pes::stop_second::Match {
   float KickBearing(uint32_t player) override {
     return At<float>(Ask<uint64_t>(pes_fn_1404AB8E0, AddressOf(Body(player)), Slot(kWordAt)));
   }
-  float BallBearing(const Vec3& to) override {
+  float BearingFromBall(const Vec3& to) override {
     return Ask<float>(pes_fn_140439EF0, analysis_ + pes::touch::kAnalysisBall, AddressOf(to));
+  }
+  float OffsideLine(int side) override {
+    return At<float>(analysis_ + pes::defence::kAnalysisOffsideLines + pes::defence::kOffsideLineBytes * uint64_t(side) + 4);
+  }
+  float BoxLine() override { return At<float>(At<uint64_t>(pes::touch::Main() + pes::touch::kMainField) + kFieldBoxLine); }
+  uint8_t ForwardRank(uint32_t player) override {
+    return At<uint8_t>(Ask<uint64_t>(pes_fn_140A714E0, analysis_, ForwardByte()) + kForwardRanks + player);
   }
   float BearingBetween(uint32_t from, uint32_t to) override { return Ask<float>(pes_fn_140439FE0, analysis_, from, to); }
   float Atan2(float along_x, float along_z) override { return Ask<float>(pes_fn_140A92D40, along_x, along_z); }
@@ -66,8 +74,8 @@ class Asked : public pes::stop_second::Match {
   bool IsPast(float than_x, float x, uint8_t forward, float margin) override {
     return Ask<bool>(pes_fn_140A4C720, than_x, x, forward, margin);
   }
-  bool OpponentInCone(uint32_t of, float bearing, float cone_deg, float reach_m) override {
-    return Ask<bool>(pes_fn_140A4E720, teams_, of, bearing, cone_deg, reach_m, uint8_t{0}, uint8_t{1}, 0.0f);
+  bool OpponentInCone(uint32_t of, float bearing, float cone_deg, float reach_m, uint8_t flag) override {
+    return Ask<bool>(pes_fn_140A4E720, teams_, of, bearing, cone_deg, reach_m, uint8_t{0}, flag, 0.0f);
   }
   Vec3 AdjustedPlace() override {
     Ask<void>(pes_fn_140596C30, Slot(kPlaceAt), teams_, man_);
@@ -101,8 +109,22 @@ void Run(PesState& s) {
   s.gpr[RAX] = yes;
 }
 
+// The same for a rule that is handed a place.
+template <bool (*Rule)(pes::stop_second::Match&, const Vec3&)>
+void RunAt(PesState& s) {
+  const uint64_t teams = s.gpr[RCX], entry = s.gpr[RSP];
+  const uint32_t man = uint32_t(s.gpr[RDX]);
+  const Vec3& place = At<Vec3>(s.gpr[R8]);
+  s.gpr[RSP] = entry - kFrame;
+  Asked match(s, teams, man);
+  const bool yes = Rule(match, place);
+  s.gpr[RSP] = entry;
+  s.gpr[RAX] = yes;
+}
+
 }  // namespace
 
 PES_REPLACE_ANSWERS(140694D10, Run<pes::stop_second::RunningBesideTheBall>, 1)
 PES_REPLACE_ANSWERS(14068DBA0, Run<pes::stop_second::BallTurnedAwayBehindHim>, 1)
 PES_REPLACE_ANSWERS(14068E300, Run<pes::stop_second::ManOnTheBallTurnsBack>, 1)
+PES_REPLACE_ANSWERS(1405A4F40, RunAt<pes::stop_second::ManOnTheBallIsFree>, 1)

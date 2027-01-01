@@ -16,7 +16,7 @@ bool BallTurnedAwayBehindHim(Match& match) {
   const float kick = match.KickBearing(carrier);
   const float body = match.Facing(carrier);
   const float heading = match.Heading();
-  const float to_him = match.BallBearing(match.Position(man));
+  const float to_him = match.BearingFromBall(match.Position(man));
   const float kick_off = AngleBetween(kick, to_him), body_off = AngleBetween(body, to_him);
   const float turned = kick_off < body_off ? kick_off : body_off;
   if (!(kNumbers.behind_gone_deg > turned)) return true;

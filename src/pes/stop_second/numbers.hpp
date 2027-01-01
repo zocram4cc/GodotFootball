@@ -29,6 +29,18 @@ struct Numbers {
   float back_least_place_m2 = 144.0f;     // squared: the man on the ball to his adjusted place
   float back_least_apart_m2 = 25.0f;      // squared: the two men (PES compares with the same 25 as the angle)
   float back_not_facing_deg = 105.0f;     // the man on the ball faces this far from the place: over
+
+  // The man on the ball is free to play him (0x1405A4F40).
+  float free_offside_m = -8.0f;
+  float free_ball_line_m = -12.0f;        // the ball against the other side's offside line
+  float free_near_line_m = -8.0f;
+  float free_close_cone_deg = 180.0f, free_close_m = 7.5f;    // three cones from him towards the goal, all empty
+  float free_mid_cone_deg = 145.0f, free_mid_m = 10.0f;
+  float free_far_cone_deg = 120.0f, free_far_m = 100.0f;
+  float free_short_of_box_m = 8.5f;       // he is no nearer the goal line than this much before the box line
+  float free_most_place2_m2 = 1764.0f;    // squared: the ball to the place
+  float free_most_turned_deg = 155.0f;    // the man on the ball's body off the place
+  int free_last_forward_rank = 3;         // one of the four furthest forward
 };
 
 inline constexpr Numbers kNumbers{};
