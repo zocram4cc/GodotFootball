@@ -27,7 +27,7 @@ constexpr uint64_t kTeamRole = 0x4C00, kTeamSpot = 0x4B4C, kTeamUnknown4B48 = 0x
 constexpr uint64_t kManNumber = 0x0, kManForward = 0x4, kManAcross = 0xC, kManLine = 0x10, kManNotA = 0x14, kManNotB = 0x18, kManPlaces = 0x1C,
                    kManSlots = 0x34, kManClosed = 0x37;
 constexpr uint64_t kPickedList = 0x14, kPickedHolder = 0x28;
-constexpr uint64_t kAnalysisDeepLine = 0x40, kGoalAreaHalfWidth = 0x14;
+constexpr uint64_t kAnalysisDeepLine = 0x40, kGoalAreaHalfWidth = 0x14, kPitch = 0x2AA8;
 
 class Taker {
  public:
