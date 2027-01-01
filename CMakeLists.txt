@@ -175,6 +175,7 @@ if(_pes_frame_layer)
       src/pes/grid_line/pes_adapter.cpp
       src/pes/set_play_count/pes_adapter.cpp
       src/pes/line_out/pes_adapter.cpp
+      src/pes/clip_length/pes_adapter.cpp
       src/pes/footwork/style.cpp
       src/pes/player_skills/pes_adapter.cpp
       src/pes/cutscenes/pes_adapter.cpp
