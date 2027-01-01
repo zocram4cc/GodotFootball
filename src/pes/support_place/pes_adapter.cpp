@@ -3,6 +3,7 @@
 #include "../pes_call.hpp"
 #include "../pes_replace.hpp"
 #include "../team_shape.hpp"
+#include "translated/pes_dispatch.hpp"
 #include "after_event.hpp"
 #include "air_target.hpp"
 #include "controller_slot.hpp"
@@ -10,6 +11,7 @@
 #include "defender_out.hpp"
 #include "due.hpp"
 #include "goal_aim.hpp"
+#include "insertion_sort.hpp"
 #include "narrow_at_back.hpp"
 #include "open_way.hpp"
 #include "over_his_reach.hpp"
@@ -38,7 +40,7 @@
   X(1406405C0) X(140A63020) \
   X(140456EA0) X(140A60340) X(1405082D0) X(140A4F720) X(140A58310) \
   X(140470D60) X(140439FE0) X(140A3AE30) \
-  X(140A3AC20) X(140A3F390) X(140520E50)
+  X(140A3AC20) X(140A3F390) X(140520E50) X(14063BF40)
 #define DECLARE(va) void pes_fn_##va(PesState& s);
 PES_FUNCTIONS(DECLARE)
 #undef DECLARE
@@ -746,6 +748,22 @@ void WhichDefenderToGiveUp(PesState& s) {
       [&](int in_team) { return uint8_t(CallFromPesFrame<uint64_t>(s, pes_fn_140520E50, asker, in_team, kWhatToRate, 0)); }));
 }
 
+// (first, last, the comparison: a place holding its address)
+void SortFew(PesState& s) {
+  auto* first = reinterpret_cast<place::SortedRecord*>(s.gpr[RCX]);
+  auto* last = reinterpret_cast<place::SortedRecord*>(s.gpr[RDX]);
+  const uint64_t comparison = s.gpr[R8];
+  const uint64_t entry = s.gpr[RSP], base = entry - 0x68;
+  s.gpr[RSP] = base;
+  place::InsertionSort(
+      first, last, At<place::SortedRecord>(base + 0x20),
+      [&](const place::SortedRecord& a, const place::SortedRecord& b) {
+        return CallFromPesFrame<bool>(s, pes_dispatch_lookup(At<uint64_t>(comparison)).fn, AddressOf(a), AddressOf(b));
+      },
+      [&](place::SortedRecord* cur) { CallFromPesFrame<void>(s, pes_fn_14063BF40, AddressOf(*first), AddressOf(*cur), AddressOf(*(cur + 1))); });
+  s.gpr[RSP] = entry;
+}
+
 }  // namespace
 
 PES_REPLACE_ANSWERS_A_FLOAT(140A716C0, ReadMap)
@@ -772,3 +790,4 @@ PES_REPLACE_ANSWERS(140699750, ThingIsDue, 1)
 PES_REPLACE(140679D00, TurningTheOtherWay, {s.gpr[R9], 1}, {At<uint64_t>(s.gpr[RSP] + 0x28), 1}, {At<uint64_t>(s.gpr[RSP] + 0x30), 4},
             {At<uint64_t>(s.gpr[RSP] + 0x38), 4})
 PES_REPLACE_ANSWERS(140521BB0, WhichDefenderToGiveUp, 4)
+PES_REPLACE(14063BD70, SortFew, {s.gpr[RCX], s.gpr[RDX] - s.gpr[RCX]})
