@@ -1,7 +1,7 @@
 # Who may make a chance run
 
 `0x140606CD0`, written by hand: the [run choice](../run_choice/README.md) asks it first, and gets one bit for every man of the side who may make a
-[chance run](../chance_run/README.md). The searches it asks are still translated.
+[chance run](../chance_run/README.md). Seven searches about one man are in [chance_who_search](../chance_who_search/README.md); the others it asks are still translated.
 
 ## The rules
 
