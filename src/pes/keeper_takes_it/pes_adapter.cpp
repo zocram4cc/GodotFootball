@@ -85,7 +85,7 @@ bool Takes(PesState& s, uint64_t frame_out, uint64_t he) {
     if (!Call<bool>(s, pes_fn_1406B4580, motions, n.asked_motion, ball, question, answer)) continue;
     if (soon && At<int32_t>(answer + kAnswerMotion) != n.only_motion) continue;
     if (At<uint16_t>(answer + kAnswerKind) == n.barred_answer) continue;
-    if (!(float(frame) < their_time)) continue;
+    if (float(frame) >= their_time) continue;
     At<uint32_t>(frame_out) = frame;
     return true;
   }
