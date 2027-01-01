@@ -141,7 +141,7 @@ bool Better(PesState& s, Marking& marking, const Side& side, uint32_t one, uint3
         } else if (line[k] != 0) {
           const float towards = float(forward);
           const float offside = At<float>(At<uint64_t>(teams + kTeamsAnalysis) + kAnalysisOffsideLine + kOffsideLineBytes * int64_t(side.side));
-          if (!(towards * offside + n.push_margin_m <= towards * him_now.x)) place_x[k] += towards * push;
+          if (towards * offside + n.push_margin_m > towards * him_now.x) place_x[k] += towards * push;
         }
       }
     }
@@ -165,7 +165,7 @@ bool Better(PesState& s, Marking& marking, const Side& side, uint32_t one, uint3
     Opponent him{};
     him.x = him_now.x;
     him.z = him_now.z;
-    him.far_from_point = !(n.far_from_point_from_m < from_point)  ? 0.0f
+    him.far_from_point = n.far_from_point_from_m >= from_point   ? 0.0f
                          : from_point < n.far_from_point_to_m ? (from_point - n.far_from_point_from_m) / n.far_from_point_from_m
                                                               : 1.0f;
 

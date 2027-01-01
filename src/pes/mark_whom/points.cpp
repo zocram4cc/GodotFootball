@@ -106,7 +106,7 @@ float ForTheGoalSide(const Numbers& n, const Opponent& him, const Manner& manner
   if (him.wideness == side) return points;
   if (!(std::fabs(man.bearing) > n.goal_side_bearing_deg) || !(std::fabs(man.off_goal) > n.goal_side_angle_deg) || manner.asked13)
     return points;
-  const float turned = Rises(std::fabs(man.goal_side), 25, 60, 10);  // up to 3.5, PES divides by 10
+  const float turned = Rises(std::fabs(man.goal_side), 25, 35, 10);
   const float off_goal = Rises(std::fabs(man.off_goal), 30, 45, 15);
   const float aside = std::fabs(him.z - man.z);
   float lane = Rises(aside, 2, 5, 3), weight = 3.0f;
