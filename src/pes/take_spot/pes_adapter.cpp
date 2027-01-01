@@ -14,13 +14,14 @@ using pes::take_spot::Vec3;
 
 enum { RAX = 0, RCX = 1, RDX = 2, RSP = 4, R8 = 8, R9 = 9 };
 constexpr uint64_t kAskerTeams = 0x00, kAskerSide = 0x10, kSpots = 0x1C, kSpotBytes = 12, kHolders = 0x14, kFifth = 0x28;
-constexpr uint64_t kBusy = 0x87D0, kAsksFirst = 0x8769, kTeamPart = 0xC48, kBoxLine = 0x18, kBoxHalfWidth = 0x1C, kFrame = 0x40;
+constexpr uint64_t kBusy = 0x87D0, kAsksFirst = 0x8769, kTeamPart = 0xC48, kBoxLine = 0x18, kBoxHalfWidth = 0x1C;
+constexpr uint64_t kFrame = 0x58;  // PES's own room below its caller
 
 class Asked : public pes::take_spot::Match {
  public:
   Asked(PesState& s, uint64_t asker, uint64_t spots, uint64_t holders)
       : s_(s), teams_(At<uint64_t>(asker + kAskerTeams)), spots_(spots), holders_(holders),
-        team_(pes::touch::TeamOf(s, At<int32_t>(asker + kAskerSide))) {}
+        team_(pes::CallFromPesFrame<uint64_t>(s, pes_fn_140A48A30, pes::touch::Main(), At<int32_t>(asker + kAskerSide))) {}
 
   bool IsBusy(uint32_t number) override { return At<int32_t>(team_ + kBusy + 8 * uint64_t(number)) != 0; }
   bool TeamAsksFirst() override { return At<uint8_t>(team_ + kAsksFirst) > 3; }
