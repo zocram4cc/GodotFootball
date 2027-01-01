@@ -21,8 +21,8 @@ bool IsTheWayHis(He& he, const Numbers& n = kPes) {
 
   const float goalward = Wrapped(Wrapped(he.BearingOfTheirs() + 180));
   float off = Wrapped(bearing) - goalward;
-  if (std::abs(off) > 180) off -= (0 <= off ? 1.0f : -1.0f) * 360;
-  const float turned = 0 <= off ? 1.0f : -1.0f, half = 0 <= he.HisZ() ? 1.0f : -1.0f;
+  if (std::abs(off) > 180) off -= (0 > off ? -1.0f : 1.0f) * 360;
+  const float turned = 0 > off ? -1.0f : 1.0f, half = 0 > he.HisZ() ? -1.0f : 1.0f;
   if (!(0 <= float(he.Direction()) * turned * half)) return true;
 
   const float target_x = he.TargetX(), target_z = he.TargetZ();

@@ -14,10 +14,10 @@ bool IsTheWayAcrossOpen(He& he, const Numbers& n = kPes) {
   he.Look();
   const float z = he.PlaceAcross(n.ahead_s, n.rounding);
   const float apart = std::abs(he.HisZ() - z);
-  if (!(apart <= n.near_across_m)) return false;
+  if (apart > n.near_across_m) return false;
   if (std::abs(he.HisZ() - he.RecordZ()) > n.near_record_m) return false;
   const float box = he.BoxHalfWidth();
-  if (!(apart <= n.very_near_m) && !(std::abs(z) <= box)) return false;
+  if (apart > n.very_near_m && std::abs(z) > box) return false;
   he.LookAtHisSide();
   constexpr int kTeamSize = 11;
   for (int nth = 0; nth < kTeamSize; ++nth) {

@@ -14,7 +14,7 @@ float WeightOfTheRunner(He& he, const Numbers& n = kPes) {
   if (!he.UnknownOfTheLine(n.line_slack_m)) {  // 0x140A4C9A0
     const float away = std::abs(he.HisX() - theirs);
     float part = 0;
-    if (n.near_m < away) part = away < n.far_m ? (away - n.near_m) / n.ramp_m : 1.0f;
+    if (!(n.near_m >= away)) part = !(away >= n.far_m) ? (away - n.near_m) / n.ramp_m : 1.0f;
     weight += part * n.worth;
   }
   if (he.UnknownOfHisSide(n.unknown_3) && he.UnknownOfHisPlace() == 0 && !he.UnknownException()) weight = 0;

@@ -59,7 +59,7 @@ void FollowTheLanes(He& he, Table& table, const Numbers& n) {
       }
     }
     const float gap = deepest_along - stops.x * dir;
-    if (!(gap <= table.best_gap)) {
+    if (gap > table.best_gap) {
       table.best_lane_end = stops;
       table.best_gap = gap;
     }

@@ -16,7 +16,7 @@ bool MayGoThere(He& he, uint8_t percent, uint8_t one, uint8_t wide, uint8_t othe
   if (!he.UnknownGate()) return false;  // 0x140593BD0
   const float reach = wide != 0 ? n.within_wide_m : n.within_m;
   he.Look();
-  if (!(he.SquaredToThePoint() <= reach * reach)) return false;
+  if (he.SquaredToThePoint() > reach * reach) return false;
   he.LookAtHisTeam();
   if (!he.UnknownOfThePoint(n.unknown_10)) he.TakeThePoint();  // 0x1405976D0, 0x140596560
   const float bearing = he.BearingOfThePoint();
@@ -29,8 +29,8 @@ bool MayGoThere(He& he, uint8_t percent, uint8_t one, uint8_t wide, uint8_t othe
   for (int nth = 0; nth < kTeamSize; ++nth) {
     if (!he.IsAnOpponentToReckonWith(nth)) continue;
     const float off = std::abs(he.OpponentOffThePoint(bearing));
-    if (!(n.opponent_cone_deg <= off) && n.opponent_level_m > std::abs(he.OpponentAcross())) return false;
-    if (!(he.OpponentCutsItOff() >= 0)) return false;  // 0x14069CD40
+    if (n.opponent_cone_deg > off && n.opponent_level_m > std::abs(he.OpponentAcross())) return false;
+    if (he.OpponentCutsItOff() >= 0) return false;  // 0x14069CD40
   }
   return true;
 }

@@ -24,17 +24,17 @@ uint32_t RunWhileTurning(He& he, float distance, float speed, float off, const P
   float covered = 0, turned = 0;
   for (;;) {
     bool turns = off > turned;
-    const bool coming_round = turned < off;
+    const bool coming_round = !(turned >= off);
     // Still coming round fast enough on a gentle turn, he only goes on turning; else he also gains speed.
     const bool only_turns = coming_round && !(pace.top * n.turn_worth > speed) && off <= n.sharp_deg;
     if (only_turns) {
       turns = true;
     } else {
       float gain_time = he.TicksPerSecondAsNumber() * n.slow_gain_s, gain;
-      if (!(speed < run_pace)) {
+      if (speed >= run_pace) {
         gain = pace.top - run_pace;
         gain_time = he.TicksPerSecondAsNumber() * n.fast_gain_s;
-      } else if (speed < pace.jog) {
+      } else if (!(speed >= pace.jog)) {
         gain = pace.jog - pace.walk;
         gain_time = he.TicksPerSecondAsNumber() * n.low_gain_s;
       } else {
@@ -49,7 +49,7 @@ uint32_t RunWhileTurning(He& he, float distance, float speed, float off, const P
     if (turns) turned += angle_a_tick * 2.0f;
     covered += speed * 2.0f;
     ticks += 2;
-    if (!(covered < distance)) return ticks;
+    if (covered >= distance) return ticks;
     if (!(int32_t(ticks) <= int32_t(uint32_t(uint64_t(he.TicksPerSecondAsNumber() * n.longest_s + 0.5f))))) break;
   }
   return uint32_t(int32_t(distance / pace.sprint));
@@ -60,10 +60,10 @@ template <typename He>
 uint32_t RunStraight(He& he, float distance, float speed, float off, const Pace& pace, float run_pace, float angle_a_tick, const Numbers& n) {
   uint32_t ticks = 0;
   float covered = 0;
-  if (!(speed <= pace.top * n.turn_worth) && !(n.sharp_deg <= off)) {
+  if (speed > pace.top * n.turn_worth && n.sharp_deg > off) {
     const float turning = off / angle_a_tick;
     covered = turning * speed;
-    if (!(covered < distance)) return uint32_t(int32_t(distance / speed));
+    if (covered >= distance) return uint32_t(int32_t(distance / speed));
     covered += 0.0f;
     ticks = uint32_t(int32_t(turning));
   }
@@ -79,7 +79,7 @@ uint32_t RunStraight(He& he, float distance, float speed, float off, const Pace&
     const float a_tick = range / float(uint32_t(uint64_t(count)));
     const float long_it = short_of / a_tick;
     const float there = speed * long_it + covered;
-    if (!(there < distance)) break;
+    if (there >= distance) break;
     ticks += uint32_t(int32_t(long_it));
     covered = there;
     speed = step.top;
