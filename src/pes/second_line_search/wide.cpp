@@ -16,12 +16,12 @@ bool IsBallDeepInTheirHalf(WideMoment& moment, const Numbers& numbers) {
   return !(numbers.wide_ball_past_halfway_m > along) && !(along > moment.EndOfPitch());
 }
 
-// Somebody of ours is there already: on the ball's side, out beyond the inside lane.
+// Somebody of ours is there already: on the ball's side, not out beyond the inside lane.
 bool IsTheFlankTaken(WideMoment& moment) {
   for (int number = 0; number < 11; ++number) {
     Spot at;
     if (!moment.FlaggedMate(number, at)) continue;
-    if (SideOf(at.z) == SideOf(moment.Ball().z) && std::fabs(at.z) > moment.InsideLane()) return true;
+    if (SideOf(at.z) == SideOf(moment.Ball().z) && !(std::fabs(at.z) > moment.InsideLane())) return true;
   }
   return false;
 }

@@ -98,7 +98,8 @@ class Ask final : public turn::Asks {
         CallFromPesFrame<bool>(s_, pes_fn_140A6E340, At<int32_t>(source_ + kAction)))
       CallFromPesFrame(s_, pes_fn_1406E1D60, buffer_ + kCarried, source_ + kRecord5FC);
   }
-  void Finish() override { CallFromPesFrame(s_, pes_fn_1409322D0, source_, ctx_, buffer_); }
+  void Finish() override { room_->JumpTo(pes_fn_1409322D0, source_, ctx_, buffer_); }  // PES jumps there, as its last act
+  pes::StackRoom* room_ = nullptr;
 
  private:
   void Copy(uint64_t to, uint64_t from) { CallFromPesFrame(s_, pes_fn_140923690, to, from); }
@@ -111,11 +112,9 @@ class Ask final : public turn::Asks {
 void TurnTheOrder(PesState& s) {
   Ask ask(s, s.gpr[RCX], s.gpr[RDX], s.gpr[R8]);
   const turn::Numbers numbers;
-  constexpr uint64_t kFrame = 0x58;  // PES's stack below its caller's: what it calls runs there
-  const uint64_t entry = s.gpr[4];
-  s.gpr[4] = entry - kFrame;
+  pes::StackRoom room(s, 0x58);  // PES's stack below its caller's: what it calls runs there
+  ask.room_ = &room;
   turn::Turn(ask, numbers);
-  s.gpr[4] = entry;
 }
 
 }  // namespace

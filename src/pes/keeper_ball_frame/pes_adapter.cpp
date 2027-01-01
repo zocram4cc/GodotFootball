@@ -27,12 +27,12 @@ using namespace pes::keeper_ball_frame;
 
 enum { RAX = 0, RCX = 1, RDX = 2, RSP = 4, R8 = 8, R9 = 9 };
 // PES's stack below its caller's, and where the things lent to its functions lie on it.
-constexpr uint64_t kFrame = 0x118, kVectorAt = 0x60, kWordAt = 0x70, kOtherWordAt = 0x80, kPostAt = 0x90;
+constexpr uint64_t kFrame = 0x118, kVectorAt = 0x60, kWordAt = 0x70, kPostAt = 0x90;
 constexpr uint64_t kContextPlayer = 4, kContextAnalysisHolder = 0x38, kContextBody = 0x40, kHolderAnalysis = 0x18;
 constexpr uint64_t kOutBall = 0x44, kOutFrom = 0x50, kOutVelocity = 0x5C, kOutHeading = 0x68, kOutWord6C = 0x6C, kOutFrameAt = 0x6E,
                    kOutWord70 = 0x70, kOutFlag79 = 0x79, kTeamManWord6A4 = 0x6A4, kMotionVelocity = 0x574, kMotionFacing = 0x554;
 
-constexpr uint64_t kHeldSlot = 0x48, kSideSlot = 0x60, kWaitingSlot = 0x70;  // from the entry stack pointer
+constexpr uint64_t kHeldSlot = 0x48, kSideSlot = 0x60, kWaitingSlot = 0x70, kBodySlot = 0x58;  // from the entry stack pointer
 
 class Asked {
  public:
@@ -87,7 +87,7 @@ class Asked {
       a.ball_kmh = ball_kmh;
       const uint8_t forward = At<uint8_t>(pes::touch::TeamOf(s_, side) + pes::touch::kTeamForward);
       const float to_goal = Ask<float>(pes_fn_140587E20, analysis, forward, me);
-      const uint64_t body = Ask<uint64_t>(pes_fn_1404AB8E0, motion, Slot(kOtherWordAt));
+      const uint64_t body = Ask<uint64_t>(pes_fn_1404AB8E0, motion, entry_ + kBodySlot);  // into the eleventh argument slot
       a.body_off_own_goal = Ask<float>(pes_fn_140481B00, body, to_goal);
       bool at_once = !IsHardBallComingBack(kept, a);
       if (at_once && MayBeLifting(kept, a))
@@ -241,4 +241,4 @@ void AskAboutTheFrame(PesState& s) {
 
 PES_REPLACE_ANSWERS(140584480, AskAboutTheFrame, 1, {s.gpr[R9] + 0x44, 0x36}, {s.gpr[RCX], 1}, {s.gpr[RDX], 1},
                     {At<uint64_t>(s.gpr[RSP] + 0x28), 4}, {At<uint64_t>(s.gpr[RSP] + 0x30), 1}, {s.gpr[RSP] + kHeldSlot, 4},
-                    {s.gpr[RSP] + kSideSlot, 4}, {s.gpr[RSP] + kWaitingSlot, 1})
+                    {s.gpr[RSP] + kSideSlot, 4}, {s.gpr[RSP] + kWaitingSlot, 1}, {s.gpr[RSP] + kBodySlot, 4})

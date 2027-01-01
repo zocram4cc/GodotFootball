@@ -56,6 +56,8 @@ uint32_t NumberInTeam(uint32_t player) { return player <= 21 ? player % kTeam : 
 
 // `here` is where the search starts from, `out` gets the place. `mate` is a team-mate whose own place must be kept off (none past 21), `cap` the
 // most a lane counts, `reach` the lanes looked at to each side, `any_way` leaves out that he must face it.
+constexpr uint64_t kLinePlaceBytes = 0x158;  // PES's frame
+
 bool LinePlace(PesState& s, uint64_t match_ai, int32_t player, uint64_t here, uint64_t out, uint32_t mate, uint8_t cap, uint8_t reach, uint8_t any_way) {
   const int side = IsSecondTeam(player), other = side ^ 1;
   const uint64_t analysis = At<uint64_t>(match_ai + kAnalysisOfMatchAi);
@@ -73,6 +75,13 @@ bool LinePlace(PesState& s, uint64_t match_ai, int32_t player, uint64_t here, ui
     mate_across = At<float>(team + kTeamManPlace + kTeamManStride * (mate % kTeam) + 8);
     mate_goes = true;
   }
+  // PES keeps these in its caller's argument slots: its own in the first four, and "a mate goes" in the place of the reach, once read.
+  const uint64_t entry = s.gpr[4] + kLinePlaceBytes;
+  At<uint32_t>(entry + 0x08) = uint32_t(other);
+  At<uint32_t>(entry + 0x10) = lanes.last;
+  At<uint64_t>(entry + 0x18) = here;
+  At<uint64_t>(entry + 0x20) = out;
+  At<uint8_t>(entry + 0x38) = mate_goes;
   if (lanes.first > lanes.last) return false;
 
   const uint64_t line = analysis + pes::shape::kOffsideLines + uint64_t(other) * pes::shape::kLinesBytes;
@@ -81,7 +90,7 @@ bool LinePlace(PesState& s, uint64_t match_ai, int32_t player, uint64_t here, ui
     const float across = CallFromPesFrame<float>(s, pes_fn_140A71990, half_width, uint32_t(lane));
     const Vec3 place{At<float>(line), 0.0f, across};
     const uint64_t at = AddressOf(place);
-    const uint8_t open = At<uint8_t>(CallFromPesFrame<uint64_t>(s, pes_fn_140A7B2C0, analysis + kAnalysisLanes, uint32_t(lane), uint32_t(lane)));
+    const uint8_t open = At<uint8_t>(CallFromPesFrame<uint64_t>(s, pes_fn_140A7B2C0, analysis + kAnalysisLanes, uint32_t(other), uint32_t(lane)));
     const bool allowed = CallFromPesFrame<bool>(s, pes_fn_1405A4830, match_ai, player, 0, 1);
 
     // The ways in, asked in this order; the first that says yes makes the lane certain.
@@ -103,8 +112,7 @@ bool LinePlace(PesState& s, uint64_t match_ai, int32_t player, uint64_t here, ui
     if (worth > cap) worth = cap;
 
     if (any_way == 0) {
-      float bearing = 0.0f;
-      const float to = At<float>(CallFromPesFrame<uint64_t>(s, pes_fn_140439E50, AddressOf(bearing), position, at));
+      const float to = At<float>(CallFromPesFrame<uint64_t>(s, pes_fn_140439E50, entry + 0x28, position, at));  // in the mate's slot
       if (!pes::chance_worth::Faces(facing, to)) continue;
     }
     if (mate_goes && kNumbers.kept_off_mate_m > std::fabs(across - mate_across)) continue;
@@ -199,13 +207,13 @@ class BoxRunner {
       if (At<int32_t>(c_.team + kTeamStates + 4 * i) != kChanceState) continue;
       const uint64_t team = Ask<uint64_t>(pes_fn_140A48A30, Main(), c_.side);
       const uint32_t kind = At<uint32_t>(team + kTeamManKind + kTeamManStride * i);
-      if (kind == 14 || kind == 16 || kind == 20 || kind == 21) return false;  // such a run under way: nobody else goes (PES ends the whole search)
+      if (kind == 14 || kind == 16 || kind == 20 || kind == 21) return true;  // such a run under way: nobody else goes
       const uint64_t mate = Ask<uint64_t>(pes_fn_140A48A10, Main(), n) + kBodyX;
       const float ball_z = Z(ball_), his = Z(mate) - ball_z;
       if (!(pes::chance_worth::Side(his) == pes::chance_worth::Side(Z(mine_) - ball_z))) continue;
       if (!(kNumbers.same_lane_m > std::fabs(his))) continue;
       if (!(Way() * X(mate) > Way() * X(mine_))) continue;
-      if (Ask<bool>(pes_fn_140A4C720, X(ball_), X(mate), uint32_t(int32_t(int8_t(forward_))), kNumbers.further_than_ball_m)) return true;
+      if (!Ask<bool>(pes_fn_140A4C720, X(ball_), X(mate), uint32_t(int32_t(int8_t(forward_))), kNumbers.further_than_ball_m)) return true;
     }
     return false;
   }
@@ -232,7 +240,7 @@ class BoxRunner {
       const uint32_t p = RankedMan(k);
       if (p > 21) break;
       const uint64_t mate = Ask<uint64_t>(pes_fn_140A48A10, Main(), p) + kBodyX;
-      if (Pitch(pes::shape::kPitchBox) + kNumbers.past_box_front_m > Way() * X(mate)) continue;
+      if (Pitch(pes::shape::kPitchBox) + kNumbers.past_box_front_m > Way() * X(mate)) break;  // from their goal on: the rest are further out
       if (std::fabs(Z(mate)) > kNumbers.waiting_across_m) continue;
       if (Ask<uint32_t>(pes_fn_140A72E70, pitch_, X(mate), Z(mate), AddressOf(forward_)) & kAreaBox) ++n;
     }
@@ -532,7 +540,7 @@ bool FirstCase(PesState& s, const Context& c, uint32_t player) {
 }
 
 // PES's frames, so that what is still translated lies on the stack where PES's would.
-constexpr uint64_t kLinePlaceFrame = 0x158, kBoxRunnerFrame = 0xE8, kRunInFrame = 0x3F8, kFirstCaseFrame = 0x38;
+constexpr uint64_t kBoxRunnerFrame = 0xE8, kRunInFrame = 0x3F8, kFirstCaseFrame = 0x38;
 
 // (match AI, player, out)
 void ChanceRunIn(PesState& s) {
@@ -550,7 +558,7 @@ void ChanceLinePlace(PesState& s) {
   const int32_t player = int32_t(s.gpr[RDX]);
   const uint32_t mate = At<uint32_t>(rsp + 0x28);
   const uint8_t cap = At<uint8_t>(rsp + 0x30), reach = At<uint8_t>(rsp + 0x38), any_way = At<uint8_t>(rsp + 0x40);
-  s.gpr[RSP] = rsp - kLinePlaceFrame;
+  s.gpr[RSP] = rsp - kLinePlaceBytes;
   const bool found = LinePlace(s, match_ai, player, here, out, mate, cap, reach, any_way);
   s.gpr[RSP] = rsp;
   s.gpr[RAX] = found;
@@ -580,7 +588,8 @@ void ChanceFirstCase(PesState& s) {
 
 }  // namespace
 
-PES_REPLACE_ANSWERS(14059ED10, ChanceLinePlace, 1, {s.gpr[R9], sizeof(Vec3)})
+PES_REPLACE_ANSWERS(14059ED10, ChanceLinePlace, 1, {s.gpr[R9], sizeof(Vec3)}, {s.gpr[RSP] + 0x08, 4}, {s.gpr[RSP] + 0x10, 4},
+                    {s.gpr[RSP] + 0x18, 16}, {s.gpr[RSP] + 0x28, 4}, {s.gpr[RSP] + 0x38, 1})
 PES_REPLACE_ANSWERS(140603D00, ChanceBoxRunner, 1)
 PES_REPLACE_ANSWERS(14060A750, ChanceFirstCase, 1)
 PES_REPLACE_ANSWERS(14059DC20, ChanceRunIn, 1, {s.gpr[R8], sizeof(Vec3)})
