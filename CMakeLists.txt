@@ -295,6 +295,7 @@ if(_pes_frame_layer)
       src/pes/line_joins/pes_adapter.cpp
       src/pes/slot_of_handle/pes_adapter.cpp
       src/pes/ball_into_goal/pes_adapter.cpp
+      src/pes/requests/pes_adapter.cpp
       src/pes/diagonal_run/diagonal.cpp
       src/pes/diagonal_run/search.cpp
       src/pes/diagonal_run/tests.cpp
