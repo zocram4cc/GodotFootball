@@ -15,7 +15,7 @@ namespace {
 
 using namespace pes::carrier;
 using pes::At;
-using pes::Call;
+using pes::CallFromPesFrame;
 using pes::two_places::Point;
 
 enum { RCX = 1, RDX = 2, RSP = 4, R8 = 8 };
@@ -36,35 +36,35 @@ class Men {
   Point HisFormationPlace() { return At<Point>(Team() + kTeamFormationPlaces + 12 * int64_t(number_)); }
   Point Out() const { return At<Point>(out_); }
   Point Third() const { return At<Point>(record_ + kRecordThird); }
-  float Apart() { return Call<float>(s_, pes_fn_14062FE00, ai_, record_ + kRecordThird); }
-  bool IsFarther() { return Call<bool>(s_, pes_fn_14062FE40, ai_, At<uint32_t>(record_ + kRecordThirdMan)); }  // OPEN
+  float Apart() { return CallFromPesFrame<float>(s_, pes_fn_14062FE00, ai_, record_ + kRecordThird); }
+  bool IsFarther() { return CallFromPesFrame<bool>(s_, pes_fn_14062FE40, ai_, At<uint32_t>(record_ + kRecordThirdMan)); }  // OPEN
   void SetOutZ(float z) { Write(out_ + 8, z); }
   float BoxLine() const { return FieldAt(kFieldBoxLine); }
-  void LooksUpTheRecord() { tuning_ = Call<uint64_t>(s_, pes_fn_141E5D4C0, At<uint64_t>(ai_ + kAiTuning), kTuningRecord); }
+  void LooksUpTheRecord() { tuning_ = CallFromPesFrame<uint64_t>(s_, pes_fn_141E5D4C0, At<uint64_t>(ai_ + kAiTuning), kTuningRecord); }
   float TurnPercent() const { return At<float>(tuning_ + kTuningTurn); }
   float BearingToTheGoal(const Point& from) {
     const Point goal{-FieldAt(kFieldHalfLength), 0, 0};
     float bearing = 0;
-    Call(s_, pes_fn_140439E50, AddressOf(bearing), AddressOf(from), AddressOf(goal));
+    CallFromPesFrame(s_, pes_fn_140439E50, AddressOf(bearing), AddressOf(from), AddressOf(goal));
     return bearing;
   }
   float BearingFromTo(const Point& from) {  // to the place as it now is
     const Point to = Out();
     if (to.z == from.z && to.x == from.x) return 0;
-    float radians = Call<float>(s_, pes_fn_140A92D40, to.x - from.x, to.z - from.z);
+    float radians = CallFromPesFrame<float>(s_, pes_fn_140A92D40, to.x - from.x, to.z - from.z);
     if (0 > radians) radians += kTwoPi;
     return radians * kDegreesPerRadian;
   }
   float Angle() const { return At<float>(tuning_ + kTuningAngle); }
-  float DegreesBetween(float from, float to) { return std::fabs(Call<float>(s_, pes_fn_14043A0A0, from, to)); }
+  float DegreesBetween(float from, float to) { return std::fabs(CallFromPesFrame<float>(s_, pes_fn_14043A0A0, from, to)); }
   void SetOut(const Point& p) { Write(out_ + 4, p.y), Write(out_, p.x), Write(out_ + 8, p.z); }
-  void MoveOut(float bearing, float metres) { Call(s_, pes_fn_140470EB0, out_, bearing, metres); }
-  float LeastX() { return Call<float>(s_, pes_fn_14062D790, ai_, record_); }
+  void MoveOut(float bearing, float metres) { CallFromPesFrame(s_, pes_fn_140470EB0, out_, bearing, metres); }
+  float LeastX() { return CallFromPesFrame<float>(s_, pes_fn_14062D790, ai_, record_); }
   float OutX() const { return At<float>(out_); }
   void SetOutX(float x) { Write(out_, x); }
 
  private:
-  uint64_t Team() { return Call<uint64_t>(s_, pes_fn_140A48A30, Main(), At<uint32_t>(ai_ + kAiSide)); }
+  uint64_t Team() { return CallFromPesFrame<uint64_t>(s_, pes_fn_140A48A30, Main(), At<uint32_t>(ai_ + kAiSide)); }
   void Write(uint64_t at, float v) { s_.wr(at, std::bit_cast<uint32_t>(v), 4); }
 
   PesState& s_;
