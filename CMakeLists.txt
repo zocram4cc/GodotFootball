@@ -239,6 +239,8 @@ if(_pes_frame_layer)
       src/pes/mate_across/pes_adapter.cpp
       src/pes/cross_rating/rating.cpp
       src/pes/cross_rating/pes_adapter.cpp
+      src/pes/clash_mark/mark.cpp
+      src/pes/clash_mark/pes_adapter.cpp
       src/pes/second_line_search/set_up.cpp
       src/pes/second_line_search/wide.cpp
       src/pes/second_line_search/pes_adapter.cpp
