@@ -14,7 +14,7 @@ PES_FUNCTIONS(DECLARE)
 namespace {
 
 using pes::At;
-using pes::Call;
+using pes::CallFromPesFrame;
 using pes::shape::AddressOf;
 namespace offset_of = pes::offset_by_heading;
 enum { RCX = 1, RDX = 2, R8 = 8, R9 = 9 };
@@ -24,11 +24,11 @@ class Ask final : public offset_of::Asks {
   Ask(PesState& s, uint64_t source, uint64_t frame) : s_(s), source_(source), frame_(frame) {}
   float Heading_deg() override {
     float out[4] = {};
-    Call(s_, pes_fn_1404BEF30, source_, AddressOf(out), frame_ + 0x14);
+    CallFromPesFrame(s_, pes_fn_1404BEF30, source_, AddressOf(out), frame_ + 0x14);
     return out[0];
   }
-  float Part(float angle, float length) override { return Call<float>(s_, pes_fn_140A92C80, angle, length); }
-  void Adjust(offset_of::Point& offset) override { Call(s_, pes_fn_140591A10, AddressOf(offset), frame_ + 0x14); }
+  float Part(float angle, float length) override { return CallFromPesFrame<float>(s_, pes_fn_140A92C80, angle, length); }
+  void Adjust(offset_of::Point& offset) override { CallFromPesFrame(s_, pes_fn_140591A10, AddressOf(offset), frame_ + 0x14); }
 
  private:
   PesState& s_;
