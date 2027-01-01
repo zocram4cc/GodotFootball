@@ -2,6 +2,99 @@
 #include "made_up.hpp"
 
 using pes::made_up::Case;
+using pes::At;
+
+namespace {
+// The teams of the man whose think the case waits in (0x140928FC0): the object the rules call the match's teams.
+uint64_t TeamsOfTheThink(Case& c) { return At<uint64_t>(c.Arg(1) + 0x7E0); }
+}  // namespace
+
+// The long throw and the low punt take what the throw takes: the keeper's turn.
+MADE_UP_AT(140509F60, 14050A4A0) { c.Call(c.Arg(1)); }
+MADE_UP_AT(14050A210, 14050A4A0) { c.Call(c.Arg(1)); }
+// Advantage: the judge the match updates, with any kind of foul, wait and end.
+MADE_UP_AT(14050FF50, 14050B490) {
+  const uint64_t judge = c.Arg(1);
+  if (c.Chance(0.7)) c.Poke(judge + 0x10, uint32_t(c.Int(0, 900)));
+  if (c.Chance(0.7)) c.Poke(judge + 0x28, int32_t(c.Int(0, 8)));
+  if (c.Chance(0.3)) c.Poke(judge + 0x48, uint8_t(c.Int(0, 1)));
+  c.Call(judge);
+}
+// As 0x14051E970 asks: the third argument is the object at main +0x2AD0, whose byte at +0xC319 picks the way.
+// GUESS: the table (0x140A3E8A0's answer there) is the two teams' blocks, one after the other.
+MADE_UP_AT(14051E5B0, 142110C90) {
+  const uint64_t side = c.Room(8), asked = At<uint64_t>(c.Main() + 0x2AD0);
+  c.Poke(side, int32_t(c.Int(0, 1)));
+  c.Poke(asked + 0xC319, uint8_t(c.Chance(0.2)));
+  c.Call(side, c.Team(0), asked);
+}
+MADE_UP_AT(1405204D0, 142110C90) { c.Call(c.Room(8), c.Int(0, 1)); }
+// GUESS: what is to be taken is an object with its side at +8, nobody excluded (+0x20) and the table the bench has at +0x368.
+MADE_UP_AT(140522300, 140521090) {
+  const uint64_t request = c.Room(0x400, 0);
+  c.Poke(request + 0x08, int32_t(c.Int(0, 1)));
+  c.Poke(request + 0x368, At<uint64_t>(c.Arg(1) + 0x368));
+  c.Call(request);
+}
+// The bench the match tells of an event.
+MADE_UP_AT(140523910, 140521090) { c.Call(c.Arg(1)); }
+// Where a pass starts: (unread, the start filled, to, from, delay, wait, a byte, the teams).
+MADE_UP_AT(1405B94F0, 140928FC0) {
+  const uint64_t teams = TeamsOfTheThink(c), start = c.Room(0x40);
+  const int64_t from = c.Int(0, 21), to = c.Chance(0.1) ? from : c.Int(0, 21);
+  c.Call(c.Room(8), start, to, from, c.Float(0, 2), c.Float(0, 2), c.Int(0, 1), teams);
+}
+// As 0x1405BC1F0 asks with its own first argument; the settings are read at three places only.
+MADE_UP_AT(1405BB1E0, 1405BC1F0) {
+  const uint64_t settings = c.Room(0x50);
+  for (const uint64_t at : {0x14, 0x34, 0x4C}) c.Poke(settings + at, c.Float(0, 60));
+  c.Call(c.Arg(1), settings);
+}
+// As 0x140600A80 passes its own arguments on: (the think, its byte, its fourth, fifth and sixth).
+MADE_UP_AT(140600440, 140600A80) {
+  const uint64_t self = c.Arg(1);
+  if (c.Chance(0.2)) c.Poke(self + 0x79, uint8_t(1));
+  if (c.Chance(0.5)) c.Poke(self + 0x2D0, int32_t(c.Int(0, 12)));
+  if (c.Chance(0.5)) c.Poke(self + 0x329, uint8_t(c.Int(0, 1)));
+  c.Call(self, c.Arg(3), c.Arg(4), c.Arg(5), c.Arg(6));
+}
+
+// As 0x140610A30 asks: (the match AI, first in the context; a man; room for the spot across).
+MADE_UP_AT(14060D4D0, 140610A30) { c.Call(At<uint64_t>(c.Arg(2)), c.Int(0, 21), c.Room(16)); }
+// As 0x14061A640 asks: its context and its man, or any man.
+MADE_UP_AT(14061AD10, 14061A640) { c.Call(c.Arg(2), c.Chance(0.5) ? int64_t(c.Arg(3)) : c.Int(0, 21)); }
+MADE_UP_AT(14061B110, 14061A640) { c.Call(c.Arg(2), c.Chance(0.5) ? int64_t(c.Arg(3)) : c.Int(0, 21)); }
+// (the teams, the man's number behind a pointer).
+MADE_UP_AT(14062AF10, 140928FC0) {
+  const uint64_t who = c.Room(8);
+  c.Poke(who, int32_t(c.Int(0, 21)));
+  c.Call(TeamsOfTheThink(c), who);
+}
+namespace {
+// The record 0x1406315B0 makes on its stack for the places: a point at +4, a third man at +0x10, two numbers at +0x14, two places at +0x1C.
+// GUESS: only what the callees are seen to read is filled; the rest is zero.
+uint64_t CoverRecord(Case& c) {
+  const uint64_t record = c.Room(0x60, 0);
+  for (const uint64_t at : {0x04, 0x08, 0x0C, 0x1C, 0x20, 0x24, 0x28, 0x2C, 0x30}) c.Poke(record + at, c.Float(-50, 50));
+  c.Poke(record + 0x10, int32_t(c.Int(0, 21)));
+  c.Poke(record + 0x14, int32_t(c.Int(0, 10)));
+  c.Poke(record + 0x18, int32_t(c.Int(0, 10)));
+  return record;
+}
+}  // namespace
+MADE_UP_AT(14062CCF0, 1406315B0) { c.Call(c.Arg(2), CoverRecord(c), c.Int(0, 1)); }
+MADE_UP_AT(14062EF30, 1406315B0) { c.Call(c.Room(16), c.Arg(2), CoverRecord(c)); }
+MADE_UP_AT(14062FE40, 1406315B0) { c.Call(c.Arg(2), c.Int(0, 21)); }
+// As 0x140631CB0 asks: its own three arguments and one of the places.
+MADE_UP_AT(14062D9A0, 140631CB0) { c.Call(c.Arg(1), c.Arg(2), c.Arg(3), c.Int(0, 9)); }
+// As 0x14062D9A0 asks: (its context, its man, another man, its place).
+MADE_UP_AT(140630880, 14062D9A0) { c.Call(c.Arg(2), c.Arg(3), c.Int(0, 21), c.Arg(4)); }
+// GUESS: the third argument is the settings record PES takes from its database; it is read at a switch (+0x7C), the rest is zero.
+MADE_UP_AT(1406309A0, 14062D9A0) {
+  const uint64_t settings = c.Room(0x100, 0);
+  c.Poke(settings + 0x7C, uint8_t(c.Int(0, 1)));
+  c.Call(c.Arg(2), c.Arg(3), settings);
+}
 
 // The four-number entry is filled the first time it is asked for: filled already, empty, and with something to fill.
 MADE_UP(14063CCF0) {
