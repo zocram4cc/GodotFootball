@@ -107,10 +107,10 @@ OWN_FUNCTION = re.compile(r"^(?:void pes_fn_([0-9A-F]{9})\(PesState& \w*\) \{|PE
 
 
 def replaced_functions():
-    """The functions pes_match defines itself: in its own files, and by PES_REPLACE (src/pes/pes_replace.hpp) in a directory's pes_adapter.cpp,
+    """The functions pes_match defines itself: in its own files, and by PES_REPLACE (src/pes/pes_replace.hpp) in a directory's *adapter.cpp,
     or by PES_GUARDED (src/pes/guarded/guarded.hpp)."""
     out = set()
-    for path in glob.glob(os.path.join(REPO, "apps", "*.cpp")) + glob.glob(os.path.join(REPO, "src", "pes", "*", "pes_adapter.cpp")) + \
+    for path in glob.glob(os.path.join(REPO, "apps", "*.cpp")) + glob.glob(os.path.join(REPO, "src", "pes", "*", "*adapter.cpp")) + \
             glob.glob(os.path.join(REPO, "src", "pes", "packed_makers", "not_in_the_exe.cpp")) + \
             glob.glob(os.path.join(REPO, "src", "pes", "guarded", "*.cpp")):
         with open(path) as f:
