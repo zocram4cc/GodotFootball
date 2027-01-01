@@ -111,7 +111,7 @@ bool MayMarkThere(ThereQuestions& q, const Numbers& n, bool lone) {
         if (q.Forward() * q.BallX() > q.BoxLine()) reach += n.ball_past_box_m;
         const int32_t r = q.Asks62180();
         const bool bit = q.PastBoxBit();
-        const bool skip = (r != 0 || q.Asks55D40()) && bit;
+        const bool skip = (r != 0 || q.Asks55D40()) && !bit;
         if (!skip && q.FramesHeld() < q.WholeFrames(5)) reach += n.fresh_m;
       } else {
         const float least = flag ? n.line_floor_m : n.level_m;
