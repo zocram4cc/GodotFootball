@@ -216,6 +216,7 @@ if(_pes_frame_layer)
       src/pes/overlap_run/overlap.cpp
       src/pes/post_play_run/pes_adapter.cpp
       src/pes/post_play_run/post_play.cpp
+      src/pes/lane_style_lists/pes_adapter.cpp
       src/pes/man_plans_clear/clear.cpp
       src/pes/man_plans_clear/pes_adapter.cpp
       src/pes/reach_time/pes_adapter.cpp
