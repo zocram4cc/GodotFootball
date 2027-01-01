@@ -282,6 +282,7 @@ if(_pes_frame_layer)
       src/pes/carrier_stage/pes_adapter.cpp
       src/pes/chance_run/loose_ball_adapter.cpp
       src/pes/carrier_forward/open_side_adapter.cpp
+      src/pes/goal_point/pes_adapter.cpp
       src/pes/diagonal_run/diagonal.cpp
       src/pes/diagonal_run/search.cpp
       src/pes/diagonal_run/tests.cpp
