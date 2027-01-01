@@ -271,6 +271,12 @@ if(_pes_frame_layer)
       src/pes/run_searches/room.cpp
       src/pes/run_searches/may_go.cpp
       src/pes/run_searches/pes_adapter.cpp
+      src/pes/cross_men/air.cpp
+      src/pes/cross_men/going_in.cpp
+      src/pes/cross_men/meant_for.cpp
+      src/pes/cross_men/target.cpp
+      src/pes/cross_men/free_man.cpp
+      src/pes/cross_men/pes_adapter.cpp
       src/pes/marking/pes_adapter.cpp
       src/pes/defender_cover/when.cpp
       src/pes/defender_cover/places.cpp
