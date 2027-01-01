@@ -4,7 +4,7 @@
 namespace pes::ticks_to_run {
 
 struct Numbers {
-  float speed_made_of = 0.69444418f;  // metres a second, divided by the ticks of one: the speed asked of 0x140A6C6D0
+  float speed_made_of = 0.694444418f;  // metres a second, divided by the ticks of one: the speed asked of 0x140A6C6D0
   float metres_per_cm = 100;          // speeds below are kept as metres a tick, made from these with 100 / (ticks a second * number)
   float sprint_pace = 12.9f, run_pace_of = 22.5f, jog_pace = 32.7f, walk_pace = 72;
   // How fast he already is, km/h: from here he pays for turning, in full from there.

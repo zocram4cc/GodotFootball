@@ -13,7 +13,7 @@ struct Numbers {
   float full_circle = 360.f, half_circle = 180.f;
   float near_squared = 81.f;            // m2: an opponent within 9 m of the point
   float same_way = 40.f, facing_across = 90.f, turned_far = 165.f;  // degrees
-  float close_squared = 7.84f;          // m2: 2.8 m
+  float close_squared = 7.83999968f;          // m2: 2.8 m
   float soon = 3.f;                     // of 0x14043B8B0: OPEN
   float alike = 90.f;                   // degrees between the two men's directions
   float mate_squared = 100.f;           // m2: 10 m

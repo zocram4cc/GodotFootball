@@ -15,7 +15,7 @@ struct Numbers {
   float crosses_seconds = 1.8f;    // the ball crosses our line within this
   float before_the_line = 0.5f;    // m short of the goal line counts as over it
   float ball_radius = 0x1.bd2d76p-4f;  // 0.109 m
-  float post_slack = 0x1.4de21ap-2f;   // 0.326 m, three ball radii
+  float post_slack = 0.326057792f;   // 0.326 m, three ball radii
   float soon_far = 250;            // frames: with their first man later than this there is no hurry
   float their_slack = 0.4f;        // m beyond the goal line that the ball is still played for
   float facing_ball = 93;          // degrees off PES's bearing under which ...
