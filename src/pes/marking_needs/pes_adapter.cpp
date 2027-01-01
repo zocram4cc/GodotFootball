@@ -601,7 +601,6 @@ struct RestartInPes : RestartQuestions {
     return At<uint32_t>(nearest + (side.side < 2 ? uint64_t(side.side * 11 + rank) * 8 : 0));
   }
   bool Unfit(uint32_t man) override {
-    team = Team();
     return pes::CallFromPesFrame<bool>(s, pes_fn_140A3C9B0, match, man);
   }
   int32_t PlaceKind(uint32_t place) override { return At<int32_t>(team + kTeamPlaceKinds + 4 * place); }
