@@ -9,7 +9,7 @@
   X(140A48A30) X(140A48A10) X(140A489F0) X(140A48910) X(14124DAD0) X(140A63950) X(141E5D4C0) X(141E532D0) X(141E532E0) X(140625A70)        \
   X(140A6C990) X(140A63880) X(140A57800) X(140A533A0) X(140622490) X(1406216A0) X(1423E7FD0) X(140A43180) X(14234E8E0) X(140A62780)       \
   X(14046F230) X(140A92C80) X(140A92D40) X(140A627E0) X(140A6E320) X(140A58320) X(140481B00) X(1405A4830) X(1406228E0) X(14062C400)       \
-  X(140625B60) X(140A74EC0) X(140A71500) X(14043A0A0) X(1415A1780) X(140A62180) X(140A40BD0) X(140A603C0) X(140510B50) X(140510A70)       \
+  X(140625B60) X(140A74EC0) X(140A71500) X(14043A0A0) X(140A62180) X(140A40BD0) X(140A603C0) X(140510B50) X(140510A70)       \
   X(140A4DB20) X(140A90D30) X(140625E00) X(1406276B0) X(140A62690) X(140A3E190) X(140A907C0)
 #define DECLARE(va) void pes_fn_##va(PesState& s);
 PES_FUNCTIONS(DECLARE)
@@ -84,7 +84,6 @@ void Choose(PesState& s, Marking& marking, const Side& side, uint64_t team, uint
   const auto frames = [&](float seconds) { return float(uint32_t(int64_t(fps() * seconds + 0.5f))); };
   const auto set_piece = [&] { return pes::CallFromPesFrame<bool>(s, pes_fn_140A533A0, teams, 0); };
   const auto along = [&](float degrees, float length) { return pes::CallFromPesFrame<float>(s, pes_fn_140A92C80, degrees, length); };
-  const auto root = [&](float x) { return pes::CallFromPesFrame<float>(s, pes_fn_1415A1780, x); };
   const auto level = [&](uint32_t m) { return pes::CallFromPesFrame<int>(s, pes_fn_140A58320, player(m)); };
   // The bearing from one point to another in degrees, not yet brought into 0 to 360.
   const auto bearing = [&](float from_x, float from_z, float to_x, float to_z) {
@@ -235,7 +234,7 @@ void Choose(PesState& s, Marking& marking, const Side& side, uint64_t team, uint
     if (std::fabs(spot_z) > At<float>(pitch_now + kHalfWidth)) spot_z = Sign(spot_z) * At<float>(pitch_now + kHalfWidth);
     if (restart == 4) {  // ten metres from a corner
       const float kick_z = At<float>(match + kMatchSpot + 8), dx = At<float>(match + kMatchSpot) - spot_x, dz = kick_z - spot_z;
-      if (100.0f > dz * dz + dx * dx) spot_z = kick_z - Sign(kick_z) * root(100.0f - std::fabs(dx) * std::fabs(dx));
+      if (100.0f > dz * dz + dx * dx) spot_z = kick_z - Sign(kick_z) * std::sqrt(100.0f - std::fabs(dx) * std::fabs(dx));
     }
   } else {
     const float to_goal = Wrap360(bearing(ahead.x, ahead.z, goal[0], goal[2]));
@@ -299,7 +298,7 @@ void Choose(PesState& s, Marking& marking, const Side& side, uint64_t team, uint
         float squared;
         const float off = facing_him(with_ball, squared);
         const float open = 60.0f >= off ? 1.0f : off >= 120.0f ? 0.0f : (off - 120.0f) / -60.0f;
-        const float distance = root(squared);
+        const float distance = std::sqrt(squared);
         const float far = 8.0f >= distance ? 0.0f : distance >= 15.0f ? 1.0f : (distance - 8.0f) / 7.0f;
         const float box = At<float>(field + kBoxLine), ball_x = dir * At<float>(lines + kBallAhead), low = -box - 5.0f, high = 10.0f - box;
         const float upfield = low >= ball_x ? 0.0f : ball_x >= high ? 1.0f : (ball_x - low) / (high - low);
@@ -380,10 +379,6 @@ void Choose(PesState& s, Marking& marking, const Side& side, uint64_t team, uint
         At<uint8_t>(team + kTeamHeld + k) = 1;
       }
     }
-    if (restart == 4) {
-      const float kick_z = At<float>(match + kMatchSpot + 8), dx = At<float>(match + kMatchSpot) - spot_x, dz = kick_z - spot_z;
-      if (100.0f > dz * dz + dx * dx) spot_z = kick_z - root(100.0f - std::fabs(dx) * std::fabs(dx)) * Sign(kick_z);
-    }
   }
 
   // His man's run added along the pitch, unless the line holds him.
@@ -434,15 +429,9 @@ void Choose(PesState& s, Marking& marking, const Side& side, uint64_t team, uint
       x = point[0];
       z = point[2];
       const float dx = inward[0] - x, dz = inward[2] - z;
-      if (crossings >= 2) {
-        const float x1 = t1 * dx + x, z1 = t1 * dz + z, x0 = t0 * dx + x, z0 = t0 * dz + z;
-        if (x1 * dir > x0 * dir)
-          x = x1, z = z1;
-        else
-          x = x0, z = z0;
-      } else if (crossings == 1) {
-        x = t0 * dx + x;
-        z = t0 * dz + z;
+      if (crossings >= 2) {  // the farther crossing, toward midfield
+        x = t1 * dx + x;
+        z = t1 * dz + z;
       }
     }
   }

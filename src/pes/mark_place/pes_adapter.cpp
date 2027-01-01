@@ -88,8 +88,9 @@ void Keeping(PesState& s) {
 
 PES_REPLACE(140628400, Place, {s.gpr[RCX], sizeof(Marking)}, {s.gpr[R8] + kTeamPlaces, kPlacesBytes}, {s.gpr[R8] + kTeamSeen, kSeenBytes})
 PES_REPLACE_ANSWERS(140623750, ChoosePlace, 8, {s.gpr[RCX], sizeof(Marking)}, {s.gpr[RDX], sizeof(Vec3)}, {s.gpr[R9] + 0x613, 11},
-                    {s.gpr[R9] + 0xB8C4, 11}, {s.gpr[R9] + 0xB834, 44})
+                    {s.gpr[R9] + 0xB8C4, 11}, {s.gpr[R9] + 0xB834, 44}, {s.gpr[RSP] + kFifth, 4, true})
 PES_REPLACE_ANSWERS(140625BF0, See, 1, {s.gpr[R8] + kTeamSeen, kSeenBytes})
 PES_REPLACE(1406291F0, Keep, {s.gpr[RCX], sizeof(Marking)})
-PES_REPLACE(140628980, Follow, {s.gpr[R8] + kTeamPlaces, kPlacesBytes})
+// PES uses the place of the last argument up as room of its own.
+PES_REPLACE(140628980, Follow, {s.gpr[R8] + kTeamPlaces, kPlacesBytes}, {s.gpr[RSP] + kFifth, 4, true})
 PES_REPLACE(140628C80, Keeping, {s.gpr[R8] + kTeamPlaces, kPlacesBytes})

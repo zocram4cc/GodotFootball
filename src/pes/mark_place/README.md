@@ -25,6 +25,13 @@ rate (`0x1406216A0`) and the two blends with the formation place (`0x140625E00`,
 - **At a set piece** he stands 0.65 to 2.4 m goal side; at a corner nobody stands within 10 m of the kick.
 - The point is blended with his place in the formation, kept inside the pitch and 6 m off our keeper in his area.
 
+## Odd, and kept
+
+- PES keeps the ten metres from a corner a second time in the open-play branch; a corner never gets there (it is a set piece), so it is left out.
+- PES fetches the marking table and reads nothing of it.
+- Off the keeper, PES also has a case for one crossing of the circle and for the nearer of two; a place inside the circle always has two and takes the farther,
+  so only that is written.
+
 ## Proof
 
 Not yet proven.
