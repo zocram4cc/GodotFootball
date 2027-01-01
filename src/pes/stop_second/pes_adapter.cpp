@@ -1,4 +1,5 @@
 // Between PES's match and rules.hpp. Each rule is (the match's AI, the man) -> yes or no, and writes nothing but its own stack.
+#include <cmath>
 #include <cstdint>
 
 #include "../defence_memory.hpp"
@@ -9,7 +10,7 @@
 
 #define PES_FUNCTIONS(X)                                                                                                             \
   X(140A627E0) X(1405969B0) X(140A580A0) X(140A401C0) X(141E532D0) X(140458740) X(1404AB8E0) X(140439EF0) X(140439FE0) X(140A92D40) \
-  X(140A4C9A0) X(140A4C720) X(140A4E720) X(140596C30) X(140A714E0) X(140A6CBD0) X(141E532E0) X(140A510F0) X(140A57800) X(140A4F210) X(140439E50) X(140A3E190) X(140A62EA0) X(140599FF0)
+  X(140A4C9A0) X(140A4C720) X(140A4E720) X(140596C30) X(140A714E0) X(140A6CBD0) X(141E532E0) X(140A510F0) X(140A57800) X(140A4F210) X(140439E50) X(140A3E190) X(140A62EA0) X(140A58320) X(140A76240) X(140A8F7C0) X(140A6C6D0) X(1404C8DC0) X(14043C430) X(140A6E6B0) X(140A74160) X(140A76210) X(140A90D80) X(140655660) X(140599FF0)
 #define DECLARE(va) void pes_fn_##va(PesState& s);
 PES_FUNCTIONS(DECLARE)
 #undef DECLARE
@@ -29,6 +30,7 @@ constexpr uint64_t kFrame = 0x200, kWordAt = 0x40, kPlaceAt = 0x60, kAdjustedAt 
 constexpr uint64_t kFieldBoxLine = 0x18, kForwardRanks = 0xB2;
 constexpr uint64_t kTeamState = 0xA50C, kEventPlace = 0x50, kInfoNamedMan = 0x1C;
 constexpr uint64_t kPointAt = 0xA0, kGoalAt = 0xB0, kBearingAt = 0xC0;
+constexpr uint64_t kAheadAt = 0xD0, kHeadingAt = 0xE0, kMeetAt = 0xF0;
 
 class Asked : public pes::stop_second::Match {
  public:
@@ -125,6 +127,40 @@ class Asked : public pes::stop_second::Match {
     return At<float>(Ask<uint64_t>(pes_fn_140439E50, Slot(kBearingAt), AddressOf(from), AddressOf(to)));
   }
 
+  int ThinkGoing(uint32_t player) override { return Ask<int32_t>(pes_fn_140A58320, pes::touch::InfoOf(s_, player)); }
+  float BearingOfAim(uint32_t player) override {
+    const uint64_t body = AddressOf(Body(player));
+    const uint64_t at = AddressOf(Body(player).at);
+    return Ask<float>(pes_fn_140439EF0, at, Ask<uint64_t>(pes_fn_140A76240, body));
+  }
+  void StepAhead(uint32_t player, float heading, float length_m) override {
+    At<Vec3>(Slot(kAheadAt)) = Body(player).at;
+    At<float>(Slot(kHeadingAt)) = heading;
+    Ask<void>(pes_fn_140A8F7C0, Slot(kAheadAt), Slot(kHeadingAt), length_m);
+  }
+  float Speed(uint32_t player) override {
+    constexpr float kSlowest_m_s = 0.6944444f;
+    const float per_tick = kSlowest_m_s / FpsAsFloat();
+    const Vec3 v = At<Vec3>(Ask<uint64_t>(pes_fn_140A6C6D0, AddressOf(Body(player)), Slot(kWordAt), per_tick));
+    return std::sqrt(v.y * v.y + v.x * v.x + v.z * v.z);
+  }
+  float PerTick(float km_h) override { return Ask<float>(pes_fn_1404C8DC0, km_h); }
+  float PerTickOf(float km_h) override { return Ask<float>(pes_fn_14043C430, km_h); }
+  uint8_t PathPoints(uint32_t player) override { return Ask<uint8_t>(pes_fn_140A6E6B0, AddressOf(Body(player))); }
+  uint8_t PathIndex(uint32_t player) override { return Ask<uint8_t>(pes_fn_140A74160, AddressOf(Body(player))); }
+  const Vec3& PathPoint(uint32_t player, uint8_t index) override {
+    return At<Vec3>(Ask<uint64_t>(pes_fn_140A76210, AddressOf(Body(player)), index));
+  }
+  bool PathMeets(const Vec3& a, const Vec3& b, const Vec3& from, Vec3& meet) override {
+    At<Vec3>(Slot(kMeetAt)) = {};
+    const bool meets = Ask<bool>(pes_fn_140A90D80, Slot(kMeetAt), AddressOf(a), AddressOf(b), AddressOf(from), Slot(kAheadAt));
+    meet = At<Vec3>(Slot(kMeetAt));
+    return meets;
+  }
+  uint32_t FramesToMeeting(uint32_t player) override {
+    return Ask<uint32_t>(pes_fn_140655660, teams_, player, Slot(kMeetAt), uint32_t{0}, uint8_t{0});
+  }
+
  private:
   template <typename Result, typename... Arguments>
   Result Ask(void (*function)(PesState&), Arguments... arguments) {
@@ -183,3 +219,4 @@ PES_REPLACE_ANSWERS(14068E300, Run<pes::stop_second::ManOnTheBallTurnsBack>, 1)
 PES_REPLACE_ANSWERS(1405A4F40, RunAt<pes::stop_second::ManOnTheBallIsFree>, 1)
 PES_REPLACE_ANSWERS(14068DE30, Run<pes::stop_second::TheyGoDifferentWays>, 1)
 PES_REPLACE_ANSWERS(1405A4B90, RunForSide, 1)
+PES_REPLACE_ANSWERS(1405A1CC0, Run<pes::stop_second::PassWouldBeCutOut>, 1)

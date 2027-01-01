@@ -55,6 +55,15 @@ struct Numbers {
   int cross_age_s = 2;                   // the pass is no older
   float cross_least_flown2_m2 = 49.0f;   // squared
   float cross_goal_deg = 50.0f;          // the goal off the line of the ball's way
+
+  // The pass would be cut out (0x1405A1CC0).
+  float cut_most_apart2_m2 = 16.0f;    // squared: asked only of men this close to the man on the ball
+  float cut_ahead_m = 10.0f;           // the line from him towards where his motion takes him
+  float cut_least_speed_kmh = 4.0f;
+  float cut_reach_from_kmh = 32.7f, cut_reach_to_kmh = 12.9f, cut_reach_to_share = 0.8f;
+  float cut_reach_least_m = 2.5f, cut_reach_more_m = 6.0f;  // how far from him a meeting counts, by his speed
+  float cut_unused_kmh = 22.5f;
+  float cut_spare_s = 0.2f;
 };
 
 inline constexpr Numbers kNumbers{};

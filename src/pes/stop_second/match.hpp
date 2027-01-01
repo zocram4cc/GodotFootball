@@ -79,6 +79,19 @@ class Match {
   virtual const Vec3& BallNow() = 0;                           // the ball object's own
   virtual float GoalBearing(uint8_t forward) = 0;
   virtual float BearingInTurn(const Vec3& from, const Vec3& to) = 0;
+
+  virtual int ThinkGoing(uint32_t player) = 0;                  // 0x140A58320, OPEN
+  virtual float BearingOfAim(uint32_t player) = 0;              // from him to where his motion takes him
+  virtual void StepAhead(uint32_t player, float heading, float length_m) = 0;  // the end of the line PathMeets is given
+  virtual float Speed(uint32_t player) = 0;                     // metres a tick
+  virtual float PerTick(float km_h) = 0;                        // 0x1404C8DC0
+  virtual float PerTickOf(float km_h) = 0;                      // 0x14043C430
+  virtual uint8_t PathPoints(uint32_t player) = 0;
+  virtual uint8_t PathIndex(uint32_t player) = 0;               // the point he makes for, INF
+  virtual const Vec3& PathPoint(uint32_t player, uint8_t index) = 0;
+  // Whether the leg a-b crosses the line from `from` to StepAhead's end, and where.
+  virtual bool PathMeets(const Vec3& a, const Vec3& b, const Vec3& from, Vec3& meet) = 0;
+  virtual uint32_t FramesToMeeting(uint32_t player) = 0;        // to PathMeets' last point
 };
 
 }  // namespace pes::stop_second

@@ -10,5 +10,6 @@ bool ManOnTheBallTurnsBack(Match& match);      // 0x14068E300
 bool ManOnTheBallIsFree(Match& match, const Vec3& place);  // 0x1405A4F40
 bool TheyGoDifferentWays(Match& match);  // 0x14068DE30
 bool CrossOnItsWay(Match& match, int side);  // 0x1405A4B90
+bool PassWouldBeCutOut(Match& match);     // 0x1405A1CC0
 
 }  // namespace pes::stop_second
