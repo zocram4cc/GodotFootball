@@ -173,6 +173,7 @@ if(_pes_frame_layer)
       src/pes/weigh_the_runner/pes_adapter.cpp
       src/pes/ticks_to_run/pes_adapter.cpp
       src/pes/run_is_over/pes_adapter.cpp
+      src/pes/run_across_is_open/pes_adapter.cpp
       src/pes/carrier_keeper_clear/pes_adapter.cpp
       src/pes/carrier_keeper_short/pes_adapter.cpp
       src/pes/carrier_keeper_pass/pes_adapter.cpp
