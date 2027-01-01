@@ -16,18 +16,17 @@ namespace {
 
 using namespace pes::carrier;
 using pes::At;
-using pes::Call;
+using pes::CallFromPesFrame;
 
 enum { RAX = 0, RCX = 1, RDX = 2, RSP = 4 };
 constexpr uint64_t kFrame = 0xB8, kPickAi = 0x00, kPickTeam = 0x08, kPickSide = 0x18, kAiAnalysis = 0x18, kAnalysisBall = 0x2482C;
 constexpr uint64_t kTeamHeading = 0x250, kTeamForward = 0x254, kTeamCallWord = 0x288, kTeamCallStride = 64, kFieldBoxHalfWidth = 0x1C;
-constexpr float kSlowest_mPerS = 2.5f / 3.6f;
 
 class Him {
  public:
   Him(PesState& s, uint64_t pick, uint32_t man) : s_(s), pick_(pick), man_(man), ai_(At<uint64_t>(pick + kPickAi)) {}
 
-  bool IsRuledOutByPes() { return Call<bool>(s_, pes_fn_140643A30, ai_, At<uint32_t>(pick_ + kPickSide), man_); }  // OPEN
+  bool IsRuledOutByPes() { return CallFromPesFrame<bool>(s_, pes_fn_140643A30, ai_, At<uint32_t>(pick_ + kPickSide), man_); }  // OPEN
   void LooksAtTheBall() {
     at_ = Motion() + kMotionPosition;
     ball_ = At<uint64_t>(ai_ + kAiAnalysis) + kAnalysisBall;
@@ -41,8 +40,8 @@ class Him {
   void LooksAtHisWay() {
     team_ = At<uint64_t>(pick_ + kPickTeam);
     way_ = At<uint8_t>(team_ + kTeamForward);
-    const uint64_t target = Call<uint64_t>(s_, pes_fn_140A76240, Motion());
-    his_way_ = Call<float>(s_, pes_fn_140439EF0, at_, target);
+    const uint64_t target = CallFromPesFrame<uint64_t>(s_, pes_fn_140A76240, Motion());
+    his_way_ = CallFromPesFrame<float>(s_, pes_fn_140439EF0, at_, target);
     heading_ = At<float>(At<uint64_t>(pick_ + kPickTeam) + kTeamHeading);
   }
   float SpotLine() const { return FieldAt(kFieldSpotLine); }
@@ -50,33 +49,33 @@ class Him {
   float GoalAreaHalfWidth() const { return FieldAt(kFieldGoalAreaHalfWidth); }
   float BoxHalfWidth() const { return FieldAt(kFieldBoxHalfWidth); }
   float Way() const { return float(int8_t(way_)); }
-  bool IsTheBallUpFromHim(float metres) { return Call<bool>(s_, pes_fn_140A4C720, BallX(), X(), way_, metres); }  // INF
+  bool IsTheBallUpFromHim(float metres) { return CallFromPesFrame<bool>(s_, pes_fn_140A4C720, BallX(), X(), way_, metres); }  // INF
   float DegreesHisTargetIsOffTheAttack() { return Apart(his_way_); }
-  bool IsTheBallOnAFlank(float metres) { return Call<bool>(s_, pes_fn_140A4C9A0, ai_, man_, metres); }  // INF
+  bool IsTheBallOnAFlank(float metres) { return CallFromPesFrame<bool>(s_, pes_fn_140A4C9A0, ai_, man_, metres); }  // INF
   bool IsAnOpponentInTheSector(float angle, float metres) {
-    return Call<bool>(s_, pes_fn_140A4E720, ai_, man_, heading_, angle, metres, uint8_t{0}, uint8_t{0}, 0.f);
+    return CallFromPesFrame<bool>(s_, pes_fn_140A4E720, ai_, man_, heading_, angle, metres, uint8_t{0}, uint8_t{0}, 0.f);
   }
   float DegreesHeRunsOffTheAttack() {
     const uint64_t motion = Motion();
-    const float slowest = kSlowest_mPerS / Call<float>(s_, pes_fn_141E532D0);
-    return Apart(Call<float>(s_, pes_fn_140458740, motion, slowest));
+    const float slowest = pes::may_be_picked::Numbers{}.slowest_mps / CallFromPesFrame<float>(s_, pes_fn_141E532D0);
+    return Apart(CallFromPesFrame<float>(s_, pes_fn_140458740, motion, slowest));
   }
   float Speed() {
     const uint64_t motion = Motion();
-    const float slowest = kSlowest_mPerS / Call<float>(s_, pes_fn_141E532D0);
+    const float slowest = pes::may_be_picked::Numbers{}.slowest_mps / CallFromPesFrame<float>(s_, pes_fn_141E532D0);
     Vec3 room;
-    const Vec3& v = At<Vec3>(Call<uint64_t>(s_, pes_fn_140A6C6D0, motion, AddressOf(room), slowest));
-    return Call<float>(s_, pes_fn_1415A1780, v.z * v.z + v.x * v.x);
+    const Vec3& v = At<Vec3>(CallFromPesFrame<uint64_t>(s_, pes_fn_140A6C6D0, motion, AddressOf(room), slowest));
+    return CallFromPesFrame<float>(s_, pes_fn_1415A1780, v.z * v.z + v.x * v.x);
   }
-  float AsSpeed(float value) { return Call<float>(s_, pes_fn_1404C8DC0, value); }
+  float AsSpeed(float value) { return CallFromPesFrame<float>(s_, pes_fn_1404C8DC0, value); }
   int Word() const {
     const uint32_t nth = man_ <= 21 ? man_ % kTeamSize : 0;
     return At<uint8_t>(At<uint64_t>(pick_ + kPickTeam) + nth * kTeamCallStride + kTeamCallWord);
   }
 
  private:
-  uint64_t Motion() { return Call<uint64_t>(s_, pes_fn_140A48A10, Main(), man_); }
-  float Apart(float bearing) { return std::fabs(Call<float>(s_, pes_fn_14043A0A0, heading_, bearing)); }
+  uint64_t Motion() { return CallFromPesFrame<uint64_t>(s_, pes_fn_140A48A10, Main(), man_); }
+  float Apart(float bearing) { return std::fabs(CallFromPesFrame<float>(s_, pes_fn_14043A0A0, heading_, bearing)); }
 
   PesState& s_;
   const uint64_t pick_;

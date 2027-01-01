@@ -56,7 +56,7 @@ uint32_t ManForTheLongThrow(World& he, const Numbers& n = {}) {
     if (he.TurnedAway(man) > n.turned_deg) return;
     if (best > 21) {
       best = uint32_t(man);  // PES does not note the first one's worth
-    } else if (!(best_worth <= worth)) {
+    } else if (best_worth > worth) {  // PES's jbe at 0x14050A205: a worth that is not a number takes nobody's place
       best = uint32_t(man);
       best_worth = worth;
     }

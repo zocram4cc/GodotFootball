@@ -26,7 +26,7 @@ void SortAStretch(PesState& s) {
   const int64_t count = int64_t(s.gpr[R8]);
   const uint64_t buffer = At<uint64_t>(entry + 0x28);
   if (count <= n.by_insertion) {  // PES jumps there from the caller's stack
-    CallFromPesFrame(s, pes_fn_14063BD70, first, last, buffer, order);
+    pes::StackRoom(s, 0).JumpTo(pes_fn_14063BD70, first, last, buffer, order);
     return;
   }
   s.gpr[RSP] = entry - kFrame;

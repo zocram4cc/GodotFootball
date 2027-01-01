@@ -15,7 +15,7 @@ namespace {
 
 using namespace pes::forced_change;
 using pes::At;
-using pes::Call;
+using pes::CallFromPesFrame;
 
 enum { RCX = 1, RSP = 4 };
 
@@ -26,16 +26,16 @@ void Replace(PesState& s, uint64_t self) {
   const uint64_t main = At<uint64_t>(kMain);
   const int32_t side = At<int32_t>(self + kSide);
   const uint64_t clock = At<uint64_t>(main + 0x270);
-  const uint64_t team = Call<uint64_t>(s, pes_fn_140A489D0, main, side);
-  if (!Call<bool>(s, pes_fn_140521000, self)) return;
+  const uint64_t team = CallFromPesFrame<uint64_t>(s, pes_fn_140A489D0, main, side);
+  if (!CallFromPesFrame<bool>(s, pes_fn_140521000, self)) return;
   for (int k = 0; k < 11; ++k) {
-    const uint64_t one = Call<uint64_t>(s, pes_fn_140A3AF60, team, k);
-    if (!Call<bool>(s, pes_fn_140A3B520, one)) continue;
-    const int32_t wrong = At<int32_t>(Call<uint64_t>(s, pes_fn_140A73E20, one) + 0x14);
+    const uint64_t one = CallFromPesFrame<uint64_t>(s, pes_fn_140A3AF60, team, k);
+    if (!CallFromPesFrame<bool>(s, pes_fn_140A3B520, one)) continue;
+    const int32_t wrong = At<int32_t>(CallFromPesFrame<uint64_t>(s, pes_fn_140A73E20, one) + 0x14);
     const int32_t man = At<int32_t>(self + kSide) * 11 + k;
     if (uint32_t(man) > 21 || At<uint8_t>(clock + man + 0x1748) == 0 || wrong == 0) continue;
-    const int32_t in = Call<int32_t>(s, pes_fn_140521930, self, k, n.reason, At<uint64_t>(self + kBench));
-    if (in != n.nobody) Call(s, pes_fn_14051F5F0, self, in, k, n.reason);
+    const int32_t in = CallFromPesFrame<int32_t>(s, pes_fn_140521930, self, k, n.reason, At<uint64_t>(self + kBench));
+    if (in != n.nobody) CallFromPesFrame(s, pes_fn_14051F5F0, self, in, k, n.reason);
     return;
   }
 }

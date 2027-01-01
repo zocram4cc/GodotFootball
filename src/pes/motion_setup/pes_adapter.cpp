@@ -111,11 +111,10 @@ void PassesItOn(PesState& s) {
     s.gpr[RAX] = 0;
     return;
   }
-  s.gpr[RSP] -= 0x28;
+  pes::StackRoom room(s, 0x28);
   const uint64_t object = CallFromPesFrame<uint64_t>(s, pes_fn_1406D9010, motions + kHolder, s.gpr[RDX]);
-  s.gpr[RSP] += 0x28;
   const auto asks = pes_dispatch_lookup(At<uint64_t>(At<uint64_t>(object) + kVirtualAsks)).fn;
-  s.gpr[RAX] = CallFromPesFrame<uint64_t>(s, asks, object, motions, kind);
+  s.gpr[RAX] = room.JumpTo<uint64_t>(asks, object, motions, kind);  // PES jumps there: 0x1406B3DA4
 }
 
 }  // namespace

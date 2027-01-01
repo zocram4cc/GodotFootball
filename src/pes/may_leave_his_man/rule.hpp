@@ -26,10 +26,10 @@ inline float Fold(float deg) {
 template <class He>
 bool May(He& he, const Numbers& n) {
   if (!he.HasAMark() || !he.HasACarrier()) return false;
-  if (!(n.at_the_carrier_m <= he.DistanceToTheCarrier())) return true;
+  if (n.at_the_carrier_m > he.DistanceToTheCarrier()) return true;  // PES's jbe: a distance that is not a number goes on
   const float goal = he.GoalwardBearing();
   const float off = Fold(Wrap(he.TabledBearingToTheMark()) - goal);
-  if (!(n.mark_ahead_deg <= std::fabs(off))) return true;
+  if (n.mark_ahead_deg > std::fabs(off)) return true;  // likewise
   const float to_mark = Wrap(he.CarrierToTheMark());
   const float to_me = Wrap(he.CarrierToMe());
   return std::fabs(Fold(to_me - to_mark)) > n.apart_deg;

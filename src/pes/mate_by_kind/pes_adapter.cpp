@@ -24,10 +24,11 @@ constexpr uint64_t kShut = 0x79, kMan = 0x2D4, kSide = 0x08, kKind = 0x2D0, kFir
 class Asker {
  public:
   Asker(PesState& s, uint64_t entry)
-      : s_(s), self_(s.gpr[RCX]), byte_(uint8_t(s.gpr[RDX])), out_(s.gpr[R8]), one_(s.gpr[R9]), other_(At<uint64_t>(entry + 0x28)) {}
+      : s_(s), self_(s.gpr[RCX]), byte_(uint8_t(s.gpr[RDX])), out_(s.gpr[R8]), one_(s.gpr[R9]), other_(At<uint64_t>(entry + 0x28)),
+        man_(At<int32_t>(self_ + kMan)) {}
 
   bool IsShut() const { return At<uint8_t>(self_ + kShut) != 0; }
-  int32_t Man() const { return At<int32_t>(self_ + kMan); }
+  int32_t Man() const { return man_; }  // PES holds it over the searches (esi)
   uint32_t Flag() {
     const uint64_t team = CallFromPesFrame<uint64_t>(s_, pes_fn_140A48A30, Main(), uint32_t(SideNumber() == 1 ? 0 : SideNumber() == 0));
     const int32_t man = Man();
@@ -45,6 +46,7 @@ class Asker {
 
   PesState& s_;
   const uint64_t self_, byte_, out_, one_, other_;
+  const int32_t man_;
 };
 
 void FindByKind(PesState& s) {

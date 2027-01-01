@@ -227,14 +227,15 @@ void AskPlaceOutOfHisWay(PesState& s) {
 // 0x140630880: may a man of another line take a wide place that the man does not open to him: for the first place from one side of it,
 // for the second from the other.
 bool MayComeAcross(PesState& s, uint64_t ctx, uint64_t man, uint32_t him, int32_t slot) {
-  if (!(std::abs(At<float>(man + kManAcross)) <= At<float>(At<uint64_t>(Main() + kPitch) + kGoalAreaHalfWidth) + kPes.wider_than_goal_area)) return false;
+  // A place that is not a number goes on (PES's jbe at 0x1406308D2).
+  if (std::abs(At<float>(man + kManAcross)) > At<float>(At<uint64_t>(Main() + kPitch) + kGoalAreaHalfWidth) + kPes.wider_than_goal_area) return false;
   const uint32_t nth = him < kPlayers ? him % 11 : 0;
   const uint64_t team = CallFromPesFrame<uint64_t>(s, pes_fn_140A48A30, Main(), At<uint32_t>(ctx + kCtxSide));
   if (At<int32_t>(team + kTeamStay + nth * 8) == At<int32_t>(man + kManLine)) return false;
   const uint64_t motion = CallFromPesFrame<uint64_t>(s, pes_fn_140A48A10, Main(), him);
   const float way = float(At<int8_t>(CallFromPesFrame<uint64_t>(s, pes_fn_140A48A30, Main(), At<uint32_t>(ctx + kCtxSide)) + kTeamWay));
   const float place = way * At<float>(man + kManAcross), his = way * At<float>(motion + kPlace + 8);
-  return slot != 0 ? !(place > his) : his < place;
+  return slot != 0 ? !(place > his) : !(his >= place);  // PES's jb at 0x14063095A: yes for a number that is not one
 }
 
 void AskMayComeAcross(PesState& s) {

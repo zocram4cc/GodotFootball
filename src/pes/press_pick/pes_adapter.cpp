@@ -135,6 +135,7 @@ class Pick {
       float to_him = 0;
       Ask(pes_fn_140439E50, AddressOf(to_him), his_ + kPlace, mine);
       runs_at_him = kPes.running_at_degrees > Ask<float>(pes_fn_14043A020, course, AddressOf(to_him));
+      if (runs_at_him && kPes.running_short_reach > reach) reach += kPes.running_short_reach;
     }
     if (distance > reach) return false;
 
