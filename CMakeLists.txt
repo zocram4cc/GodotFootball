@@ -264,6 +264,13 @@ if(_pes_frame_layer)
       src/pes/mark_place/place.cpp
       src/pes/mark_place/choose.cpp
       src/pes/mark_place/pes_adapter.cpp
+      src/pes/run_searches/window.cpp
+      src/pes/run_searches/men_wanted.cpp
+      src/pes/run_searches/better_placed.cpp
+      src/pes/run_searches/stays_back.cpp
+      src/pes/run_searches/room.cpp
+      src/pes/run_searches/may_go.cpp
+      src/pes/run_searches/pes_adapter.cpp
       src/pes/marking/pes_adapter.cpp
       src/pes/defender_cover/when.cpp
       src/pes/defender_cover/places.cpp
