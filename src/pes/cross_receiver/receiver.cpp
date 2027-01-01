@@ -19,4 +19,16 @@ bool TakesMyPlace(float mine, float his, float ball, const Numbers& numbers) {
   return numbers.covered.level_with > float(std::abs(double(mine - his))) && SideSign(mine) == his * his;
 }
 
+bool IsACrossingPlace(float across, float up, float goal_area_half_width, float box_line, float box_half_width, const Numbers& numbers) {
+  const auto& n = numbers.sent;
+  const float wide = float(std::abs(double(across)));
+  if (wide > box_half_width + n.too_wide_beyond || goal_area_half_width > wide) return false;
+  return !(up > box_line) && !(box_line - n.back_from_box > up);
+}
+
+bool SpotSuits(float spot_across, float ball_across, const Numbers& numbers) {
+  if (!(numbers.sent.spot_near > float(std::abs(double(spot_across))))) return true;
+  return SideSign(spot_across) == SideSign(ball_across);
+}
+
 }  // namespace pes::cross_receiver

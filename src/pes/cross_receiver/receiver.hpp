@@ -7,4 +7,9 @@ namespace pes::cross_receiver {
 // Across the pitch: does the other man leave nothing for me to do beside him. `ball` is the ball's place across.
 bool TakesMyPlace(float mine, float his, float ball, const Numbers& numbers = kPes);
 
+// The ball is out on a wing, level with the box or a little before it: wider than the goal area, not far outside the box.
+bool IsACrossingPlace(float across, float up, float goal_area_half_width, float box_line, float box_half_width, const Numbers& numbers = kPes);
+// For a man whose spot is near the middle: it is on the ball's side.
+bool SpotSuits(float spot_across, float ball_across, const Numbers& numbers = kPes);
+
 }  // namespace pes::cross_receiver
