@@ -1,0 +1,3 @@
+# A spot, measured
+Bearings and squared distances of a spot from a man and from the ball (`0x140591B70`, asked by `0x14060CB50`).
+UNPROVEN: not built, not compared.
