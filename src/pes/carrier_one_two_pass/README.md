@@ -3,7 +3,8 @@
 One thought of the man on the ball (PES's function `0x14212AEB0`), when his plan asks for it: a pass to feet and a run on to get it back.
 
 - When he faces more than 90 degrees from his team's attack, he wants somebody ahead of him first (6 m, where he will be in 0.3 s).
-- He must be able to run on ([carrier_one_two](../carrier_one_two/README.md)), and PES must find the mate (`0x142126A80`, translated).
+- He must be able to run on ([carrier_one_two](../carrier_one_two/README.md)), and there must be a mate (`0x142126A80`): the man of his side farthest
+  forward who can give the ball back. That choice: **UNPROVEN: not built, not compared.**
 
 ## Proof
 
