@@ -34,6 +34,7 @@ inline constexpr int kAnswersAFloat = -1;  // instead of answer_bytes: the answe
 // For cases made up in the middle of a match (tests/made_up): told of every call that is about to be checked; the counts so far are forgotten; they are told.
 inline void (*g_before_call)(PesState& s, const char* name) = nullptr;
 void StartTallyAnew();
+void KeepLineCounts();  // in a build that counts lines (GF_PES_COUNT_LINES): writes them down; else nothing
 void ForTallies(const std::function<void(const char* name, uint64_t calls, uint64_t differ, uint64_t by_itself)>& told);
 uint64_t ReplacedDiffer();  // the calls so far that left something else
 // Set by the match's heap, so that the check can put it back as it was between the two sides: what PES's side kept is given back, what it gave
