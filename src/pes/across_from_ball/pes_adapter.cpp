@@ -34,7 +34,7 @@ bool Answer(PesState& s, uint64_t asked, int32_t man) {
   const uint64_t mine = motion + 0x55C;
   const uint64_t ball = At<uint64_t>(At<uint64_t>(asked) + 0x18) + kBallSeenAt;
   if (!AcrossTheRightDistance(std::abs(At<float>(mine + 8) - At<float>(ball + 8)))) return false;
-  if (!(std::abs(At<float>(mine) - At<float>(ball)) <= n.along_most_m)) return false;
+  if (std::abs(At<float>(mine) - At<float>(ball)) > n.along_most_m) return false;
 
   const int side = man >= 11 && man < 22 ? 1 : 0;
   const uint64_t team = Call<uint64_t>(s, pes_fn_140A48A30, Main(), side);
@@ -48,14 +48,14 @@ bool Answer(PesState& s, uint64_t asked, int32_t man) {
   const int32_t other = Call<int32_t>(s, pes_fn_140A62850, At<uint64_t>(asked), man);
   const uint64_t theirs = Call<uint64_t>(s, pes_fn_140A48A10, Main(), other) + 0x55C;
   if (n.other_along_least_m > std::abs(At<float>(mine) - At<float>(theirs))) return false;
-  if (!(std::abs(At<float>(mine + 8) - At<float>(theirs + 8)) <= n.other_across_most_m)) return false;
+  if (std::abs(At<float>(mine + 8) - At<float>(theirs + 8)) > n.other_across_most_m) return false;
   if (!Call<bool>(s, pes_fn_140A53DA0, At<uint64_t>(asked), other, mine, team_way, n.room_deg, n.room_m, 0.f)) return false;
 
   int32_t holder = Call<int32_t>(s, pes_fn_140A627E0, At<uint64_t>(asked), 0);
   const int32_t ours = Call<int32_t>(s, pes_fn_140A50250, At<uint64_t>(asked), At<int32_t>(asked + 0x18), 0);
   if (uint32_t(holder) > 21 && ours != 0) holder = At<int32_t>(Call<uint64_t>(s, pes_fn_140A48A30, Main(), At<int32_t>(asked + 0x18)) + 0x78);
   const float facing = At<float>(Call<uint64_t>(s, pes_fn_140A48A10, Main(), holder) + 0x554);
-  if (!(std::abs(Call<float>(s, pes_fn_14043A0A0, team_way, facing)) <= n.against_deg)) return false;
+  if (std::abs(Call<float>(s, pes_fn_14043A0A0, team_way, facing)) > n.against_deg) return false;
 
   const float balls_side = SideOf(At<float>(ball + 8) - At<float>(mine + 8));
   float per_frame = n.pace_mps / Call<float>(s, pes_fn_141E532D0);
@@ -65,7 +65,7 @@ bool Answer(PesState& s, uint64_t asked, int32_t man) {
   per_frame = n.pace_mps / Call<float>(s, pes_fn_141E532D0);
   const float heading = Call<float>(s, pes_fn_140458740, motion, per_frame);
   const float speed = std::sqrt(vz * vz + vx * vx);
-  if (!(speed <= Call<float>(s, pes_fn_1404C8DC0, n.running_kmh))) {
+  if (speed > Call<float>(s, pes_fn_1404C8DC0, n.running_kmh)) {
     const float towards = balls_side <= 0.f ? 180.f : 0.f;
     if (n.to_the_ball_deg > std::abs(Call<float>(s, pes_fn_14043A0A0, towards, heading))) return false;
   }
@@ -84,7 +84,7 @@ bool Answer(PesState& s, uint64_t asked, int32_t man) {
     if (0.f > bearing) bearing += kTurn_rad;
     bearing *= kDegrees;
   }
-  return std::abs(Call<float>(s, pes_fn_14043A0A0, team_way, bearing)) <= n.other_side_deg;
+  return !(std::abs(Call<float>(s, pes_fn_14043A0A0, team_way, bearing)) > n.other_side_deg);
 }
 
 // (asked, man) -> al
