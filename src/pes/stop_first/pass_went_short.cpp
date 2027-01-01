@@ -4,21 +4,25 @@
 
 namespace pes::stop_first {
 
-bool PassWentShortBehindHim(Match& match) {
+bool APassSinceHisRunBegan(Match& match) {
   if (match.ManOnTheBall() < kPlayers) return false;
-  const uint32_t man = match.Man();
   const int run = match.TicksHisRunHasLasted();
   if (match.TicksSinceLastTouch() > run) return false;
   const int kind = match.LastTouchKind();
   const bool pass = kind == pes::touch::Event::kPass1 || kind == pes::touch::Event::kPass2 || kind == pes::touch::Event::kPass3 ||
                     kind == pes::touch::Event::kPass16;
-  if (!pass) return false;
-  if (match.TicksSinceLastTouch() > match.WholeFramesPerSecond()) return false;  // older than a second
+  // A second old at most.
+  return pass && match.TicksSinceLastTouch() <= match.WholeFramesPerSecond();
+}
+
+bool PassWentShortBehindHim(Match& match) {
+  if (!APassSinceHisRunBegan(match)) return false;
+  const uint32_t man = match.Man();
   const float forward = match.Forward();
   if (forward * match.Ball().x > forward * match.Position(man).x) return false;
   const Vec3 to = match.LastTouchGoesTo(), ball = match.Ball();
   const float x = to.x - ball.x, z = to.z - ball.z;
-  return kNumbers.pass_far_squared <= z * z + x * x;
+  return !(kNumbers.pass_far_squared > z * z + x * x);
 }
 
 }  // namespace pes::stop_first

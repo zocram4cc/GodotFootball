@@ -20,6 +20,10 @@ struct Numbers {
   float faces_from_ball_deg = 22;      // degrees: his course against the way from the ball to his place
   float cone_deg = 50, cone_reach_m = 20;  // an opponent in front of him
   float fan_reach_m = 30;              // metres, of the fan twice as wide as his turn to the ball
+  // A pass stops short of him (0x140692A00)
+  float ball_behind_him_m = 8;  // what 0x140A4C720 is asked with
+  float short_forward_m = 7;    // metres up the pitch the pass goes: no more, and the rule says no
+  float long_forward_m = 12;    // metres: this long says yes by itself
   // Another runs that depth (0x14068BD90)
   float same_depth_m = 10;             // metres across (z): two places this close are one run
   float walking_kmh_in_m_s = 0.6944444f;  // 2.5 km/h: PES's measure of a man who only stands, for his velocity

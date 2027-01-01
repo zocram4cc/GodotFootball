@@ -12,7 +12,7 @@
 #define PES_FUNCTIONS(X)                                                                                                             \
   X(140A627E0) X(140439EF0) X(14043A0A0) X(1404C8EA0) X(1405A7D10) X(14068BD90) X(140A48A30) X(140A76240) X(140A4D2C0) X(140596C30) X(1404587B0) X(1405A4830)  \
   X(140A4C9A0) X(140A6C6D0) X(141E532D0) X(140A401C0) X(140A6CBD0) X(141E532E0) X(140692810) X(14068F600) X(140A4C720) X(140A92D40)  \
-  X(140A4E720) X(140A71500) X(140A53DA0)
+  X(140A4E720) X(140A71500) X(140A53DA0) X(140692A00)
 #define DECLARE(va) void pes_fn_##va(PesState& s);
 PES_FUNCTIONS(DECLARE)
 #undef DECLARE
@@ -169,6 +169,9 @@ void PassWentShortBehindHim(PesState& s) {
 void AtTheGoalAreaLine(PesState& s) {
   Answer(s, [](Memory& m) { return pes::stop_first::AtTheGoalAreaLine(m); });
 }
+void PassStopsShortOfHim(PesState& s) {
+  Answer(s, [](Memory& m) { return pes::stop_first::PassStopsShortOfHim(m); });
+}
 
 }  // namespace
 
@@ -176,3 +179,4 @@ PES_REPLACE_ANSWERS(1405A7D10, PassGoesToHim, 1)
 PES_REPLACE_ANSWERS(14068BD90, AnotherRunsThatDepth, 1)
 PES_REPLACE_ANSWERS(140692810, PassWentShortBehindHim, 1)
 PES_REPLACE_ANSWERS(14068F600, AtTheGoalAreaLine, 1)
+PES_REPLACE_ANSWERS(140692A00, PassStopsShortOfHim, 1)

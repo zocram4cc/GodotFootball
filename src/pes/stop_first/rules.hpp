@@ -77,6 +77,10 @@ bool PassGoesToHim(Match& match, bool or_a_look);
 bool AnotherRunsThatDepth(Match& match);
 // 0x14068F600
 bool AtTheGoalAreaLine(Match& match);
+// Nobody is on the ball, and it was passed since his run began, a second ago at most.
+bool APassSinceHisRunBegan(Match& match);
+// 0x140692A00
+bool PassStopsShortOfHim(Match& match);
 // 0x140692810
 bool PassWentShortBehindHim(Match& match);
 
