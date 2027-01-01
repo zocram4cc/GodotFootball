@@ -71,7 +71,7 @@ bool Answer(PesState& s, uint64_t teams, int32_t man, uint64_t place) {
   const bool names = NamesAMan(At<int32_t>(record + 0x20));
   if (names) left_out = At<int32_t>(record + 0x1C);
 
-  if (!(At<float>(ball + 4) > n.high_ball_m) && !Call<bool>(s, pes_fn_140A63950, teams, other, 11, 255) && !(from_ball <= n.far_from_ball_squared) && !names) {
+  if (!(At<float>(ball + 4) > n.high_ball_m) && !Call<bool>(s, pes_fn_140A63950, teams, other, 11, 255) && from_ball > n.far_from_ball_squared && !names) {
     const int slot = uint32_t(man) <= 21 ? int(uint32_t(man) % 11) : 0;
     const uint64_t mine = Call<uint64_t>(s, pes_fn_140A48A30, Main(), other ^ 1);
     if (!(slot < 11 && At<uint8_t>(mine + slot + 0x8C35) != 0)) {
@@ -79,7 +79,7 @@ bool Answer(PesState& s, uint64_t teams, int32_t man, uint64_t place) {
     }
   }
 
-  if (!(uint32_t(left_out) <= 21 && left_out == man) && !(from_ball <= n.very_far_squared)) {
+  if (!(uint32_t(left_out) <= 21 && left_out == man) && from_ball > n.very_far_squared) {
     const float x = At<float>(block + kBallSeenAt), z = At<float>(block + kBallSeenAt + 8);
     uint8_t way = direction;
     const uint32_t area = Call<uint32_t>(s, pes_fn_140A72E70, At<uint64_t>(Main() + 0x2AA8), x, z, AddressOf(way));
