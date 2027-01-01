@@ -17,7 +17,7 @@ bool HasTheBallToPlay(Match& m, const Numbers& n) {
   if (m.BallHeight() > n.low_m) return false;
 
   // A ball going off his direction must be slow, or no faster than he is.
-  if (!(m.DirectionOffBall(man) <= n.direction_off_deg)) {
+  if (m.DirectionOffBall(man) > n.direction_off_deg) {
     const float ball = m.BallKmh();
     const float his = m.HisKmh(man);
     if (ball > n.slow_kmh && ball > his) return false;
