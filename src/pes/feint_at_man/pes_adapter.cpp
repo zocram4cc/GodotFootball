@@ -115,17 +115,24 @@ class Ask final : public feint::Asks {
   uint8_t forward_ = 0;
 };
 
+// al, set on the way out: what the function asks along the way writes RAX.
+struct AnswerOnReturn {
+  PesState& s;
+  uint64_t value = 0;
+  ~AnswerOnReturn() { s.gpr[RAX] = value; }
+};
+
 void AtTheMan(PesState& s) {
   const uint64_t answer = s.gpr[RDX];
   Ask ask(s, s.gpr[R8]);
   const feint::Numbers numbers;
   int opponent = 0;
-  s.gpr[RAX] = 0;
+  AnswerOnReturn answered{s};
   if (!feint::TriesTheMove(ask, opponent, numbers)) return;
   At<int32_t>(answer) = numbers.answer_kind;
   Call(s, pes_fn_142119D70, answer + 8);
   At<int32_t>(answer + 8) = opponent;
-  s.gpr[RAX] = 1;
+  answered.value = 1;
 }
 
 }  // namespace

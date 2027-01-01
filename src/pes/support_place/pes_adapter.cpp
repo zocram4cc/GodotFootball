@@ -311,7 +311,7 @@ void WayForwardOpen(PesState& s) {
   constexpr uint64_t kTeamAttackByte = 0x254;
   const Frame frame(s, 0x68);
   const auto answer = [&](bool open) { s.gpr[RAX] = (s.gpr[RAX] & ~uint64_t{0xFF}) | uint64_t(open); };
-  const uint32_t man = CallFromPesFrame<uint32_t>(s, pes_fn_1405969B0, knows);
+  const uint32_t man = CallFromPesFrame<uint32_t>(s, pes_fn_1405969B0, knows, side);
   if (man > 21) return answer(false);
   const uint64_t match = At<uint64_t>(Main() + kMainMatch);
   if (At<int32_t>(match + kMatchRestart) != 1 && At<int32_t>(match + kMatchRestartStep) == 2) return answer(true);
@@ -708,7 +708,7 @@ void TurningTheOtherWay(PesState& s) {
         test(direction, CallFromPesFrame<float>(s, pes_fn_14043A0A0, raw, way), 4);
       }
     } else if (At<uint16_t>(move + kFrame) <= At<uint16_t>(move + kFrames) && 180.0f >= std::fabs(At<float>(move + kTurnOfMove))) {
-      heading = At<float>(CallFromPesFrame<uint64_t>(s, pes_fn_140470D60, body + kFacing, entry + 0x18));
+      heading = At<float>(CallFromPesFrame<uint64_t>(s, pes_fn_140470D60, body + kFacing, entry + 0x18, At<float>(move + kTurnOfMove)));
       const auto of_play = [&] {
         return CallFromPesFrame<float>(s, pes_fn_140439FE0, play, At<uint32_t>(self + kNumber), At<uint32_t>(man_at));
       };
@@ -846,7 +846,7 @@ void SetUpRecord(PesState& s) {
   const uint64_t record = s.gpr[RCX];
   place::ClearRecord(reinterpret_cast<unsigned char*>(record));
   const Frame frame(s, 0x28);
-  CallFromPesFrame<void>(s, pes_fn_14063A490, record);
+  CallFromPesFrame<void>(s, pes_fn_14063A490, record, s.gpr[RDX], s.gpr[R8]);
   s.gpr[RAX] = record;
 }
 void ZeroRecord(PesState& s) { place::ClearRecord(reinterpret_cast<unsigned char*>(s.gpr[RCX])); }

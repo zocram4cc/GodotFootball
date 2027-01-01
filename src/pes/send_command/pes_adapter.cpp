@@ -99,4 +99,5 @@ void SendCommand(PesState& s) {
 
 }  // namespace
 
-PES_REPLACE(1409F20C0, SendCommand, {s.gpr[RCX] + kAtWas, 12}, {s.gpr[RCX] + kOut6A8, 0x34}, {s.gpr[R8] + kSourceFloat, 4})
+PES_REPLACE(1409F20C0, SendCommand, {s.gpr[RCX] + kAtWas, 12}, {s.gpr[RCX] + kOut6A8, 0x34}, {s.gpr[R8] + kSourceFloat, 4},
+            {s.gpr[R8] + kSourceByte, 1}, {s.gpr[RCX] + kAtHeld, 12}, {s.gpr[RCX] + kFlag95C, 1})

@@ -48,7 +48,7 @@ class Memory : public pes::own_man::Bench {
     return !(first == At<uint16_t>(kNoOwnMan) && pad == nobody);
   }
   int HisNumber() override {
-    const int slot = Ask<int32_t>(pes_fn_140A3AE50, team_);
+    const int slot = Ask<int32_t>(pes_fn_140A3AE50, team_, At<uint64_t>(Slot(kOwnAt)));
     if (slot >= pes::own_man::kNumbers.sheet_slots) return -1;
     const uint64_t man = Ask<uint64_t>(pes_fn_140A3AF30, team_, slot);
     std::memcpy(&At<uint8_t>(Slot(kSheetManAt)), &At<uint8_t>(man), kSheetManBytes);
@@ -68,7 +68,7 @@ class Memory : public pes::own_man::Bench {
   int Goals() override { return GoalsOf(side_); }
   int OtherGoals() override { return GoalsOf(uint32_t(side_) <= 1 ? side_ == 0 : 0); }
   bool NothingHappenedAtHalfTime() override {
-    const uint64_t record = Ask<uint64_t>(pes_fn_1408C7290, statistics_);
+    const uint64_t record = Ask<uint64_t>(pes_fn_1408C7290, statistics_, side_);
     return Ask<int32_t>(pes_fn_1408C8F50, record, 0, kGoalsKind) == 0;
   }
   int Worth(int place) override {

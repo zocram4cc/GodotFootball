@@ -50,4 +50,4 @@ void Run(PesState& s) {
 
 }  // namespace
 
-PES_REPLACE_ANSWERS(1405ACA50, Run, 4)
+PES_REPLACE_ANSWERS(1405ACA50, Run, 4, {s.gpr[RCX], 0x24})

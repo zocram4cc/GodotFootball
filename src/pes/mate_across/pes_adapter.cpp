@@ -55,18 +55,25 @@ class Ask final : public across::Asks {
   int side_ = 0;
 };
 
+// al, set on the way out: what the function asks along the way writes RAX.
+struct AnswerOnReturn {
+  PesState& s;
+  uint64_t value = 0;
+  ~AnswerOnReturn() { s.gpr[RAX] = value; }
+};
+
 void MateAcross(PesState& s) {
   const uint64_t match_ai = s.gpr[RCX], spot = s.gpr[R9], mask = At<uint64_t>(s.gpr[RSP] + 0x28);
   const int man = int(uint32_t(s.gpr[RDX]));
   const float asked_with = s.x_f32(2);
   const across::Numbers numbers;
-  s.gpr[RAX] = 0;
+  AnswerOnReturn answered{s};
   if (numbers.least_asked > asked_with) return;
   Ask ask(s, match_ai, man, spot);
   const int number = across::MateGoingThere(ask, asked_with, numbers);
   if (number < 0) return;
   At<uint32_t>(mask) |= 1u << number;
-  s.gpr[RAX] = 1;
+  answered.value = 1;
 }
 
 }  // namespace

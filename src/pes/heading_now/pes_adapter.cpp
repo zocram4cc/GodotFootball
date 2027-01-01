@@ -30,4 +30,4 @@ void Heading(PesState& s) {
 
 }  // namespace
 
-PES_REPLACE_ANSWERS(140638FB0, Heading, 8)
+PES_REPLACE_ANSWERS(140638FB0, Heading, 8, {s.gpr[RCX], 4})

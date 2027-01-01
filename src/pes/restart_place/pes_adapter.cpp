@@ -42,7 +42,7 @@ void Send(PesState& s) {
   const int32_t man = At<int32_t>(asker + kMan);
   if (At<int32_t>(match + kMatchSide) == int32_t(man >= 11 && man < 22)) return;
   s.gpr[RSP] = entry - kFrame;
-  const float pace = CallFromPesFrame<float>(s, pes_fn_140927AB0, At<uint64_t>(asker + kTeams), set_piece, match);
+  const float pace = CallFromPesFrame<float>(s, pes_fn_140927AB0, At<uint64_t>(asker + kTeams), set_piece, match, uint32_t(man));
   Says says{s, match, set_piece, man, uint32_t(man) <= 21 ? man % 11 : 0};
   const pes::restart_place::Place which = pes::restart_place::Which(says);
   if (which == pes::restart_place::Place::kOwnNow) {

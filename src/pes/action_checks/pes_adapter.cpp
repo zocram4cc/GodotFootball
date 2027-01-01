@@ -38,7 +38,7 @@ void OfTheKinds(PesState& s) {
     if (k <= 21 && (kKinds >> k & 1)) {
       constexpr uint64_t kBelow = 0x28;
       s.gpr[RSP] -= kBelow;
-      yes = CallFromPesFrame<bool>(s, pes_fn_1405FFD60, action);
+      yes = CallFromPesFrame<bool>(s, pes_fn_1405FFD60, action, s.gpr[RDX], s.gpr[R8], s.gpr[R9]);
       s.gpr[RSP] += kBelow;
     }
   }

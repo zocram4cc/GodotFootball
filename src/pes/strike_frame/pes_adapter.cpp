@@ -147,4 +147,4 @@ void Run(PesState& s) {
 
 }  // namespace
 
-PES_REPLACE_ANSWERS(140587F40, Run, 1)
+PES_REPLACE_ANSWERS(140587F40, Run, 1, {s.gpr[RCX], 4})

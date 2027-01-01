@@ -58,4 +58,4 @@ void LastShot(PesState& s) {
 
 }  // namespace
 
-PES_REPLACE_ANSWERS(140A3E3B0, LastShot, 8)
+PES_REPLACE_ANSWERS(140A3E3B0, LastShot, 8, {s.gpr[RDX], 0x64})

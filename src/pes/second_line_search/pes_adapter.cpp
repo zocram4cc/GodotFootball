@@ -205,12 +205,19 @@ class WideMan final : public search::WideMan {
   const uint64_t team_arg_;
 };
 
+// al, set on the way out: what the function asks along the way writes RAX.
+struct AnswerOnReturn {
+  PesState& s;
+  uint64_t value = 0;
+  ~AnswerOnReturn() { s.gpr[RAX] = value; }
+};
+
 // (run, ctx, team, mask) -> true: this search answers, the mask holds its man
 void WideSearch(PesState& s) {
   const uint64_t run = s.gpr[RCX], ctx_at = s.gpr[RDX], team_arg = s.gpr[R8], mask = s.gpr[R9];
   const Context& c = At<Context>(ctx_at);
   const search::Numbers numbers;
-  s.gpr[RAX] = 0;
+  AnswerOnReturn answered{s};
   WideMoment moment(s, c);
   if (!search::WideRunIsOn(moment, numbers)) return;
   const uint64_t list = Call<uint64_t>(s, pes_fn_140A714E0, moment.Analysis(), uint32_t(At<uint8_t>(c.team + kTeamForward)));
@@ -222,7 +229,7 @@ void WideSearch(PesState& s) {
     if (!search::GoesWide(he, moment, wanted, numbers)) continue;
     At<uint32_t>(run + kRunWideMan) = man;
     At<uint32_t>(mask) |= 1u << NumberInTeam(man);
-    s.gpr[RAX] = 1;
+    answered.value = 1;
     return;
   }
 }
@@ -328,7 +335,7 @@ void AcrossSearch(PesState& s) {
   const uint64_t run = s.gpr[RCX], ctx_at = s.gpr[RDX], team_arg = s.gpr[R8], mask = s.gpr[R9];
   const Context& c = At<Context>(ctx_at);
   const search::Numbers numbers;
-  s.gpr[RAX] = 0;
+  AnswerOnReturn answered{s};
   AcrossMoment moment(s, c);
   if (!search::IsPlayedAcross(moment, numbers)) return;
   AcrossSide side{};
@@ -348,7 +355,7 @@ void AcrossSearch(PesState& s) {
     if (!search::ComesInFromTheFarSide(he, moment, numbers)) continue;
     At<uint32_t>(run + kRunAcrossMan) = man;
     At<uint32_t>(mask) |= 1u << NumberInTeam(man);
-    s.gpr[RAX] = 1;
+    answered.value = 1;
     return;
   }
 }
@@ -480,7 +487,7 @@ void BeyondSearch(PesState& s) {
   const uint64_t run = s.gpr[RCX], ctx_at = s.gpr[RDX], team_arg = s.gpr[R8], mask = s.gpr[R9];
   const Context& c = At<Context>(ctx_at);
   const search::Numbers numbers;
-  s.gpr[RAX] = 0;
+  AnswerOnReturn answered{s};
   BeyondMoment moment(s, c);
   if (!search::RunBeyondIsOn(moment, numbers)) return;
   const uint8_t held = Call<uint8_t>(s, pes_fn_140611C20, ctx_at);
@@ -499,7 +506,7 @@ void BeyondSearch(PesState& s) {
     At<uint32_t>(run + kRunBeyondMan) = man;
     At<uint32_t>(mask) |= 1u << NumberInTeam(man);
     At<pes::Vec3>(run + kRunAcrossSpot) = spot;
-    s.gpr[RAX] = 1;
+    answered.value = 1;
     return;
   }
 }
@@ -707,7 +714,7 @@ void ThirdManSearch(PesState& s) {
   const uint64_t run = s.gpr[RCX], ctx_at = s.gpr[RDX], team_arg = s.gpr[R8], mask = s.gpr[R9];
   const Context& c = At<Context>(ctx_at);
   const search::Numbers numbers;
-  s.gpr[RAX] = 0;
+  AnswerOnReturn answered{s};
   ThirdMoment moment(s, c);
   if (!search::ThirdManIsOn(moment, numbers)) return;
   moment.ReadForTheTarget();
@@ -761,7 +768,7 @@ void ThirdManSearch(PesState& s) {
     At<uint32_t>(run + kRunTargetMan) = target;
     At<uint32_t>(mask) |= 1u << NumberInTeam(man);
     At<pes::Vec3>(run + kRunAcrossSpot) = {chosen.x, chosen.y, chosen.z};
-    s.gpr[RAX] = 1;
+    answered.value = 1;
     return;
   }
 }

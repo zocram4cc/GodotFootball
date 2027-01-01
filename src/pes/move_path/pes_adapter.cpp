@@ -167,5 +167,5 @@ void MoveSixIsClear(PesState& s) {
 
 }  // namespace
 
-PES_REPLACE_ANSWERS(14063D3C0, MovePath, 8)
+PES_REPLACE_ANSWERS(14063D3C0, MovePath, 8, {s.gpr[RCX], 0x1C})
 PES_REPLACE_ANSWERS(14212E970, MoveSixIsClear, 1)

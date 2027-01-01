@@ -233,4 +233,4 @@ void AskAboutTheFrame(PesState& s) {
 
 }  // namespace
 
-PES_REPLACE_ANSWERS(140584480, AskAboutTheFrame, 1)
+PES_REPLACE_ANSWERS(140584480, AskAboutTheFrame, 1, {s.gpr[R9] + 0x44, 0x36})
