@@ -7,7 +7,7 @@
 
 #define PES_FUNCTIONS(X)                                                                                                             \
   X(141E5D4C0) X(14062FF60) X(1406309A0) X(140A4F210) X(140A4F1E0) X(140A62780) X(140630880) X(140630D50) X(140630BA0) X(140630040) \
-  X(14043A0A0) X(140630E60) X(140630780) X(140A92D40)
+  X(14043A0A0) X(140630E60) X(140630780) X(140A92D40) X(140A4C720) X(140A4DB20)
 #define DECLARE(va) void pes_fn_##va(PesState& s);
 PES_FUNCTIONS(DECLARE)
 #undef DECLARE
@@ -27,6 +27,7 @@ constexpr uint64_t kTeamRole = 0x4C00, kTeamSpot = 0x4B4C, kTeamUnknown4B48 = 0x
 constexpr uint64_t kManNumber = 0x0, kManForward = 0x4, kManAcross = 0xC, kManLine = 0x10, kManNotA = 0x14, kManNotB = 0x18, kManPlaces = 0x1C,
                    kManSlots = 0x34, kManClosed = 0x37;
 constexpr uint64_t kPickedList = 0x14, kPickedHolder = 0x28;
+constexpr uint64_t kAnalysisDeepLine = 0x40;
 
 class Taker {
  public:
@@ -172,6 +173,57 @@ class Taker {
   float best_ = kPes.worst, best_spot_ = kPes.worst;
 };
 
+// 0x140630E60: a man who does not stay back is not to take a place far up that his own spot does not point him to.
+bool IsPlaceOutOfHisWay(PesState& s, uint64_t ctx, uint64_t man, int32_t slot, uint32_t him, uint64_t picked_list) {
+  const uint64_t team = CallFromPesFrame<uint64_t>(s, pes_fn_140A48A30, Main(), At<uint32_t>(ctx + kCtxSide));
+  const uint32_t nth = him < kPlayers ? him % 11 : 0;
+  if (At<int32_t>(team + kTeamStay + nth * 8) != 0) return false;
+  const bool had = At<uint32_t>(picked_list + int64_t(slot) * 4 + (kPickedHolder - kPickedList)) == nth;
+  const float extra = had ? kPes.holder_room : 0.0f, less = had ? kPes.holder_angle : 0.0f;
+  const uint8_t way = At<uint8_t>(team + kTeamWay);
+  const uint64_t pos = CallFromPesFrame<uint64_t>(s, pes_fn_140A48A10, Main(), him) + kPlace;
+  const Vec3& offered = At<Vec3>(man + kManPlaces + int64_t(slot) * 12);
+  const float sign = float(int8_t(way));
+  alignas(16) Vec3 place{offered.x * sign, offered.y * sign, offered.z * sign};
+  const Vec3& at = At<Vec3>(pos);
+  const float x = at.x - place.x, z = at.z - place.z;
+  const float near = extra + kPes.too_near;
+  if (near * near > z * z + x * x) return false;
+  if (CallFromPesFrame<int32_t>(s, pes_fn_140A4F1E0, AddressOf(place), way) == 2) return false;
+
+  const float past = extra + kPes.past_deep_line;
+  const uint64_t analysis = At<uint64_t>(At<uint64_t>(ctx) + kTeamsAnalysis);
+  const float line = At<float>(analysis + int64_t(At<int32_t>(ctx + kCtxSide)) * kLineBytes + kAnalysisDeepLine);
+  if (!CallFromPesFrame<bool>(s, pes_fn_140A4C720, line, at.x, way, past)) return false;
+
+  float ahead = 0;
+  CallFromPesFrame(s, pes_fn_140A4DB20, AddressOf(ahead), way);
+  const Vec3& spot = At<Vec3>(team + nth * 12 + kTeamSpot);
+  float bearing = CallFromPesFrame<float>(s, pes_fn_140439EF0, pos, team + nth * 12 + kTeamSpot);
+  if (!(0 <= bearing)) bearing += 360.0f;
+  else if (!(bearing < 360.0f)) bearing -= 360.0f;
+  float off = bearing - ahead;
+  if (!(std::abs(off) <= 180.0f)) off -= (0 <= off ? 1.0f : -1.0f) * 360.0f;
+  if (std::abs(off) > kPes.spot_angle - less) return false;
+
+  if (past > std::abs(spot.x - at.x)) return false;
+  if (extra + kPes.across_from_place > std::abs(at.z - place.z)) return false;
+  const float from_place = extra + kPes.spot_from_place, dx = spot.x - place.x, dz = spot.z - place.z;
+  return !(from_place * from_place > dz * dz + dx * dx);
+}
+
+void AskPlaceOutOfHisWay(PesState& s) {
+  constexpr uint64_t kFrameOfIt = 0x98;  // five pushes and 0x70
+  const uint64_t ctx = s.gpr[1], man = s.gpr[2], stack = s.gpr[4];
+  const int32_t slot = int32_t(s.gpr[8]);
+  const uint32_t him = uint32_t(s.gpr[9]);
+  const uint64_t list = At<uint64_t>(stack + 0x28);
+  s.gpr[4] = stack - kFrameOfIt;
+  const bool out = IsPlaceOutOfHisWay(s, ctx, man, slot, him, list);
+  s.gpr[4] = stack;
+  s.gpr[0] = out;
+}
+
 // (what is picked, the thought, the man of a line, which of his two places)
 void TakeAPlace(PesState& s) {
   const uint64_t picked = s.gpr[1], ctx = s.gpr[2], man = s.gpr[8], stack = s.gpr[4];
@@ -185,3 +237,4 @@ void TakeAPlace(PesState& s) {
 }  // namespace
 
 PES_REPLACE_ANSWERS(14062D9A0, TakeAPlace, 4, {s.gpr[4] + 8, 0x20, true})
+PES_REPLACE_ANSWERS(140630E60, AskPlaceOutOfHisWay, 1, {s.gpr[4] + 8, 0x20, true})

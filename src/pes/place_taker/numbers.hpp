@@ -22,6 +22,13 @@ struct Numbers {
   float turned_near_squared = 1.44f, turned_from = 130, turned_penalty = 8;
   float clearly_better = 3;                 // scores closer than this: the man whose spot is nearer the place,
   float spot_slack = 2.5f;                  // unless it is no more than this further
+
+  // 0x140630E60: when a man who does not stay back is refused a place (it answers that he may not be refused by saying no).
+  float holder_room = 1.5f, holder_angle = 4;  // for the man who had it
+  float too_near = 12;                      // m from the place
+  float past_deep_line = 6;                 // m, of 0x140A4C720, and from his spot along the pitch
+  float spot_angle = 65;                    // degrees off straight ahead that his spot lies
+  float across_from_place = 8, spot_from_place = 10;  // m
 };
 
 inline constexpr Numbers kPes{};
