@@ -133,6 +133,27 @@ struct Numbers {
   float listed_across_m = 3.0f;         // m
   float listed_behind_m = -0.5f;        // m: margin for 0x140A4C720
   float blocks_degrees = 25.0f;         // degrees
+
+  // A wide place (wide_target.hpp).
+  float wide_margin_a_m = -4.0f;        // m: passed to 0x1405951B0
+  float wide_margin_b_m = -2.5f;        // m
+  float share_from_m = 10.0f;           // m across from the ball
+  float share_full_m = 26.0f;           // m
+  float share_per_m = 0.0625f;          // 1 over the 16 m between
+  float share_degrees = 25.0f;          // degrees taken off `turned_degrees`
+  float turned_degrees = 65.0f;         // degrees
+  float near_b_m2 = 196.0f;             // m2
+  float nearest_b_m2 = 30.25f;          // m2
+  float little_turned_degrees = 35.0f;  // degrees
+  float far_a_m2 = 576.0f;              // m2
+  float on_bearing_degrees = 22.0f;     // degrees
+  float ahead_cone_degrees = 120.0f;    // degrees
+  float ahead_reach_m = 40.0f;          // m
+  float outside_ball_m = 2.0f;          // m
+  float from_target_across_m = 4.0f;    // m
+  float target_turned_degrees = 50.0f;  // degrees
+  float inside_line_m = 6.0f;           // m inside the touch line
+  uint32_t kind_lasts_s = 2;            // s
 };
 inline constexpr Numbers kNumbers{};
 

@@ -17,6 +17,7 @@
 #include "run_ahead_of_ball.hpp"
 #include "up_with_the_ball.hpp"
 #include "wide_place.hpp"
+#include "wide_target.hpp"
 
 namespace {
 
