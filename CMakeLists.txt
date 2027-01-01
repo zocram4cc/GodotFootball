@@ -164,6 +164,7 @@ if(_pes_frame_layer)
       src/pes/open_ahead/pes_adapter.cpp
       src/pes/nearest_outlet/outlet.cpp
       src/pes/nearest_outlet/pes_adapter.cpp
+      src/pes/goal_corner/pes_adapter.cpp
       src/pes/footwork/style.cpp
       src/pes/player_skills/pes_adapter.cpp
       src/pes/cutscenes/pes_adapter.cpp
