@@ -1,6 +1,7 @@
 // (first, last, count, spare room, order): the call of 0x140A79240. `last` is used as PES hands it.
 #include <cstdint>
 
+#include "../pes_call.hpp"
 #include "../pes_replace.hpp"
 #include "stable_sort.hpp"
 
