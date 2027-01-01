@@ -271,6 +271,7 @@ if(_pes_frame_layer)
       src/pes/run_searches/room.cpp
       src/pes/run_searches/may_go.cpp
       src/pes/run_searches/pes_adapter.cpp
+      src/pes/ball_to_point/pes_adapter.cpp
       src/pes/in_the_way/pes_adapter.cpp
       src/pes/by_their_line/pes_adapter.cpp
       src/pes/goal_men/list.cpp
