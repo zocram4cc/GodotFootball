@@ -274,6 +274,7 @@ if(_pes_frame_layer)
       src/pes/runner_served/pes_adapter.cpp
       src/pes/way_cut/pes_adapter.cpp
       src/pes/feint_past/pes_adapter.cpp
+      src/pes/spot_contest/pes_adapter.cpp
       src/pes/diagonal_run/diagonal.cpp
       src/pes/diagonal_run/search.cpp
       src/pes/diagonal_run/tests.cpp
