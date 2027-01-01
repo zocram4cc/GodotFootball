@@ -48,4 +48,4 @@ PES's own functions and these run on the same state in `pes_match_check`, which 
   35491, 42339 and 9641; `0x140625BF0` 13522, 14944, 46028, 55040 and 18637; `0x140628980` 52, 44, 200, 196 and 57.
 - Made-up situations put into the same kind of matches, each function on trial with every other as PES's, 0 differ: 39320 calls of the chooser, 2600 of
   `0x140628400`, 18704 of `0x140625BF0`, 9760 of `0x1406291F0`, 2338 of `0x140628C80` (no match calls it) and only 32 of `0x140628980`. With them every line
-  ran (gcov: `choose.cpp` 313 of 313, `place.cpp` 172 of 172, `pes_adapter.cpp` 61 of 61). The harness is not kept in the repository.
+  ran (gcov: `choose.cpp` 377 of 377, `place.cpp` 181 of 181, `pes_adapter.cpp` 61 of 61). The harness is not kept in the repository.
