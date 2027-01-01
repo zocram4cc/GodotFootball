@@ -36,10 +36,10 @@ bool PastTheKeeper(Match& m, const Numbers& n, uint32_t keeper) {
     if (m.LookCrosses(tick, k, me, ball, n.paths_cross_margin, stop)) break;
     if (stop) return false;
   }
-  if (n.at_the_keeper_m2 <= Squared(k, me)) return false;
+  if (!(n.at_the_keeper_m2 > Squared(k, me))) return false;
   const float to_me = Bearing(m, k, me);
   const float to_ball = Bearing(m, k, m.BallNow());
-  if (n.in_his_line_deg <= std::fabs(m.AngleBetween(to_me, to_ball))) return false;
+  if (!(n.in_his_line_deg > std::fabs(m.AngleBetween(to_me, to_ball)))) return false;
   m.Note64680();
   return true;
 }
