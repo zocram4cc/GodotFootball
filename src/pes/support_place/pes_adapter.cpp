@@ -8,6 +8,7 @@
 #include "controller_slot.hpp"
 #include "cross_striker.hpp"
 #include "goal_aim.hpp"
+#include "narrow_at_back.hpp"
 #include "open_way.hpp"
 #include "over_his_reach.hpp"
 #include "short_ball.hpp"
@@ -28,7 +29,8 @@
   X(140A43110) X(140A63950) \
   X(140A3E940) X(140A62960) X(140A58550) \
   X(140A3B320) X(14043B870) X(141084130) \
-  X(140A62FE0) X(140A3E190) X(140A60300) X(140A60530) X(140A6CBD0) X(140A62EA0)
+  X(140A62FE0) X(140A3E190) X(140A60300) X(140A60530) X(140A6CBD0) X(140A62EA0) \
+  X(1406405C0)
 #define DECLARE(va) void pes_fn_##va(PesState& s);
 PES_FUNCTIONS(DECLARE)
 #undef DECLARE
@@ -569,6 +571,26 @@ void NeitherShotNorBackPass(PesState& s) {
   answer(!(kind == 8 || kind == 10));
 }
 
+// (the asker: [0] what the choice knows, +0x10 its side; a man; a place, narrowed in z)
+void NarrowHisPlace(PesState& s) {
+  const uint64_t asker = s.gpr[RCX], at = s.gpr[R8];
+  const uint32_t man = uint32_t(s.gpr[RDX]);
+  constexpr uint64_t kSide = 0x10, kKnows = 0x18, kBallX = 0x2482C, kBallZ = 0x24834, kOfTeam = 0xC48, kPlaceHeld = 0x87D0, kHowMany = 0x8769;
+  constexpr uint64_t kTeamAttackByte = 0x254, kMainPitch = 0x2AA8, kPitchWidth = 4, kPitchNarrow = 0x14, kPitchBox = 0x18, kPitchBoxHalfWidth = 0x1C;
+  const Frame frame(s, 0x28);
+  const int in_team = man <= 21 ? int(man) % kTeamSize : 0;
+  const uint64_t team = CallFromPesFrame<uint64_t>(s, pes_fn_140A48A30, Main(), At<uint32_t>(asker + kSide));
+  if (At<uint32_t>(team + kPlaceHeld + 8 * in_team) != 0) return;
+  if (At<uint8_t>(team + kHowMany) > 3 &&
+      CallFromPesFrame<bool>(s, pes_fn_1406405C0, At<uint64_t>(asker), team + kOfTeam, man, 0))
+    return;
+  const uint64_t knows = At<uint64_t>(At<uint64_t>(asker) + kKnows);
+  const uint64_t pitch = At<uint64_t>(Main() + kMainPitch);
+  if (At<float>(pitch + kPitchBoxHalfWidth) > std::fabs(At<float>(knows + kBallZ))) return;
+  const float ahead = float(At<int8_t>(team + kTeamAttackByte)) * At<float>(knows + kBallX);
+  place::NarrowAtTheBack(ahead, At<float>(pitch + kPitchBox), At<float>(pitch + kPitchWidth), At<float>(pitch + kPitchNarrow), At<float>(at + 8));
+}
+
 }  // namespace
 
 PES_REPLACE_ANSWERS_A_FLOAT(140A716C0, ReadMap)
@@ -587,3 +609,4 @@ PES_REPLACE_ANSWERS(142134A40, AimInTheGoal, 8, {s.gpr[RDX], 12})
 PES_REPLACE_ANSWERS(140A54220, AfterTheEvent, 1)
 PES_REPLACE_ANSWERS(140A3AC20, SlotMayBeTaken, 1)
 PES_REPLACE_ANSWERS(14050D8C0, NeitherShotNorBackPass, 1)
+PES_REPLACE(140631420, NarrowHisPlace, {s.gpr[R8] + 8, 4})
