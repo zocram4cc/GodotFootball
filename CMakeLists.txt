@@ -266,6 +266,7 @@ if(_pes_frame_layer)
       src/pes/action_refresh/pes_adapter.cpp
       src/pes/man_ahead/pes_adapter.cpp
       src/pes/small_lookups/pes_adapter.cpp
+      src/pes/man_state_handed/pes_adapter.cpp
       src/pes/defender_tackle/tackle.cpp
       src/pes/defender_tackle/pes_adapter.cpp
       src/pes/keeper_save/save.cpp
