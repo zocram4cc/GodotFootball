@@ -253,6 +253,7 @@ if(_pes_frame_layer)
       src/pes/marked_round/pes_adapter.cpp
       src/pes/kick_allowed/pes_adapter.cpp
       src/pes/choose_receiver/pes_adapter.cpp
+      src/pes/run_crosses/pes_adapter.cpp
       src/pes/defender_tackle/tackle.cpp
       src/pes/defender_tackle/pes_adapter.cpp
       src/pes/keeper_save/save.cpp
