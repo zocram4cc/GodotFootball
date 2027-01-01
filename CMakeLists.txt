@@ -216,8 +216,6 @@ if(_pes_frame_layer)
       src/pes/overlap_run/overlap.cpp
       src/pes/post_play_run/pes_adapter.cpp
       src/pes/post_play_run/post_play.cpp
-      src/pes/diagonal_run/diagonal.cpp
-      src/pes/diagonal_run/pes_adapter.cpp
       src/pes/centering_get_stop/pes_adapter.cpp
       src/pes/centering_get_choose/pes_adapter.cpp
       src/pes/run_choice/pes_adapter.cpp
