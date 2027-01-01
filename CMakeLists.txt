@@ -166,6 +166,7 @@ if(_pes_frame_layer)
       src/pes/nearest_outlet/pes_adapter.cpp
       src/pes/goal_corner/pes_adapter.cpp
       src/pes/man_order/pes_adapter.cpp
+      src/pes/merge_sort/pes_adapter.cpp
       src/pes/footwork/style.cpp
       src/pes/player_skills/pes_adapter.cpp
       src/pes/cutscenes/pes_adapter.cpp
