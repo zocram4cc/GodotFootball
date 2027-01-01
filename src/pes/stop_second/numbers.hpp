@@ -1,0 +1,36 @@
+// The numbers of the rules in this folder, as PES has them. Distances in metres, angles in degrees.
+#pragma once
+
+namespace pes::stop_second {
+
+struct Numbers {
+  // Running beside the man on the ball (0x140694D10).
+  float beside_most_ahead_m = 8.0f;       // along the pitch, between the two
+  float beside_least_deg = 60.0f;         // the bearing from the man on the ball to him, off the way his side attacks
+  float beside_most_deg = 120.0f;
+  float beside_cone_deg = 70.0f;          // nobody of the other side in this cone from the man on the ball towards his side
+  float beside_cone_m = 7.0f;
+  float beside_near_across_m = 20.0f;     // closer than this across the pitch he counts even off side
+  float beside_offside_m = -6.0f;
+
+  // The ball turned away behind him (0x14068DBA0).
+  float behind_offside_m = -3.0f;
+  float behind_least_away2_m2 = 100.0f;   // squared distance from him to the ball
+  float behind_past_m = 5.0f;             // he is this far past the ball along the pitch
+  float behind_gone_deg = 135.0f;         // turned this far from him: over whatever the rest says
+  float behind_turned_deg = 120.0f;       // turned this far from him: over, unless he plays forward at a man ahead of him
+  float behind_forward_deg = 90.0f;       // how far off the attack's way still counts as forward
+  float behind_ahead_of_ball_deg = 36.0f; // the bearing ball to him, off the attack's way
+
+  // The man on the ball turns back (0x14068E300).
+  float back_offside_m = -6.0f;
+  float back_age_s = 0.1f;                // he has carried his order this long
+  float back_turned_deg = 25.0f;          // course, kick and body all this close to "back across, away from his side"
+  float back_least_place_m2 = 144.0f;     // squared: the man on the ball to his adjusted place
+  float back_least_apart_m2 = 25.0f;      // squared: the two men (PES compares with the same 25 as the angle)
+  float back_not_facing_deg = 105.0f;     // the man on the ball faces this far from the place: over
+};
+
+inline constexpr Numbers kNumbers{};
+
+}  // namespace pes::stop_second

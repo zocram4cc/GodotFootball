@@ -1,0 +1,45 @@
+// What the rules in this folder ask of the match. No address of PES's here: pes_adapter.cpp answers.
+#pragma once
+#include <cstdint>
+
+#include "../angles.hpp"
+#include "../ball_flight/pes_memory.hpp"
+#include "../vectors.hpp"
+
+namespace pes::stop_second {
+
+using ball_flight::Vec3;
+
+inline constexpr uint32_t kPlayers = 22, kTeamSize = 11;  // a man's number from 22 on: nobody
+
+class Match {
+ public:
+  virtual uint32_t Man() const = 0;
+  int Side() const { return Man() >= kTeamSize && Man() < kPlayers; }
+  uint32_t Number() const { return Man() < kPlayers ? Man() % kTeamSize : 0; }
+
+  virtual float Heading() = 0;                  // the bearing of the way his side attacks
+  virtual uint8_t ForwardByte() = 0;            // +1 or -1 along the pitch, as the team has it
+  virtual Vec3 Ball() = 0;
+  virtual Vec3 Position(uint32_t player) = 0;
+  virtual float Facing(uint32_t player) = 0;
+  virtual float Course(uint32_t player) = 0;    // where he runs, or looks if he is slower than 0.69 m a second
+  virtual float KickBearing(uint32_t player) = 0;
+  virtual float BallBearing(const Vec3& to) = 0;                    // the bearing from the ball to a place
+  virtual float BearingBetween(uint32_t from, uint32_t to) = 0;     // from the match's own table
+  virtual float Atan2(float along_x, float along_z) = 0;            // radians
+
+  virtual uint32_t ManOnTheBall() = 0;
+  virtual uint32_t SidesManOnTheBall(int side) = 0;
+  virtual uint32_t PassedTo() = 0;              // the analysis' man the ball goes to, INF
+  virtual int ThinkState(uint32_t player) = 0;
+  virtual int RunAge() = 0;                     // ticks since his order began
+  virtual float FpsAsFloat() = 0;
+
+  virtual bool IsBeyondOffsideLine(float margin) = 0;
+  virtual bool IsPast(float than_x, float x, uint8_t forward, float margin) = 0;  // 0x140A4C720
+  virtual bool OpponentInCone(uint32_t of, float bearing, float cone_deg, float reach_m) = 0;
+  virtual Vec3 AdjustedPlace() = 0;             // finds his place, then PES's adjustment of it
+};
+
+}  // namespace pes::stop_second
