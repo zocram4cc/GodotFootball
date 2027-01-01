@@ -288,6 +288,8 @@ if(_pes_frame_layer)
       src/pes/always_no/pes_adapter.cpp
       src/pes/angle_entry/entry.cpp
       src/pes/angle_entry/pes_adapter.cpp
+      src/pes/motion_follow/follow.cpp
+      src/pes/motion_follow/pes_adapter.cpp
       src/pes/keeper_rush/rush.cpp
       src/pes/keeper_rush/pes_adapter.cpp
       src/pes/defender_press/press.cpp
