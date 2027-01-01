@@ -1,3 +1,4 @@
+#include "numbers.hpp"
 #include "place.hpp"
 
 #include <algorithm>
@@ -38,6 +39,37 @@ constexpr uint64_t kFieldHalfWidth = 0x04;
 
 constexpr float kDegrees = 57.2957763671875f, kTurn = 6.2831854820251465f;  // PES's own floats
 
+const Numbers& n = kPes;
+
+// How often he looks at his man again, in frames: the better the ability, the oftener; one skill every frame.
+uint8_t FramesBetweenLooks(PesState& s, const Side& side, uint64_t our_team, uint32_t man) {
+  const auto gifts = [&] {
+    return pes::CallFromPesFrame<uint64_t>(s, pes_fn_14124DAD0, pes::CallFromPesFrame<uint64_t>(s, pes_fn_140A489F0, Main(), man));
+  };
+  const uint8_t ability = At<uint8_t>(gifts() + kGiftsMarking);
+  const uint64_t his = gifts();
+  uint8_t every = 1;
+  if (ability <= n.look_always_above && !(At<uint64_t>(his + kGiftSkills) >> kMarkingSkill & 1))
+    every = ability > n.look_above[0]   ? n.look_every[0]
+            : ability > n.look_above[1] ? n.look_every[1]
+            : ability > n.look_above[2] ? n.look_every[2]
+                                        : n.look_every[3];
+  const auto told = [&](int instruction) {
+    return pes::CallFromPesFrame<bool>(s, pes_fn_140A63950, side.teams, side.side, instruction, 255);
+  };
+  if (told(kInstructionC) || told(kInstructionB)) every = std::min<uint8_t>(every, n.look_told_every);
+  float spare[4] = {};
+  const uint64_t level = pes::CallFromPesFrame<uint64_t>(s, pes_fn_140A40BD0, our_team, AddressOf(spare));
+  return uint8_t(every + uint8_t(int64_t(pes::CallFromPesFrame<float>(s, pes_fn_140A603C0, level, n.look_level_argument))));
+}
+
+// What was kept of last frame holds while it is the same man's, the side is steady and his order is still the match's.
+bool StillGood(PesState& s, const Marking& marking, const Side& side, uint64_t team, int k, uint32_t target, uint32_t period) {
+  const auto match_team = [&] { return pes::CallFromPesFrame<uint64_t>(s, pes_fn_140A48A30, Main(), side.side); };
+  return target == marking.kept[k].target && marking.marks_before[k] == target && At<uint32_t>(match_team() + kTeamSteady) > period &&
+         At<int32_t>(team + kTeamOrders + 4 * k) == At<int32_t>(match_team() + kTeamOrders + 4 * k);
+}
+
 float Wrapped360(float a) {
   if (0.0f > a) return a + 360.0f;
   return a >= 360.0f ? a - 360.0f : a;
@@ -45,6 +77,18 @@ float Wrapped360(float a) {
 float Wrapped180(float a) {
   if (std::fabs(a) > 180.0f) a -= (0.0f > a ? -1.0f : 1.0f) * 360.0f;
   return a;
+}
+
+// Sideways across our attack he steps a short way toward his place, straight up or back a long one; between, by the angle.
+float StepTowardHisPlace(float off) {
+  float across = 1;
+  if (!(n.across_from >= off) && !(off >= n.across_back)) {
+    if (n.across_full > off)
+      across = (off - n.across_full) / -(n.across_full - n.across_from);
+    else
+      across = n.across_end >= off ? 0.0f : (off - n.across_end) / (n.across_back - n.across_end);
+  }
+  return n.step_straight - across * n.step_across_less;
 }
 
 }  // namespace
@@ -73,25 +117,12 @@ void PlaceMarkers(PesState& s, Marking& marking, const Side& side, uint64_t team
     At<uint8_t>(team + kTeamSeen + k) = 0;
     MarkedMan& kept = marking.kept[k];
 
-    const bool same = target == kept.target && marking.marks_before[k] == target && At<uint32_t>(call_team(ours) + kTeamSteady) > afresh &&
-                      At<int32_t>(team + kTeamOrders + 4 * k) == At<int32_t>(call_team(ours) + kTeamOrders + 4 * k);
-    if (!same) {
+    if (!StillGood(s, marking, side, team, k, target, afresh)) {
       kept = MarkedMan{255, {}, {}};
       afresh = 1;
     }
 
-    // How often he looks at his man again, in frames.
-    const auto gifts = [&] { return pes::CallFromPesFrame<uint64_t>(s, pes_fn_14124DAD0, pes::CallFromPesFrame<uint64_t>(s, pes_fn_140A489F0, Main(), man)); };
-    const uint8_t marking_gift = At<uint8_t>(gifts() + kGiftsMarking);
-    const uint64_t his = gifts();
-    uint8_t every = 1;
-    if (marking_gift <= 95 && !(At<uint64_t>(his + kGiftSkills) >> kMarkingSkill & 1))
-      every = marking_gift > 90 ? 2 : marking_gift > 80 ? 4 : marking_gift > 70 ? 6 : 8;
-    const auto told = [&](int instruction) { return pes::CallFromPesFrame<bool>(s, pes_fn_140A63950, side.teams, ours, instruction, 255); };
-    if (told(kInstructionC) || told(kInstructionB)) every = std::min<uint8_t>(every, 2);
-    float spare[4] = {};
-    const uint64_t from = pes::CallFromPesFrame<uint64_t>(s, pes_fn_140A40BD0, call_team(ours), AddressOf(spare));
-    every = uint8_t(every + uint8_t(int64_t(pes::CallFromPesFrame<float>(s, pes_fn_140A603C0, from, 2))));
+    const uint8_t every = FramesBetweenLooks(s, side, call_team(ours), man);
 
     if (At<int32_t>(team + kTeamTaskGiven + 4 * k) == kOrderUnknown2B) continue;
 
@@ -136,7 +167,7 @@ bool Sees(PesState& s, uint64_t team, uint32_t man, uint32_t target) {
   if (!seen) {
     const Vec3 &a = At<Vec3>(he + kMotionPosition), &b = At<Vec3>(him + kMotionPosition);
     const float dz = a.z - b.z, dx = a.x - b.x;
-    seen = 2.5f > std::sqrt(dz * dz + dx * dx) && 150.0f >= off;  // at his shoulder
+    seen = n.view_near > std::sqrt(dz * dz + dx * dx) && n.view_near_angle >= off;  // at his shoulder
   }
   if (!seen) {  // out of view he is still looked for once a second
     const uint32_t frame = uint32_t(At<int32_t>(At<uint64_t>(Main() + kMainMatch) + kMatchFrame));
@@ -152,7 +183,7 @@ void Remember(PesState& s, Marking& marking, int k, uint32_t target, const Vec3&
   const float fps = pes::CallFromPesFrame<float>(s, pes_fn_141E532D0);
   float buffer[4] = {};
   const Vec3& velocity =
-      At<Vec3>(pes::CallFromPesFrame<uint64_t>(s, pes_fn_140A6C6D0, him, AddressOf(buffer), 0x1.638e38p-1f / fps));  // 0.69 m a second
+      At<Vec3>(pes::CallFromPesFrame<uint64_t>(s, pes_fn_140A6C6D0, him, AddressOf(buffer), n.slow_run / fps));
   float degrees = 0;
   if (velocity.x != 0 || velocity.z != 0) {
     float radians = pes::CallFromPesFrame<float>(s, pes_fn_140A92D40, velocity.x, velocity.z);
@@ -163,8 +194,7 @@ void Remember(PesState& s, Marking& marking, int k, uint32_t target, const Vec3&
   float speed = 0;
   const int level = pes::CallFromPesFrame<int>(s, pes_fn_140A58320, pes::CallFromPesFrame<uint64_t>(s, pes_fn_140A489F0, Main(), target));
   if (level >= 1 && level <= 4) {
-    constexpr float kFramesAMetre[4] = {72.0f, 32.7f, 22.5f, 12.9f};  // over 100: 1.4, 3, 4.4 and 7.7 m/s at 60 frames a second
-    speed = 100.0f / (pes::CallFromPesFrame<float>(s, pes_fn_141E532D0) * kFramesAMetre[level - 1]);
+    speed = n.percent / (pes::CallFromPesFrame<float>(s, pes_fn_141E532D0) * n.run_seconds_per_100m[level - 1]);
   }
   float run[4] = {};
   float angle[4] = {Wrapped360(degrees)};
@@ -183,20 +213,20 @@ void FollowTheRun(PesState& s, const Marking& marking, const Side& side, uint64_
   pes::CallFromPesFrame(s, pes_fn_140A4DB20, AddressOf(ahead), int(forward));
   // A run across or back is turned to at most square with the way we attack.
   const float off = Wrapped180(way[0] - ahead[0]);
-  if (std::fabs(off) > 90.0f) {
+  if (std::fabs(off) > n.run_square) {
     const float sign = 0.0f > off ? -1.0f : 1.0f;
-    pes::CallFromPesFrame(s, pes_fn_1404BCAD0, AddressOf(run), sign * -1.0f * (std::fabs(off) - 90.0f));
+    pes::CallFromPesFrame(s, pes_fn_1404BCAD0, AddressOf(run), sign * -1.0f * (std::fabs(off) - n.run_square));
   }
   Vec3 to = At<Vec3>(team + kTeamPlaces + 12 * k);
   const float fast = std::sqrt(run[1] * run[1] + run[0] * run[0] + run[2] * run[2]);
-  if (!(100.0f / (pes::CallFromPesFrame<float>(s, pes_fn_141E532D0) * 72.0f) * 0.5f > fast))  // half a walk: else he stands
+  if (!(n.percent / (pes::CallFromPesFrame<float>(s, pes_fn_141E532D0) * n.stand_below) * n.stand_share > fast))  // else he stands
     to = {to.x + run[0], to.y + run[1], to.z + run[2]};
-  // Not more than 2 m beyond the side's line, or the place he kept if that is deeper.
+  // Not farther beyond the side's line, or the place he kept if that is deeper.
   float deepest = At<float>(pes::CallFromPesFrame<uint64_t>(s, pes_fn_140A48A30, Main(), side.side) + kTeamLineDepth);
   const float toward = float(int8_t(forward));
   const float kept_depth = toward * kept.place.x;
   if (deepest > kept_depth) deepest = kept_depth;
-  deepest -= 2.0f;
+  deepest -= n.beyond_the_line;
   if (deepest > toward * to.x) to.x = deepest * toward;
   At<Vec3>(team + kTeamPlaces + 12 * k) = to;
 }
@@ -218,10 +248,10 @@ void WithTheBall(PesState& s, const Marking& marking, const Side& side, uint64_t
     return;
   }
   const Vec3 mine = At<Vec3>(he + kMotionPosition);
-  // Seven metres off his man, to the side the analysis gives for him.
+  // Off his man, to the side the analysis gives for him.
   const uint64_t angles = pes::CallFromPesFrame<uint64_t>(s, pes_fn_140A71260, analysis, int(uint8_t(-forward)));
   float from_him[4] = {Wrapped360(Wrapped360(At<float>(angles + 4 * uint64_t(target)) + 180.0f))};
-  pes::CallFromPesFrame(s, pes_fn_140A8F7C0, AddressOf(aim), AddressOf(from_him), 7.0f);
+  pes::CallFromPesFrame(s, pes_fn_140A8F7C0, AddressOf(aim), AddressOf(from_him), n.keep_off);
 
   const float toward = float(int8_t(forward));
   if (0.0f > toward * aim[0] - toward * line) {  // behind the line: back along the way to the ball until on it
@@ -234,8 +264,8 @@ void WithTheBall(PesState& s, const Marking& marking, const Side& side, uint64_t
                                                          AddressOf(right));
     const Vec3& crossed = At<Vec3>(out);
     aim[0] = crossed.x, aim[1] = crossed.y, aim[2] = crossed.z;
-  } else if (std::fabs(aim[2]) > 2.0f) {
-    aim[2] -= (0.0f > aim[2] ? -1.0f : 1.0f) * 0.6f;  // a step inside
+  } else if (std::fabs(aim[2]) > n.inside_from) {
+    aim[2] -= (0.0f > aim[2] ? -1.0f : 1.0f) * n.step_inside;  // a step inside
   }
 
   float from[4] = {mine.x, mine.y, mine.z, 0};
@@ -246,15 +276,7 @@ void WithTheBall(PesState& s, const Marking& marking, const Side& side, uint64_t
   const float away = std::sqrt(dz * dz + dx * dx);
   const float attack = Wrapped360(pes::CallFromPesFrame<float>(s, pes_fn_140A71520, analysis, int(forward)));
   const float off = std::fabs(Wrapped180(heading[0] - attack));
-  // Sideways across the attack he steps 3 m; straight up or back 8 m; between, by the angle.
-  float across = 1;
-  if (!(20.0f >= off) && !(off >= 160.0f)) {
-    if (70.0f > off)
-      across = (off - 70.0f) / -50.0f;
-    else
-      across = 110.0f >= off ? 0.0f : (off - 110.0f) / 50.0f;
-  }
-  const float step = 8.0f - across * 5.0f;
+  const float step = StepTowardHisPlace(off);
   float to[4] = {from[0], from[1], mine.z, 0};
   pes::CallFromPesFrame(s, pes_fn_140A8F7C0, AddressOf(to), AddressOf(heading), step < away ? step : away);
 

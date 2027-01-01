@@ -4,6 +4,8 @@ After [the marking](../marking/README.md) has given each man of a computer team 
 hand here: that run, the choice of the place (`0x140623750`) and the four functions beside it that look, remember, follow and keep. **Still translated**: the
 rate (`0x1406216A0`) and the two blends with the formation place (`0x140625E00`, `0x1406276B0`).
 
+The numbers are in `numbers.hpp`.
+
 ## The rules
 
 - **With the ball ours** (only the marks a set piece keeps): 7 m off his man, to a side the match's analysis gives; not behind a depth of the formation; then a
@@ -31,6 +33,11 @@ rate (`0x1406216A0`) and the two blends with the formation place (`0x140625E00`,
 - PES fetches the marking table and reads nothing of it.
 - Off the keeper, PES also has a case for one crossing of the circle and for the nearer of two; a place inside the circle always has two and takes the farther,
   so only that is written.
+
+## Next
+
+The blend with the formation place, `0x140625E00` and `0x1406276B0`, then the rate `0x1406216A0`, in that order: they decide how far a marker follows his
+man out of the formation.
 
 ## Proof
 
