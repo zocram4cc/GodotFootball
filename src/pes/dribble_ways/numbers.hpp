@@ -84,6 +84,30 @@ struct Numbers {
   float angle_widest = 90.f;           // degrees a man coming toward him may be off
   float mate_across = 8.f;             // metres sideways a mate may be
   float mate_along = 5.f;              // and along the pitch
+
+  // --- which of the three ways
+  int way_no = 4, way_open = 5, way_sure = 6;
+  float straight = 30.f;                // degrees: course and angle within this of the attack count as straight ahead
+  float two_pi = 6.2831854820251465f, degrees_per_radian = 57.2957763671875f;
+  float strict_angle = 60.f;            // degrees between course and angle, for a strict man
+  float attack_base = 40.f, attack_per_weight = 20.f, percent = 100.f;  // degrees off the attacking direction
+  float slow_kmh = 10.f, slow_turn = 40.f;  // faster than this he does not turn more, below level 2 (or the other flag)
+  float fast_kmh = 15.f, fast_turn = 60.f;  // and this at every level
+  float room_wanted = 12.f;             // metres, by 0x140A4DDC0
+  float step_ahead = 1.f;               // metres: where the sector starts
+  int predict_kind = 5;                 // argument of 0x14063D3C0: OPEN
+  float room_share = 1.2f;              // of the distance to the predicted point that has to be free
+  float strict_length = 10.f, strict_half_angle = 60.f;
+  float off_from = 10.f, off_to = 60.f, off_span = 50.f;    // degrees off the ball's way
+  float pace_from = 15.f, pace_to = 30.f;                   // km/h along the angle
+  float pace_span = -15.f;
+  float length_behind = 5.f, length_per_share = 6.f, length_least = 10.f;  // metres
+  float angle_per_slow = 90.f, angle_per_off = 60.f, angle_most = 180.f, angle_base = 50.f;  // degrees
+  float halve = 0.5f, middle_divisor = 2.f;
+  float spread_none = 90.f;             // degrees: a sector this wide gets no extra
+  float extra_most_share = 2.f;
+  float search_ahead = 0.3f;            // seconds
+  float sector_wider = 40.f;            // degrees added when each found man is asked again
 };
 
 }  // namespace pes::dribble_ways

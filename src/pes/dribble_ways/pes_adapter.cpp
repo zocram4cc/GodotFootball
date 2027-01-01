@@ -8,6 +8,7 @@
 #include "go_past.hpp"
 #include "open_direction.hpp"
 #include "run_on.hpp"
+#include "way.hpp"
 #include "opponents.hpp"
 
 #define PES_FUNCTIONS(X)                                                                                                  \
@@ -17,7 +18,9 @@
   X(140A489F0) X(140A3E190) X(140A60300) X(140A6C6D0) X(140A92D40) X(140A6CF70) X(140A57710) X(140458740) X(1404B6390) X(140A90D30)     \
   X(140A8F890) X(14063E960) X(142119D80) X(142119D90) X(142119E00) X(14212F1C0) \
   X(140A40BD0) X(140A60360) X(140A57650) X(14042D470) X(140A57450) X(14046F230) X(140A4DDC0) X(1421085B0) X(141587AA0) X(1405D06C0) \
-  X(14063D2F0) X(14063E9F0) X(14043A020) X(140A714E0) X(1421B7D40)
+  X(14063D2F0) X(14063E9F0) X(14043A020) X(140A714E0) X(1421B7D40) \
+  X(140A58320) X(14212E970) X(140A6E300) X(14069A3E0) X(14063D3C0) X(140A57720) X(140A57800) X(1404BEF30) X(140A4C4E0) X(1404BEF90)  \
+  X(14063CD90) X(140A53DF0) X(140698950)
 #define DECLARE(va) void pes_fn_##va(PesState& s);
 PES_FUNCTIONS(DECLARE)
 #undef DECLARE
@@ -470,8 +473,142 @@ void LetItRun(PesState& s) {
   s.gpr[0] = yes;
 }
 
+constexpr uint64_t kWayBase = 0x128, kWayFrame = 7 * 8 + 496;
+constexpr uint64_t kThoughtSetting = 0xA0, kAimFlags = 0x38;
+
+class Chooser {
+ public:
+  Chooser(PesState& s, uint64_t t, uint64_t entry, uint32_t no_option)
+      : s_(s), t_(t), sp_(entry - kWayFrame), bp_(entry - kWayBase), no_option_(no_option) {
+    ball_ = At<uint64_t>(carrier::Main() + carrier::kMainBall);
+    side_ = CallFromPesFrame<uint64_t>(s_, pes_fn_140A48A30, carrier::Main(), At<uint32_t>(Who() + 8));
+    record_ = CallFromPesFrame<uint64_t>(s_, pes_fn_140A489F0, carrier::Main(), Number());
+    me_ = CallFromPesFrame<uint64_t>(s_, pes_fn_140A48A10, carrier::Main(), Number());
+    info_ = CallFromPesFrame<uint64_t>(s_, pes_fn_140A48910, carrier::Main(), Number());
+  }
+  float MySpeed() { return CallFromPesFrame<float>(s_, pes_fn_140477130, me_); }
+  void LookAtHisRecord() { CallFromPesFrame(s_, pes_fn_140A58320, record_); }  // its answer is not used
+  float AttackDirection() const { return At<float>(side_ + kSideDirection); }
+  float Turn(float from, float to) { return CallFromPesFrame<float>(s_, pes_fn_14043A0A0, from, to); }
+  float Attack() const { return At<float>(Who() + 0x14); }
+  float MyX() const { return At<float>(me_ + kManPlace); }
+  bool FarCheckSaysYes(float angle) { return CallFromPesFrame<bool>(s_, pes_fn_14212E970, t_, angle, no_option_); }
+  bool SettingOneToThree() const { return At<uint32_t>(At<uint64_t>(t_ + kAimFlags) + kThoughtSetting) - 1 <= 2; }
+  bool HisInfoSaysStrict() { return CallFromPesFrame<bool>(s_, pes_fn_140A6E300, int(At<int8_t>(info_ + 1))); }
+  int Level() { return CallFromPesFrame<int>(s_, pes_fn_141052E30, At<uint64_t>(t_ + kThoughtLevel)); }
+  float HisAbility() const { return At<float>(Who() + kWhoAbility); }
+  float NearValue() const { return At<float>(Near() + 0x244); }
+  bool NearSaysNo() const { return At<float>(Near() + 0xB54) > At<float>(Near() + 0xB3C) && At<int32_t>(Near() + 0xB44) == 0; }
+  int32_t SomeoneValue() {  // whose, and what: OPEN
+    return At<int32_t>(CallFromPesFrame<uint64_t>(s_, pes_fn_14069A3E0, Near() + 0x2124, 255) + 0x10);
+  }
+  float HeadingOfHisRun() {  // degrees, 0 when he hardly moves
+    const float limit = Numbers{}.walking / CallFromPesFrame<float>(s_, pes_fn_141E532D0);
+    const Vec3& v = At<const Vec3>(CallFromPesFrame<uint64_t>(s_, pes_fn_140A6C6D0, me_, sp_ + 0x78, limit));
+    if (v.z == 0.f && v.x == 0.f) return 0.f;
+    float a = CallFromPesFrame<float>(s_, pes_fn_140A92D40, v.x, v.z);
+    if (0.f > a) a = a + Numbers{}.two_pi;
+    return a * Numbers{}.degrees_per_radian;
+  }
+  float RoomFromHim(float angle) {
+    return CallFromPesFrame<float>(s_, pes_fn_140A4DDC0, At<uint64_t>(t_ + 8), At<uint64_t>(t_ + kThoughtOfHim) + kThoughtPoint, angle);
+  }
+  void PutThePointAhead(float angle, float length) {
+    At<Vec3>(sp_ + 0x60) = At<Vec3>(Who() + 0x18);
+    At<float>(sp_ + 0x50) = angle;
+    CallFromPesFrame(s_, pes_fn_140A8F7C0, sp_ + 0x60, sp_ + 0x50, length);
+  }
+  float DistanceToThePredictedPoint(int kind, float angle) {
+    CallFromPesFrame(s_, pes_fn_14063D3C0, bp_ + 0x20, At<uint64_t>(t_ + 8), Number(), kind, angle);
+    return CallFromPesFrame<float>(s_, pes_fn_140A8F860, sp_ + 0x60, bp_ + 0x30);
+  }
+  float RoomFromThePoint(float angle) {
+    return CallFromPesFrame<float>(s_, pes_fn_140A4DDC0, At<uint64_t>(t_ + 8), sp_ + 0x60, angle);
+  }
+  void TakeTheBall() { state_ = CallFromPesFrame<uint64_t>(s_, pes_fn_140A57720, ball_); }
+  float BallsWay() {  // the way of the ball, or from the point to it: which, by the byte LeanAllowed reads
+    const auto where = CallFromPesFrame<uint64_t>(s_, pes_fn_140A57800, ball_);
+    CallFromPesFrame(s_, pes_fn_140474C40, sp_ + 0x60, sp_ + 0x50, where);
+    if (At<uint8_t>(At<uint64_t>(t_ + kThoughtOfHim) + kLeanAllowed) == 0) return At<float>(sp_ + 0x50);
+    return At<float>(CallFromPesFrame<uint64_t>(s_, pes_fn_14046F230, state_, bp_ - 0x74));
+  }
+  float Sine(float angle, float length) { return CallFromPesFrame<float>(s_, pes_fn_140A92C80, angle, length); }
+  bool PointIsInside() {  // 0x140698950's box, then 0x140698930's line: what they are, OPEN
+    const uint64_t point = At<uint64_t>(t_ + kThoughtOfHim) + kThoughtPoint;
+    if (!CallFromPesFrame<bool>(s_, pes_fn_140698950, Near() + 0x128, point)) return false;
+    const float along = At<float>(point) * Attack();
+    return At<float>(CallFromPesFrame<uint64_t>(s_, pes_fn_140698930, Near() + kAbilityRange)) <= along;
+  }
+  // PES's sector, at bp-0x70: from, direction, length, how wide, extra
+  void LayTheSector(float one_side, float other_side, float length) {
+    const Numbers n;
+    At<float>(sp_ + 0x54) = one_side;
+    At<float>(sp_ + 0x50) = other_side;
+    const auto between = CallFromPesFrame<uint64_t>(s_, pes_fn_1404BEF30, sp_ + 0x50, bp_ - 0x74, sp_ + 0x54);
+    const auto part = CallFromPesFrame<uint64_t>(s_, pes_fn_140A4C4E0, between, bp_ - 0x50, n.middle_divisor);
+    At<float>(bp_ - 0x78) = At<float>(CallFromPesFrame<uint64_t>(s_, pes_fn_1404BEF90, sp_ + 0x54, sp_ + 0x70, part));
+    At<Vec3>(sp_ + 0x78) = At<Vec3>(sp_ + 0x60);
+    CallFromPesFrame(s_, pes_fn_140A8F7C0, sp_ + 0x78, bp_ - 0x78, length);
+    const float wide = At<float>(CallFromPesFrame<uint64_t>(s_, pes_fn_1404BEF30, sp_ + 0x50, sp_ + 0x70, sp_ + 0x54));
+    float extra = 1.f;
+    if (0.f < wide) extra = wide < n.spread_none ? (wide - n.spread_none) / -n.spread_none : 0.f;
+    At<Vec3>(bp_ - 0x70) = At<Vec3>(sp_ + 0x60);
+    At<float>(bp_ - 0x64) = 0.f;
+    At<float>(bp_ - 0x64) = At<float>(CallFromPesFrame<uint64_t>(s_, pes_fn_140474C40, sp_ + 0x60, sp_ + 0x70, sp_ + 0x78));
+    At<float>(bp_ - 0x60) = CallFromPesFrame<float>(s_, pes_fn_140A8F860, sp_ + 0x60, sp_ + 0x78);
+    At<float>(bp_ - 0x5C) = wide;
+    At<float>(bp_ - 0x58) = extra + extra;
+  }
+  bool NobodyInTheSector() {
+    const Numbers n;
+    const uint64_t list = bp_ - 0x3C;
+    CallFromPesFrame(s_, pes_fn_1421085B0, list);
+    At<uint32_t>(bp_ - 0x40) = 255;
+    CallFromPesFrame(s_, pes_fn_141587AA0, list);
+    const float ticks = CallFromPesFrame<float>(s_, pes_fn_141E532D0) * n.search_ahead + n.halve;
+    const uint32_t team = At<uint32_t>(Who() + 8);
+    CallFromPesFrame(s_, pes_fn_14063CD90, bp_ - 0x40, At<uint64_t>(t_ + 8), Number(), team <= 1 ? int(team == 0) : 0, bp_ - 0x70, 1,
+                     uint32_t(int64_t(ticks)), 0, uint32_t(-1));
+    bool nobody = true;
+    if (CallFromPesFrame<uint32_t>(s_, pes_fn_1421B7D40, list) == 0) return nobody;
+    uint32_t i = 0;
+    do {
+      const auto man = CallFromPesFrame<uint64_t>(s_, pes_fn_140A48A10, carrier::Main(), At<uint32_t>(bp_ - 0x38 + 8 * uint64_t(i)));
+      if (CallFromPesFrame<bool>(s_, pes_fn_140A53DF0, At<uint64_t>(t_ + 8), man + kManPlace, bp_ - 0x70, At<float>(bp_ - 0x64),
+                                 At<float>(bp_ - 0x5C) + n.sector_wider, At<float>(bp_ - 0x60), 0.f))
+        nobody = false;
+      ++i;
+    } while (i < CallFromPesFrame<uint32_t>(s_, pes_fn_1421B7D40, list));
+    return nobody;
+  }
+
+ private:
+  uint64_t Who() const { return At<uint64_t>(t_); }
+  uint32_t Number() const { return At<uint32_t>(Who()); }
+  uint64_t Near() const { return At<uint64_t>(t_ + kThoughtNear); }
+
+  PesState& s_;
+  uint64_t t_, sp_, bp_;
+  uint32_t no_option_;
+  uint64_t ball_, side_, record_, me_, info_, state_ = 0;
+};
+
+// (PES's object of the dribble, which is not read; what he knows; his course; the angle asked about; the weight; an option)
+void ChooseAWayForHim(PesState& s) {
+  const uint64_t t = s.gpr[RDX], entry = s.gpr[RSP];
+  const float course = s.x_f32(2), angle = s.x_f32(3);
+  const float weight = At<float>(entry + 0x28);
+  const uint32_t option = At<uint32_t>(entry + 0x30);
+  s.gpr[RSP] = entry - kWayFrame;
+  Chooser he(s, t, entry, option);
+  const int way = ChooseTheWay(he, Numbers{}, course, angle, weight);
+  s.gpr[RSP] = entry;
+  s.gpr[0] = uint32_t(way);
+}
+
 }  // namespace
 
+PES_REPLACE_ANSWERS(14212F1C0, ChooseAWayForHim, 4, {s.gpr[RCX], 1})
 PES_REPLACE_ANSWERS(142131810, LetItRun, 1, {s.gpr[RDX], 0x14})
 PES_REPLACE_ANSWERS(142130EE0, GoPast, 1, {s.gpr[RCX] + kTrickPause - 8, 12}, {s.gpr[RDX], sizeof(CarryAnswer)})
 PES_REPLACE(14212DC80, ListOpponents, {s.gpr[RCX], sizeof(Opponents)})
