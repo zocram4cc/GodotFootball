@@ -29,7 +29,8 @@ struct Named {  // what 0x140924DE0 says of one contact
 };
 
 void MarkTheContacts(PesState& s, uint64_t man, const Numbers& n) {
-  if (!CallFromPesFrame<bool>(s, pes_fn_141EBD880, man + kContacts)) return;
+  // the second argument is what PES still has in rdx: the motion data
+  if (!CallFromPesFrame<bool>(s, pes_fn_141EBD880, man + kContacts, At<uint64_t>(man + kMotion))) return;
   uint32_t contact = 0;
   while (CallFromPesFrame<bool>(s, pes_fn_141EBD7A0, man + kContacts, AddressOf(contact))) {
     float at[4], way[4];
