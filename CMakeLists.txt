@@ -170,6 +170,7 @@ if(_pes_frame_layer)
       src/pes/good_in_the_air/pes_adapter.cpp
       src/pes/line_or_deeper/pes_adapter.cpp
       src/pes/spot_to_run_to/pes_adapter.cpp
+      src/pes/get_rid_of_it/pes_adapter.cpp
       src/pes/carrier_keeper_pass/pes_adapter.cpp
       src/pes/carrier_keeper_carry/pes_adapter.cpp
       src/pes/carrier_cross/pes_adapter.cpp
