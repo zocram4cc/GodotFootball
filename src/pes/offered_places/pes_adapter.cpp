@@ -40,7 +40,7 @@ float ShiftWithTheCarrier(PesState& s, uint32_t holder, uint64_t settings, uint8
   const float from = kPes.percent / (Ask<float>(s, pes_fn_141E532D0) * kPes.across_from);
   const float full = kPes.percent / (Ask<float>(s, pes_fn_141E532D0) * kPes.across_full);
   const float across = std::abs(out.z);
-  const float share = !(from < across) ? 0.0f : !(across < full) ? 1.0f : (across - from) / (full - from);
+  const float share = from >= across ? 0.0f : across >= full ? 1.0f : (across - from) / (full - from);
   float shift = Ask<float>(s, pes_fn_140A92C80, share * kPes.sine_degrees, 1.0f) * At<float>(settings + kSettingsShift);
   const Vec3& course = Course(s, motion, again);
   float bearing = 0;
@@ -74,7 +74,8 @@ void Places(PesState& s, uint64_t ctx, uint64_t man) {
   const float inside = half_width - float(kPes.from_the_side);
   const float near_line = At<float>(team + kTeamLineNear);
   const float between = (far_line - near_line) * kPes.offside_percent / kPes.percent + near_line;
-  const float behind_man = std::min(float(int8_t(way)) * At<float>(man + kManForward) - kPes.behind_him, between);
+  // PES's minss keeps the second of two that cannot be ordered: std::min with the line first.
+  const float behind_man = std::min(between, float(int8_t(way)) * At<float>(man + kManForward) - kPes.behind_him);
 
   for (int nth = 0; nth < 2; ++nth) {
     Vec3 out{};
