@@ -32,7 +32,7 @@ class Run {
  public:
   Run(PesState& s, uint64_t entry)
       : s_(s), stack_(entry - kFrame), plan_(s.gpr[RCX]), ask_(s.gpr[RDX]), him_(uint32_t(s.gpr[R8])), other_(uint32_t(s.gpr[R9])),
-        runner_(At<uint32_t>(entry + 0x28)), side_(At<int32_t>(ask_ + kAskSide)), analysis_of_(At<uint64_t>(ask_)) {}
+        runner_(At<uint32_t>(entry + 0x28)), side_(At<int32_t>(ask_ + kAskSide)), teams_(At<uint64_t>(ask_)) {}
 
   float RunnerSpeed() {
     direction_ = At<uint8_t>(Team() + kTeamDirection);
@@ -101,14 +101,14 @@ class Run {
   }
   bool TestOfTheOther() { return Ask<bool>(pes_fn_14052C440, ask_, other_); }
   float SidesLine() const {
-    const uint64_t analysis = At<uint64_t>(analysis_of_ + 0x18);
+    const uint64_t analysis = At<uint64_t>(teams_ + 0x18);
     return At<float>(analysis + kAnalysisSideLine + int64_t(side_) * int64_t(kAnalysisEachSide));
   }
   float OtherOffAheadByPes() { return Ask<float>(pes_fn_140481B00, stack_ + kAhead, OtherHeading()); }
   float OtherOffAhead() { return OffAheadOf(InACircle(OtherHeading())); }
   int RunnerAction() const { return At<int32_t>(runner_motion_ + kMotionAction); }
   int OtherAction() const { return At<int32_t>(other_motion_ + kMotionAction); }
-  bool PassesTheRunnerTest() { return Ask<bool>(pes_fn_1405A4830, ask_, runner_, 0, 1); }
+  bool PassesTheRunnerTest() { return Ask<bool>(pes_fn_1405A4830, teams_, runner_, 0, 1); }  // of the teams
   float RunnerToOtherSquared() const {
     const float x = At<float>(runner_motion_ + kMotionAt) - OtherUp();
     const float z = At<float>(runner_motion_ + kMotionAt + 8) - OtherAcross();
@@ -149,7 +149,7 @@ class Run {
   const uint64_t stack_, plan_, ask_;
   const uint32_t him_, other_, runner_;
   const int32_t side_;
-  const uint64_t analysis_of_;
+  const uint64_t teams_;
   uint64_t runner_motion_ = 0, runner_card_ = 0, other_motion_ = 0, other_card_ = 0, his_motion_ = 0, field_ = 0, team_ = 0;
   uint8_t direction_ = 0;
   bool his_ = false;
