@@ -64,17 +64,17 @@ him · `0x14068B070` (n) next to the ball out wide · `0x140692C50` (n) the pass
 `0x14068B440` (n) waited too long shut off · `0x14068C050` (n) too far from the ball (never holds) · `0x140693340` (n) no cross can reach him ·
 `0x140692EA0` (n) running wide of the box · `0x140694BC0` (1 s) tiki-taka calls him back · `0x140691A80` (n) the second-line run is spent ·
 `0x140691D10` (n) the second-line run is past the line · `0x14068FA10` (n, 1 s) not needed for the cross · `0x14068D0B0` no cross is coming ·
-`0x140691300` (n) another chance runner has it · `0x140690960` (n) the chance run is too late · `0x14068AEB0` (n, 2 s) the pass will not reach him.
+`0x140691300` (n) another chance runner has it · `0x140690960` (n) the chance run is too late · `0x14068AEB0` (n, 2 s) he is there before the pass.
 
 Then, by think state:
 
 | | | where |
 |---|---|---|
-| 0x12 or 0x15: another is free for the kick (`0x140691660`), he is within 10 m of the goal line, more than 18 m across from the ball, another chance run on his side (`0x14068FD90`) or a nearer one (`0x14068FF00`) | over | `0x14068A447` |
+| 0x12 or 0x15: another serves as well (`0x140691660`), he is within 10 m of the goal line, more than 18 m across from the ball, another chance run on his side (`0x14068FD90`) or a nearer one (`0x14068FF00`) | over | `0x14068A447` |
 | 0x14: farther across than the ball (unless his order's kind is 0x13), or within 7 m of the touchline | over | `0x14068A4F1` |
 
 And at the end: not held, his place off the cross (`0x14068AC40`), no angle to be found (`0x1406900A0`) or he is covered out wide
-(`0x140693EF0`); a team-mate stands between (`0x14068C1A0`), the cross cannot reach him (`0x14068D730`), his place is across the goal
+(`0x140693EF0`); a team-mate stands between (`0x14068C1A0`), he is in the same channel as the ball (`0x14068D730`), his place is across the goal
 (`0x14068FC70`), the overlap takes the room (`0x14068CDE0`), too close and beyond the ball (`0x14068CC40`), another has just played it
 (`0x14068BAA0`), the run to the back post is over (`0x1406910C0`); an order of kind 1 with the ball past him. Else the run goes on.
 

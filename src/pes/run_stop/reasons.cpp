@@ -49,7 +49,7 @@ constexpr Last kList[] = {
     {Reason::kNoCrossComing, kAlways, After::kAtOnce, Takes::kHeld},
     {Reason::kAnotherChanceRunnerHasIt, kNotHeld},
     {Reason::kChanceRunTooLate, kNotHeld},
-    {Reason::kPassWillNotReachHim, kNotHeld, After::kTwoSeconds},
+    {Reason::kThereBeforeThePass, kNotHeld, After::kTwoSeconds},
 };
 
 bool IsOldEnough(Match& match, After after) {

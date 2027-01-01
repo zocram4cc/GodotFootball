@@ -123,7 +123,7 @@ bool TeamMateStandsBetween(Match& match) {
 
 // No unless the ball is past the penalty mark, inside the box's width and outside the goal area's. Over when where he will be in 0.3 s is past the
 // mark, on the ball's side, inside the box's width and outside the goal area's; or else the place found for him is all that but the side.
-bool CrossCannotReachHim(Match& match) {
+bool InTheBallsChannel(Match& match) {
   constexpr float kSoon_s = 0.3f;
   const Vec3 ball = match.Ball();
   const Pitch pitch = match.ThePitch();
@@ -183,7 +183,7 @@ bool OverlapTakesTheRoom(Match& match) {
 
 // Over when: 0.3 s into the run, past the box line, not busy, more than 3 m ahead of the ball, 12 m or more from it, and less than 1 m short of the
 // offside line or past it.
-bool TooCloseBeyondTheBall(Match& match) {
+bool TooFarBeyondTheBall(Match& match) {
   constexpr float kRunAge_s = 0.3f, kAhead_m = 3.0f, kNear2 = 144.0f, kShortOfTheLine_m = -1.0f;
   if (uint32_t(match.RunAge()) < Frames(match, kRunAge_s)) return false;
   const uint32_t man = match.Man();

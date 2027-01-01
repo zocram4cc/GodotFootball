@@ -39,7 +39,7 @@ bool AnotherChanceRunnerHasIt(Match& match) {
 // Over when a team-mate serves as well for the kick: of his side's men in PES's order the way it attacks, up to the first less far forward than he
 // is, not the man on the ball, and able to take part: both of them in positions 3 or 4; or within 5 m of him; or, no more than 45° off the way from
 // him to where his motion takes him, he within the team-mate's 40°, 8 m cone from behind (0x140A71260 + 180°), or within 6 m across and 8 m along.
-bool AnotherFreeForTheKick(Match& match) {
+bool AnotherServesAsWell(Match& match) {
   constexpr float kNear2 = 25.0f, kOffHisWay_deg = 45.0f, kCone_deg = 40.0f, kReach_m = 8.0f, kAcross_m = 6.0f, kAlong_m = 8.0f;
   constexpr int kPositionThree = 3, kPositionFour = 4;
   const uint32_t passer = match.SidesManOnTheBall(match.Side());

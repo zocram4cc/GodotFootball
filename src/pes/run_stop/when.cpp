@@ -45,7 +45,7 @@ bool HoldsHim(Runner& r) {
 
 bool OverForAKicker(Runner& r) {
   Match& match = r.match;
-  if (match.Says(Reason::kAnotherFreeForTheKick)) return true;
+  if (match.Says(Reason::kAnotherServesAsWell)) return true;
   const Vec3 at = match.Position(r.man);
   if (r.Forward() * at.x > match.HalfLength() - kPastTheBox_m) return true;
   if (std::fabs(at.z - match.Ball().z) > kKickAcross_m) return true;
@@ -104,8 +104,8 @@ bool Stops(Match& match) {
   if ((r.think == kThinksKickOne || r.think == kThinksKickTwo) && OverForAKicker(r)) return true;
   if (r.think == kThinksWide && OverOnTheWing(r)) return true;
   if (!r.held && (match.Says(Reason::kPlaceOffTheCross) || match.Says(Reason::kNoAngleToBeFound) || match.Says(Reason::kCoveredOutWide))) return true;
-  for (const Reason why : {Reason::kTeamMateStandsBetween, Reason::kCrossCannotReachHim, Reason::kPlaceAcrossTheGoal, Reason::kOverlapTakesTheRoom,
-                           Reason::kTooCloseBeyondTheBall, Reason::kAnotherHasJustPlayedIt, Reason::kBackPostRunOver})
+  for (const Reason why : {Reason::kTeamMateStandsBetween, Reason::kInTheBallsChannel, Reason::kPlaceAcrossTheGoal, Reason::kOverlapTakesTheRoom,
+                           Reason::kTooFarBeyondTheBall, Reason::kAnotherHasJustPlayedIt, Reason::kBackPostRunOver})
     if (match.Says(why)) return true;
   return match.HisOrder().kind == kKindBehind && r.Forward() * match.Ball().x > r.Forward() * match.Position(man).x;
 }

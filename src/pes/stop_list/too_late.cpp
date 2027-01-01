@@ -1,4 +1,4 @@
-// Runs the ball will not wait for: the chance run, the pass that arrives too soon and the run to the back post.
+// Runs the ball will not wait for: the chance run, the pass he would wait for and the run to the back post.
 #include <cmath>
 
 #include "rules.hpp"
@@ -37,7 +37,7 @@ bool ChanceRunTooLate(Match& match) {
 // No unless the ball's last event is a pass or a shot, he is not the man 0x140A62E40 names, another of his side has the ball, his think state is
 // not 2 or 0x13, he is less than 4 m and more than 1.2 m short of the offside line or past those, and an opponent is within 5 m. Over when the pass
 // has at least as many frames left as he needs to his place and 0.15 s more.
-bool PassWillNotReachHim(Match& match) {
+bool ThereBeforeThePass(Match& match) {
   constexpr float kShortOfTheLine_m = -4.0f, kJustShort_m = -1.2f, kOpponent_m = 5.0f, kMargin_s = 0.15f;
   if (!IsStrike(match.TouchKind())) return false;
   const uint32_t man = match.Man();

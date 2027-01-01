@@ -218,22 +218,22 @@ bool NoCrossComing(Match& match, bool held);
 
 // another.cpp
 bool AnotherChanceRunnerHasIt(Match& match);
-bool AnotherFreeForTheKick(Match& match);
+bool AnotherServesAsWell(Match& match);
 bool AnotherChanceRunHoldsIt(Match& match);
 bool AnotherChanceRunNearer(Match& match);
 bool AnotherHasJustPlayedIt(Match& match);
 // too_late.cpp
 bool ChanceRunTooLate(Match& match);
-bool PassWillNotReachHim(Match& match);
+bool ThereBeforeThePass(Match& match);
 bool BackPostRunOver(Match& match);
 // end.cpp
 bool PlaceOffTheCross(Match& match, const Vec3& place, uint8_t flag);
 bool NoAngleToBeFound(Match& match);
 bool CoveredOutWide(Match& match);
 bool TeamMateStandsBetween(Match& match);
-bool CrossCannotReachHim(Match& match);
+bool InTheBallsChannel(Match& match);
 bool PlaceAcrossTheGoal(Match& match);
 bool OverlapTakesTheRoom(Match& match);
-bool TooCloseBeyondTheBall(Match& match);
+bool TooFarBeyondTheBall(Match& match);
 
 }  // namespace pes::stop_list

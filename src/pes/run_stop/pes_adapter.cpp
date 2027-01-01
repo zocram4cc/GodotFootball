@@ -115,8 +115,8 @@ class Asked : public pes::run_stop::Match {
       case Reason::kNoCrossComing: return Ask(pes_fn_14068D0B0, uint8_t(with));
       case Reason::kAnotherChanceRunnerHasIt: return Ask(pes_fn_140691300);
       case Reason::kChanceRunTooLate: return Ask(pes_fn_140690960);
-      case Reason::kPassWillNotReachHim: return Ask(pes_fn_14068AEB0);
-      case Reason::kAnotherFreeForTheKick: return Ask(pes_fn_140691660);
+      case Reason::kThereBeforeThePass: return Ask(pes_fn_14068AEB0);
+      case Reason::kAnotherServesAsWell: return Ask(pes_fn_140691660);
       case Reason::kAnotherChanceRunHoldsIt: return Ask(pes_fn_14068FD90);
       case Reason::kAnotherChanceRunNearer: return Ask(pes_fn_14068FF00);
       case Reason::kPlaceOffTheCross:
@@ -125,10 +125,10 @@ class Asked : public pes::run_stop::Match {
       case Reason::kNoAngleToBeFound: return Ask(pes_fn_1406900A0);
       case Reason::kCoveredOutWide: return Ask(pes_fn_140693EF0);
       case Reason::kTeamMateStandsBetween: return Ask(pes_fn_14068C1A0);
-      case Reason::kCrossCannotReachHim: return Ask(pes_fn_14068D730);
+      case Reason::kInTheBallsChannel: return Ask(pes_fn_14068D730);
       case Reason::kPlaceAcrossTheGoal: return Ask(pes_fn_14068FC70);
       case Reason::kOverlapTakesTheRoom: return Ask(pes_fn_14068CDE0);
-      case Reason::kTooCloseBeyondTheBall: return Ask(pes_fn_14068CC40);
+      case Reason::kTooFarBeyondTheBall: return Ask(pes_fn_14068CC40);
       case Reason::kAnotherHasJustPlayedIt: return Ask(pes_fn_14068BAA0);
       case Reason::kBackPostRunOver: return Ask(pes_fn_1406910C0);
     }
