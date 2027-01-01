@@ -12,7 +12,7 @@ void BringAKeeper(Bench& bench) {
   if (!bench.OfOurSideFouled()) return;
   const int card = bench.CardShown();
   if (card != 3 && card != 4) return;  // the two that send a man off (INF)
-  if (bench.HisValue() < 2) return;  // OPEN what 0x1414DAB90 gives
+  if (card == 3 && bench.HisValue() < 2) return;  // OPEN what 0x1414DAB90 gives; card 4 is not asked
   if (bench.RoleOfHisPlace() == kGoalkeeper) bench.ChangeForAKeeper();
 }
 
