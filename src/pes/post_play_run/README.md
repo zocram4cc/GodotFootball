@@ -42,4 +42,4 @@ meant for him or the ball is within 4 m; after a second he stops if the passer l
 - `pes_match_check`, 0 differ, stock values: 711-701 seed 5 level 5, 701-702 seed 3 level 0, 702-732 seed 7 level 2 with `--freehand 1` and nonsense
   formations, 701-702 seed 3 level 5.
 - Every line ran in a comparison (gcov), with a harness, not kept in the tree, making up the other functions' answers and the situation.
-- Whole matches: see the commit that brings this file.
+- Whole matches: **not run** (ended by the hour). Playing styles got their names after the proof run (names only).
