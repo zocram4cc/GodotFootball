@@ -37,7 +37,7 @@ uint64_t Handler(PesState& s, uint64_t object, uint64_t kind) {
 
 void SendWithPoint(PesState& s, uint32_t kind, uint64_t number_at) {
   const uint64_t object = s.gpr[RCX], point = s.gpr[R9];
-  const uint32_t a = uint32_t(s.gpr[RDX]), b = uint32_t(s.gpr[R8]);
+  const uint64_t a = s.gpr[RDX], b = s.gpr[R8];  // PES hands all 64 bits on: at times they are addresses
   s.gpr[RSP] -= 0x58;
   const uint64_t request = s.gpr[RSP] + 0x30;
   At<Vec3>(request) = At<Vec3>(point);
