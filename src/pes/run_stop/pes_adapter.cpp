@@ -117,13 +117,13 @@ class Asked : public pes::run_stop::Match {
       case Reason::kChanceRunTooLate: return Ask(pes_fn_140690960);
       case Reason::kPassWillNotReachHim: return Ask(pes_fn_14068AEB0);
       case Reason::kAnotherFreeForTheKick: return Ask(pes_fn_140691660);
-      case Reason::kAnotherChanceRunOnHisSide: return Ask(pes_fn_14068FD90);
+      case Reason::kAnotherChanceRunHoldsIt: return Ask(pes_fn_14068FD90);
       case Reason::kAnotherChanceRunNearer: return Ask(pes_fn_14068FF00);
       case Reason::kPlaceOffTheCross:
         CallFromPesFrame(s_, pes_fn_140596C30, Slot(kSecondPlaceAt), teams_, man_);
         return Ask(pes_fn_14068AC40, Slot(kSecondPlaceAt), uint8_t{0});
       case Reason::kNoAngleToBeFound: return Ask(pes_fn_1406900A0);
-      case Reason::kBehindATeamMateOutWide: return Ask(pes_fn_140693EF0);
+      case Reason::kCoveredOutWide: return Ask(pes_fn_140693EF0);
       case Reason::kTeamMateStandsBetween: return Ask(pes_fn_14068C1A0);
       case Reason::kCrossCannotReachHim: return Ask(pes_fn_14068D730);
       case Reason::kPlaceAcrossTheGoal: return Ask(pes_fn_14068FC70);
