@@ -43,7 +43,7 @@ void Face(PesState& s, uint64_t man, uint64_t match, uint64_t team, uint64_t out
     if (CallFromPesFrame<uint32_t>(s, pes_fn_140A627E0, At<uint64_t>(man + kManTeams), 0) != At<uint32_t>(man + kManPlayer)) {
       const float way = float(At<int8_t>(team + kTeamWay));
       const uint64_t goes = CallFromPesFrame<uint64_t>(s, pes_fn_140A76240, man + kManWatched);
-      if (!(way * At<float>(goes) <= way * At<float>(pos) + kAhead)) {
+      if (way * At<float>(goes) > way * At<float>(pos) + kAhead) {  // PES's jbe at 0x140927048
         aim = man + kManPlaceAim;
         float bearing = 0;
         heading = At<float>(CallFromPesFrame<uint64_t>(s, pes_fn_140439E50, AddressOf(bearing), pos, aim));
@@ -51,7 +51,7 @@ void Face(PesState& s, uint64_t man, uint64_t match, uint64_t team, uint64_t out
     }
   }
   if (At<int32_t>(match + kMatchState) == 2 && At<int32_t>(match + kMatchKind) == 2 && At<int32_t>(match + kMatchTakerNow) == At<int32_t>(man + kManPlayer)) {
-    heading = At<float>(match + kMatchSpotX) <= 0 ? 0.0f : 180.0f;
+    heading = At<float>(match + kMatchSpotX) > 0 ? 180.0f : 0.0f;  // 0 for a spot that is not a number (0x14092708D)
   }
   CallFromPesFrame(s, pes_fn_1409232C0, man, pos, heading);
   CallFromPesFrame(s, pes_fn_14092E7E0, man, uint8_t(1));
