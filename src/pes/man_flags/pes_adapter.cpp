@@ -93,7 +93,7 @@ struct FlagsInPes : Questions {
     pes::CallFromPesFrame(s, pes_fn_140439E50, AddressOf(&unused), player + kPlayerPosition, thing + kBodyPoint);
     const float to = At<float>(analysis + kAnalysisManAngles + 4 * int64_t(int32_t(Man())));
     const uint64_t at = pes::CallFromPesFrame<uint64_t>(s, pes_fn_140A57710, ball);
-    return !(pes::CallFromPesFrame<float>(s, pes_fn_140481B00, at, to) <= degrees) ? true : false;
+    return pes::CallFromPesFrame<float>(s, pes_fn_140481B00, at, to) > degrees;
   }
   float FromBall2() override {
     const uint64_t at = pes::CallFromPesFrame<uint64_t>(s, pes_fn_140A57800, ball);

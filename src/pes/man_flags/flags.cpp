@@ -22,7 +22,7 @@ void Flag(Questions& q, const Numbers& n) {
   if (q.IsTeamChaser()) {
     his = true;
     if (q.FacingAway(n.facing_degrees)) {
-      if (!(q.FromBall2() <= n.turned_away_near_m2)) his = false;
+      if (q.FromBall2() > n.turned_away_near_m2) his = false;
     } else if (q.FromBall2() > n.near_m2) {
       his = false;
     }
