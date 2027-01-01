@@ -1,6 +1,7 @@
 # Which way does the man on the ball carry it?
 
-Called by `carrier_dribble`. PES's `0x14212EC20` is written here; the danger of one point (`0x14212E490`) stays translated.
+Called by `carrier_dribble`. PES's `0x14212EC20`, `0x14212DC80`, `0x142130EE0` and `0x142131810` are written here; the danger of one
+point (`0x14212E490`) and the choice of the way (`0x14212F1C0`) stay translated.
 
 ## The direction of least danger (`open_direction.hpp`)
 
@@ -30,3 +31,8 @@ him on either side. How far away a man is still noticed depends on the level and
 With no man across him, or one farther than 4 m from the ball, or when he is not within 2.5 m of the ball and nearer than that man, he
 carries on along his course. Else he turns toward one of the two points beside the man (60 to 90 degrees), or 80 degrees behind him when
 the man cuts across 2 to 5 m ahead. With a skill (which: OPEN) and no pause running he does a trick there; else he carries that way.
+
+## Letting the ball run (`run_on.hpp`, `0x142131810`)
+
+In the opponents' half (not their last 20 m), ball going forward at 40 to 60 km/h with 15 m of room: when an opponent running at him
+would be first there, and a team-mate level with him or less than 5 m ahead and within 8 m sideways can take it, he leaves it.

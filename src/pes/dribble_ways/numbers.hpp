@@ -66,6 +66,24 @@ struct Numbers {
   float half_turn_share = 0.5f;        // the trick turns half the way
   float carry_thirds = 3.f;            // the plain carry turns two thirds of the way
   int pairs = 2;                       // a byte of the man at +0x4C has to be at least this: OPEN
+
+  // --- letting the ball run on
+  int held_back = 5;                   // which flag of the side this is: OPEN
+  float goal_line_margin = 20.f;       // metres from the goal line: nearer than this it is not done
+  float ball_slowest = 40.f, ball_fastest = 60.f;  // km/h
+  float along_the_attack = 20.f;       // degrees between the ball's way and the attacking direction, at most
+  float room_ahead = 15.f;             // metres, by 0x140A4DDC0
+  float goal_point_squared = 12.25f;   // m2: nearer than 3.5 m to the thought's point it is not done
+  float first_reach = 5.f, first_angle = 180.f, first_extra = 0.f;        // the search for who gets there first
+  float second_reach = 20.f, second_angle = 120.f, second_extra = 3.f;    // and the wider one: it must find only him
+  float ahead_of_search = 0.2f;        // seconds
+  float round = 0.5f;
+  float full_speed_at = 5.f;           // metres: a man this far off has to run this fast times
+  float speed_asked = 20.f;            // km/h to count
+  float angle_none_from = 60.f;        // km/h asked: the angle falls to nothing here
+  float angle_widest = 90.f;           // degrees a man coming toward him may be off
+  float mate_across = 8.f;             // metres sideways a mate may be
+  float mate_along = 5.f;              // and along the pitch
 };
 
 }  // namespace pes::dribble_ways

@@ -1,10 +1,13 @@
 // The dribbler's searches in PES's memory. Each function stands for the translated one of the same address.
+#include <cmath>
 #include <cstddef>
+#include <cstdint>
 
 #include "../pes_call.hpp"
 #include "../pes_replace.hpp"
 #include "go_past.hpp"
 #include "open_direction.hpp"
+#include "run_on.hpp"
 #include "opponents.hpp"
 
 #define PES_FUNCTIONS(X)                                                                                                  \
@@ -12,7 +15,9 @@
   X(14043A0A0) X(140A92C80) X(14212E490) \
   X(141052E30) X(140698930) X(14063C930) X(140A48910) X(140A6E3C0) X(140A638C0) X(140A8F860) X(140A907C0) X(140A902D0) \
   X(140A489F0) X(140A3E190) X(140A60300) X(140A6C6D0) X(140A92D40) X(140A6CF70) X(140A57710) X(140458740) X(1404B6390) X(140A90D30)     \
-  X(140A8F890) X(14063E960) X(142119D80) X(142119D90) X(142119E00) X(14212F1C0)
+  X(140A8F890) X(14063E960) X(142119D80) X(142119D90) X(142119E00) X(14212F1C0) \
+  X(140A40BD0) X(140A60360) X(140A57650) X(14042D470) X(140A57450) X(14046F230) X(140A4DDC0) X(1421085B0) X(141587AA0) X(1405D06C0) \
+  X(14063D2F0) X(14063E9F0) X(14043A020) X(140A714E0) X(1421B7D40)
 #define DECLARE(va) void pes_fn_##va(PesState& s);
 PES_FUNCTIONS(DECLARE)
 #undef DECLARE
@@ -338,8 +343,136 @@ void GoPast(PesState& s) {
   s.gpr[0] = 1;  // it always answers
 }
 
+constexpr uint64_t kOnBase = 0xF8, kOnFrame = 7 * 8 + 448;  // PES's frame pointer and stack below the entry
+constexpr uint64_t kSideAttack = 0x254, kSideDirection = 0x250, kThoughtPoint = 0x40, kMatchFlags = 0x1748;
+
+class Watcher {
+ public:
+  Watcher(PesState& s, uint64_t out, uint64_t t, uint64_t entry) : s_(s), out_(out), t_(t), sp_(entry - kOnFrame), bp_(entry - kOnBase) {
+    thought_ = At<uint64_t>(t + 8);
+    team_ = At<uint64_t>(thought_ + kThoughtTeam);
+    done_ = At<uint64_t>(thought_ + kThoughtDone);
+    ball_ = At<uint64_t>(carrier::Main() + carrier::kMainBall);
+    match_ = At<uint64_t>(carrier::Main() + carrier::kMainMatch);
+    side_ = CallFromPesFrame<uint64_t>(s_, pes_fn_140A48A30, carrier::Main(), MyTeam());
+    me_ = CallFromPesFrame<uint64_t>(s_, pes_fn_140A48A10, carrier::Main(), MyNumber());
+    CallFromPesFrame(s_, pes_fn_140A48910, carrier::Main(), MyNumber());  // its answer is not used
+  }
+  bool SideHasFlag(int flag) {
+    const auto of = CallFromPesFrame<uint64_t>(s_, pes_fn_140A40BD0, side_, sp_ + 0x78);
+    return CallFromPesFrame<bool>(s_, pes_fn_140A60360, of, flag);
+  }
+  bool LatestIsOfHisSide(int kind) {
+    const uint64_t latest = CallFromPesFrame<uint64_t>(s_, pes_fn_140A3E190, done_, 0);
+    if (At<int32_t>(latest) != kind || At<uint32_t>(latest + 4) != MyTeam()) return false;
+    attack_ = float(At<int8_t>(side_ + kSideAttack));  // PES reads it here
+    return true;
+  }
+  bool LeanAllowed() const { return At<uint8_t>(At<uint64_t>(t_ + kThoughtOfHim) + kLeanAllowed) != 0; }
+  float Attack() const { return attack_; }
+  Vec3 Place() const { return At<Vec3>(me_ + kManPlace); }
+  float HalfLength() const { return carrier::FieldAt(0); }
+  float BallSpeed() {
+    const float moved = CallFromPesFrame<float>(s_, pes_fn_140A57650, ball_, 0);
+    return CallFromPesFrame<float>(s_, pes_fn_14042D470, moved);
+  }
+  float BallDirection() {
+    const auto way = CallFromPesFrame<uint64_t>(s_, pes_fn_140A57450, ball_, bp_ - 0x80, 0);
+    going_ = At<float>(CallFromPesFrame<uint64_t>(s_, pes_fn_14046F230, way, sp_ + 0x78));
+    return going_;
+  }
+  float ApartFromAttack(float angle) {
+    return std::fabs(CallFromPesFrame<float>(s_, pes_fn_14043A0A0, At<float>(side_ + kSideDirection), angle));
+  }
+  float RoomAhead(float angle) {
+    return CallFromPesFrame<float>(s_, pes_fn_140A4DDC0, thought_, At<uint64_t>(t_ + kThoughtOfHim) + kThoughtPoint, angle);
+  }
+  float SquaredToThePoint() {
+    return CallFromPesFrame<float>(s_, pes_fn_140A8F890, me_ + kManPlace, At<uint64_t>(t_ + kThoughtOfHim) + kThoughtPoint);
+  }
+  uint32_t WhoGetsThere(float reach, float angle, float extra) {
+    Search_(reach, angle, extra);
+    return At<uint32_t>(bp_ - 0x30);
+  }
+  void TakeMan(uint32_t number) { man_ = CallFromPesFrame<uint64_t>(s_, pes_fn_140A48A10, carrier::Main(), number); }
+  float NearestDistance() {  // PES cuts the squared distance to a whole number before the root
+    CallFromPesFrame(s_, pes_fn_14063E9F0, bp_ - 0x30);
+    return std::sqrt(float(uint32_t(int64_t(At<float>(bp_ - 0x24)))));
+  }
+  float ManSpeed() { return CallFromPesFrame<float>(s_, pes_fn_140477130, man_); }
+  Vec3 ManPlace() const { return At<Vec3>(man_ + kManPlace); }
+  float ManRunningOffHim() {
+    const auto toward = CallFromPesFrame<uint64_t>(s_, pes_fn_140474C40, man_ + kManPlace, sp_ + 0x74, me_ + kManPlace);
+    const float limit = Numbers{}.walking / CallFromPesFrame<float>(s_, pes_fn_141E532D0);
+    const float heading = CallFromPesFrame<float>(s_, pes_fn_140458740, man_, limit);
+    return CallFromPesFrame<float>(s_, pes_fn_14043A020, heading, toward);
+  }
+  uint32_t Mate(int k) {
+    if (k == 0) mates_ = CallFromPesFrame<uint64_t>(s_, pes_fn_140A48A30, carrier::Main(), OtherSide());
+    uint64_t entry = CallFromPesFrame<uint64_t>(s_, pes_fn_140A714E0, team_, int(At<uint8_t>(side_ + kSideAttack)));
+    entry += uint64_t(int64_t(OtherSide()) * 11 + k) * 8;
+    return At<uint32_t>(entry);
+  }
+  bool MateMayTakeIt(int k, uint32_t number) const {
+    return At<uint8_t>(match_ + number + kMatchFlags) != 0 && At<uint32_t>(mates_ + 0x4C00 + 4 * k) != 0;
+  }
+  bool OnlyHeGetsThere(uint32_t who, float reach, float angle, float extra) {
+    Search_(reach, angle, extra);
+    const uint64_t list = bp_ - 0x2C;
+    if (CallFromPesFrame<uint32_t>(s_, pes_fn_1421B7D40, list) == 0) return true;
+    if (CallFromPesFrame<uint32_t>(s_, pes_fn_1421B7D40, list) == 0) return true;
+    uint32_t i = 0;
+    do {
+      if (At<uint32_t>(bp_ - 0x28 + 8 * uint64_t(i)) != who) return false;
+      ++i;
+    } while (i < CallFromPesFrame<uint32_t>(s_, pes_fn_1421B7D40, list));
+    return true;
+  }
+  void AnswerLetItRun() {
+    const uint64_t slot = bp_ - 0x40;
+    CallFromPesFrame(s_, pes_fn_142119D80, slot);
+    At<int32_t>(slot) = 5;
+    const auto way = CallFromPesFrame<uint64_t>(s_, pes_fn_140A57450, ball_, bp_ - 0x80, 0);
+    At<float>(slot + 4) = At<float>(CallFromPesFrame<uint64_t>(s_, pes_fn_14046F230, way, sp_ + 0x78));
+    At<uint8_t>(slot + 9) = 1;
+    CallFromPesFrame(s_, pes_fn_142119E00, out_, slot);
+  }
+
+ private:
+  uint32_t MyNumber() const { return At<uint32_t>(At<uint64_t>(t_)); }
+  uint32_t MyTeam() const { return At<uint32_t>(At<uint64_t>(t_) + 8); }
+  uint32_t OtherSide() const { return MyTeam() <= 1 ? MyTeam() == 0 : 0; }
+  // who can get to where he stands: the nearest in bp-0x30, all of them in the list after it
+  void Search_(float reach, float angle, float extra) {
+    CallFromPesFrame(s_, pes_fn_1421085B0, bp_ - 0x2C);
+    At<uint32_t>(bp_ - 0x30) = 255;
+    CallFromPesFrame(s_, pes_fn_141587AA0, bp_ - 0x2C);
+    const auto direction = CallFromPesFrame<uint64_t>(s_, pes_fn_1405D06C0, sp_ + 0x74, going_);
+    At<Vec3>(bp_ - 0x80) = At<Vec3>(me_ + kManPlace);
+    const Numbers n;
+    const float ticks = CallFromPesFrame<float>(s_, pes_fn_141E532D0) * n.ahead_of_search + n.round;
+    CallFromPesFrame(s_, pes_fn_14063D2F0, bp_ - 0x30, thought_, MyNumber(), OtherSide(), bp_ - 0x80, direction, reach, angle, extra, 1,
+                     uint32_t(int64_t(ticks)), 0, uint32_t(-1));
+  }
+
+  PesState& s_;
+  uint64_t out_, t_, sp_, bp_, thought_, team_, done_, ball_, match_, side_, me_, man_ = 0, mates_ = 0;
+  float attack_ = 0.f, going_ = 0.f;
+};
+
+// (PES's object of the dribble, which is not read; room for the answer; what he knows)
+void LetItRun(PesState& s) {
+  const uint64_t out = s.gpr[RDX], t = s.gpr[R8], entry = s.gpr[RSP];
+  s.gpr[RSP] = entry - kOnFrame;
+  Watcher he(s, out, t, entry);
+  const bool yes = MayHeLetItRun(he, Numbers{});
+  s.gpr[RSP] = entry;
+  s.gpr[0] = yes;
+}
+
 }  // namespace
 
+PES_REPLACE_ANSWERS(142131810, LetItRun, 1, {s.gpr[RDX], 0x14})
 PES_REPLACE_ANSWERS(142130EE0, GoPast, 1, {s.gpr[RCX] + kTrickPause - 8, 12}, {s.gpr[RDX], sizeof(CarryAnswer)})
 PES_REPLACE(14212DC80, ListOpponents, {s.gpr[RCX], sizeof(Opponents)})
 PES_REPLACE(14212EC20, FindADirection, {s.gpr[RCX] + offsetof(Search, lean), sizeof(Search) - offsetof(Search, lean)})
