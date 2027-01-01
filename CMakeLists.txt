@@ -282,6 +282,7 @@ if(_pes_frame_layer)
       src/pes/order_level/pes_adapter.cpp
       src/pes/partner_wait/pes_adapter.cpp
       src/pes/depth_by_count/pes_adapter.cpp
+      src/pes/since_mark/pes_adapter.cpp
       src/pes/marking/pes_adapter.cpp
       src/pes/defender_cover/when.cpp
       src/pes/defender_cover/places.cpp
