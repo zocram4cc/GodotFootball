@@ -164,6 +164,7 @@ if(_pes_frame_layer)
       src/pes/path_length/pes_adapter.cpp
       src/pes/held_by_motion/pes_adapter.cpp
       src/pes/man_velocity/pes_adapter.cpp
+      src/pes/zone_ahead_of_man/pes_adapter.cpp
       src/pes/carrier_keeper_clear/pes_adapter.cpp
       src/pes/carrier_keeper_short/pes_adapter.cpp
       src/pes/carrier_keeper_pass/pes_adapter.cpp
