@@ -39,7 +39,11 @@ inline constexpr uint64_t kTeamChaser = 0x78, kTeamTrapLine = 0x13C, kTeamTrap =
 // The numbers and switches of the team sheet, and the instructions, by PES's numbers (docs/re/pes-re-tactics.md 1, 2, 6).
 enum SheetNumber { kSupportRange = 0, kDefensiveLine = 2, kCompactness = 3 };
 enum SheetSwitch { kBuildUp = 1, kDefensiveStyle = 4 };
-enum Instruction { kTikiTaka = 6, kSwarmTheBox = 11, kDeepDefensiveLine = 12, kGegenpress = 13, kCounterTarget = 15 };
+// The coach's instructions by PES's numbers (docs/re/pes-re-tactics.md 6.2, names INF). kDefensive is given to one man, the others to a side.
+enum Instruction {
+  kHugTheTouchline = 1, kFalseFullBacks = 3, kAttackingFullBacks = 4, kWingRotation = 5, kTikiTaka = 6, kCentringTargets = 7, kDefensive = 8,
+  kSwarmTheBox = 11, kDeepDefensiveLine = 12, kGegenpress = 13, kCounterTarget = 15
+};
 inline constexpr uint32_t kWholeTeam = 0xFF;
 
 // How far a line of the formation reaches as the coach drew it (0x1405FA7C0); across in the team's own frame.
