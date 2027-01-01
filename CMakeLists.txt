@@ -194,6 +194,7 @@ if(_pes_frame_layer)
       src/pes/in_time/pes_adapter.cpp
       src/pes/straight_to/pes_adapter.cpp
       src/pes/rotate_list/pes_adapter.cpp
+      src/pes/small_records/pes_adapter.cpp
       src/pes/carrier_early_cross/pes_adapter.cpp
       src/pes/carrier_change_sides/pes_adapter.cpp
       src/pes/carrier_one_two_pass/pes_adapter.cpp
