@@ -253,6 +253,8 @@ if(_pes_frame_layer)
       src/pes/save_plan/pes_adapter.cpp
       src/pes/cross_receiver/receiver.cpp
       src/pes/cross_receiver/pes_adapter.cpp
+      src/pes/own_lane/lane.cpp
+      src/pes/own_lane/pes_adapter.cpp
       src/pes/keeper_rush/rush.cpp
       src/pes/keeper_rush/pes_adapter.cpp
       src/pes/defender_press/press.cpp
