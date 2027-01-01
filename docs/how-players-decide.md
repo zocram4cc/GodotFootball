@@ -59,7 +59,7 @@ each logic frame, each man                                                    0x
 | the other thoughts | the keeper's passes, and those of a coached move, of a pattern and one without a name (kind 12) | translated |
 | `0x142111DB0` | the man while his side has the ball | [readable](../src/pes/side_has_ball/README.md) |
 | `0x1421128D0` | the man while the other side has it | [readable](../src/pes/without_ball/README.md) |
-| `0x142104C90` | the goalkeeper | translated; [rushing out](../src/pes/keeper_rush/README.md) and [saves](../src/pes/keeper_save/README.md) are readable |
+| `0x142104C90` | the goalkeeper | [readable](../src/pes/keeper_think/README.md), with [rushing out](../src/pes/keeper_rush/README.md) and [saves](../src/pes/keeper_save/README.md) |
 | `0x14210DD60` | the man in the middle of a kick | translated |
 | `0x1406295A0` | what MATCH_UP (facing the carrier) becomes: stand off or go at him | [readable](../src/pes/match_up/README.md) |
 
@@ -187,9 +187,8 @@ speed class, kick kind and receiver. The command goes to the man's movement, whi
 
 1. What the match's counter at `+0x11B0` counts: a man thinks only while it is 22. The restart's placing step compares the same byte with 20 (`0x14044A2D2`).
 2. Which team module writes which order, and the meaning of each order's extra data.
-3. The goalkeeper's brain `0x142104C90`.
-4. The other kinds of thought: safe pass, long ball, crosses, clearance, dribble, feint.
-5. **A flag PES never sets.** The thought "pass into space" (`0x142131810`) writes two words and one flag of its answer, but not the byte before the flag
+3. The kinds of thought still translated: a coached move, a pattern and one without a name (kind 12).
+4. **A flag PES never sets.** The thought "pass into space" (`0x142131810`) writes two words and one flag of its answer, but not the byte before the flag
    (byte 8 of the record it hands `0x142119E00`); the command giver (`0x14210E880`) copies that byte into the command (`+0x3B`). So the flag is whatever
    lay on the stack there. What reads it is not traced. Two bytes of padding after it are only carried along. It matters for the rewrite: a function
    written by hand that runs earlier on the same stack leaves other things there, and no check of that function or of the pass shows it; only a whole
