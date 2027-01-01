@@ -40,7 +40,7 @@ class Match {
   virtual int CoachsZone() = 0;                 // OPEN: team +0xB824
   virtual int ZoneOfHisPlace() = 0;             // of where he stands
   virtual int ZoneOfHisAim() = 0;               // of where his motion takes him
-  virtual float PlannedZ(uint32_t player) = 0;  // z of the place 0x140596C30 gives him
+  virtual Vec3 PlannedPlace(uint32_t player) = 0;  // the place 0x140596C30 gives him
   virtual bool StaysInsideTheBall() = 0;        // team +0xB6F6
   virtual int IndexInSide() = 0;                // 0x1404587B0
   virtual bool CanTakePart(uint32_t player) = 0;
@@ -56,6 +56,17 @@ class Match {
   virtual int WholeFramesPerSecond() = 0;
   virtual float Forward() = 0;                // +1 or -1 along x
 
+  // At the goal area line
+  virtual float GoalAreaLine() = 0;  // metres from the halfway line
+  virtual int OrderKind() = 0;       // of his team's order to him
+  virtual bool IsPast(float of, float than, float margin) = 0;  // 0x140A4C720, the way his side attacks
+  virtual float Heading() = 0;       // degrees, of his side's attack
+  virtual float Atan2(float along_x, float along_z) = 0;
+  virtual bool OpponentInTheCone(float bearing, float cone_deg, float reach_m) = 0;
+  virtual float BearingToBall(uint32_t from) = 0;
+  virtual uint32_t OpponentByDepth(int at) = 0;  // INF: the other side's men in the order 0x140A71500 gives
+  virtual bool OpponentInTheFan(uint32_t opponent, float bearing, float cone_deg, float reach_m) = 0;  // seen from him
+
  protected:
   ~Match() = default;
 };
@@ -64,6 +75,8 @@ class Match {
 bool PassGoesToHim(Match& match, bool or_a_look);
 // 0x14068BD90: does another already run at the depth he would?
 bool AnotherRunsThatDepth(Match& match);
+// 0x14068F600
+bool AtTheGoalAreaLine(Match& match);
 // 0x140692810
 bool PassWentShortBehindHim(Match& match);
 

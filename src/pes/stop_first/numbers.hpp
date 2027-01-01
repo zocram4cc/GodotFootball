@@ -10,6 +10,16 @@ struct Numbers {
   float kick_reach_squared = 400;      // m^2: and how near the giver
   // A pass went short behind him (0x140692810)
   float pass_far_squared = 400;  // m^2: from the ball to where the pass ends
+  // At the goal area line (0x14068F600)
+  float past_goal_area_m = 1.5f;       // metres past the line: over, whatever else
+  int order_to_the_line = 10;          // INF: the team's order kind under which the line is the end
+  float short_of_line_ordered_m = 2;   // metres short of the line, under that order
+  float short_of_line_m = 3;           // metres short of it, else: only then is the rest asked
+  float ball_ahead_m = 0.2f;           // what 0x140A4C720 is asked with first: ball against man
+  float ball_barely_behind_m = -0.1f;  // and then
+  float faces_from_ball_deg = 22;      // degrees: his course against the way from the ball to his place
+  float cone_deg = 50, cone_reach_m = 20;  // an opponent in front of him
+  float fan_reach_m = 30;              // metres, of the fan twice as wide as his turn to the ball
   // Another runs that depth (0x14068BD90)
   float same_depth_m = 10;             // metres across (z): two places this close are one run
   float walking_kmh_in_m_s = 0.6944444f;  // 2.5 km/h: PES's measure of a man who only stands, for his velocity

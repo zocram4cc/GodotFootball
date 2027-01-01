@@ -14,7 +14,7 @@ bool AnotherRunsThatDepth(Match& match) {
   const int wanted = match.CoachsZone();
   const int stands = match.ZoneOfHisPlace(), goes = match.ZoneOfHisAim();
   if (stands != wanted && goes != wanted) return false;
-  const float place_z = match.PlannedZ(man);
+  const float place_z = match.PlannedPlace(man).z;
   if (match.StaysInsideTheBall() && std::fabs(place_z) > std::fabs(match.Ball().z)) return false;
   // PES asks the same man's word in every turn of the loop: a word for him answers no.
   const int index = match.IndexInSide();
@@ -24,7 +24,7 @@ bool AnotherRunsThatDepth(Match& match) {
     const uint32_t mate = uint32_t(side) * kTeamSize + uint32_t(at);
     if (!match.CanTakePart(mate)) continue;
     // Himself among them.
-    somebody = kNumbers.same_depth_m > std::fabs(place_z - match.PlannedZ(mate));
+    somebody = kNumbers.same_depth_m > std::fabs(place_z - match.PlannedPlace(mate).z);
   }
   if (!somebody) return false;
   if (!match.CanTakePart(man) || !match.IsBeyond(kNumbers.beyond_margin_m)) return true;
