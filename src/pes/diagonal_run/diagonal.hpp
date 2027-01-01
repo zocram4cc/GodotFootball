@@ -131,7 +131,7 @@ class Match {
   virtual bool SecondFits(uint32_t man) = 0;   // 0x140615AC0, translated
   virtual bool OverAnyway(uint32_t man) = 0;   // 0x140696E70, translated
   virtual bool Point(uint32_t man, Vec3& to) = 0;  // 0x1406966A0
-  virtual bool OwnSpotTaken(uint32_t man) = 0;     // 0x140596C30, 0x14059A1F0 above the number
+  virtual bool OwnSpotTaken(uint32_t man) = 0;     // is the ball to his own spot worth more than half (spot_worth)
   virtual bool ProbeOwnSpot(uint32_t man) = 0;     // the angle to that spot probed, 0x140A4E720
   virtual bool Probe(uint32_t man, float bearing, float length, float width, uint8_t a, uint8_t b) = 0;  // 0x140A4E720
   virtual bool Lane(uint32_t man, const Vec3& from, float bearing, float length, float width) = 0;        // 0x140A53DA0
