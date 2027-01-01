@@ -63,6 +63,7 @@ each logic frame, each man                                                    0x
 | `0x142104C90` | the goalkeeper | [readable](../src/pes/keeper_think/README.md), with [rushing out](../src/pes/keeper_rush/README.md) and [saves](../src/pes/keeper_save/README.md) |
 | `0x14210DD60` | the man in the middle of a kick | translated |
 | `0x1406295A0` | what MATCH_UP (facing the carrier) becomes: stand off or go at him | [readable](../src/pes/match_up/README.md) |
+| `0x140A51D50` and others | what the defenders ask first: is the carrier's way free, where is the ball met, whom to go for | [readable](../src/pes/defender_search/README.md), unproven |
 
 ## What they choose, counted
 
