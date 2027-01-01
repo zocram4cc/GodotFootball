@@ -6,6 +6,12 @@
 
 **What decides instead:** the chance run, see [spaceRun](spaceRun.md), and [diagonalRun](diagonalRun.md).
 
+**The run itself never happens.** The exe has a line break run (`0x20`), but its "who may" answers nobody and nothing else starts it ([selectorVision](selectorVision.md#why-two-of-them-do-nothing)). Neither its worth nor its stop test (`0x1406127A0`, `0x140612830`) asks for this object.
+
+## For the patch
+
+Nothing here changes anything, and `offerNum_lineBreak` in [selectorVision](selectorVision.md) does not either.
+
 ## Fields
 
 | field | type, unit | in file | in memory | state | read by | what it does |

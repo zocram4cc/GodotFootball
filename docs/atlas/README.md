@@ -126,7 +126,7 @@ How high the back line stands, how far apart and how wide the lines are, the run
 | [which of the 48 team moves may happen](subConcept.md) | 3 (50 values) | 3 |
 | [the run that breaks the last line (no code asks for it)](lineBreak.md) | 14 | 0 |
 | [the overlapping full-back (no code asks for it)](overlap.md) | 7 | 0 |
-| [drifting away from a marker (one value read)](pullAway.md) | 15 | 1 |
+| [drifting away from a marker (a run that never happens)](pullAway.md) | 15 | 1 |
 | [one-twos and combinations (no code asks for it)](combination.md) | 11 (57 values) | 0 |
 | [despite its name, the pause before a man takes his set-piece place](moveOnPass.md) | 5 | 2 |
 
