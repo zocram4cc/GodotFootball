@@ -96,6 +96,35 @@ MADE_UP_AT(1406309A0, 14062D9A0) {
   c.Call(c.Arg(2), c.Arg(3), settings);
 }
 
+// As 0x14062D9A0 asks: (context, man, place, another man, the list it keeps at +0x14 of what it picked).
+MADE_UP_AT(140630E60, 14062D9A0) { c.Call(c.Arg(2), c.Arg(3), c.Arg(4), c.Int(0, 21), c.Arg(1) + 0x14); }
+// As 0x1406315B0 asks on its context and record.
+MADE_UP_AT(140631160, 1406315B0) { c.Call(c.Arg(2), CoverRecord(c), c.Int(0, 1)); }
+MADE_UP_AT(140631DE0, 1406315B0) { c.Call(c.Arg(2), CoverRecord(c)); }
+MADE_UP_AT(140632210, 1406315B0) { c.Call(c.Arg(2), CoverRecord(c), c.Int(0, 1)); }
+// As 0x140634470 asks: its three arguments and the side (+8 of the first), here also any man.
+MADE_UP_AT(140632E70, 140634470) {
+  c.Call(c.Arg(1), c.Arg(2), c.Arg(3), c.Chance(0.5) ? int64_t(At<int32_t>(c.Arg(1) + 8)) : c.Int(0, 21));
+}
+MADE_UP_AT(140633710, 140634470) {
+  c.Call(c.Arg(1), c.Arg(2), c.Arg(3), c.Chance(0.5) ? int64_t(At<int32_t>(c.Arg(1) + 8)) : c.Int(0, 21));
+}
+// As 0x140632AE0 passes its own arguments on.
+MADE_UP_AT(1406324A0, 140632AE0) { c.Call(c.Arg(1), c.Arg(2), c.Arg(3)); }
+// As 0x1406BA6C0 asks: (the record, a motion, a value, a flag, the motions it was given).
+MADE_UP_AT(1406BA5E0, 1406BA6C0) { c.Call(c.Arg(1), c.Int(0, 0x1124), c.Int(0, 4), c.Int(0, 1), c.Arg(3)); }
+// GUESS: the rows of places come from PES's database, so any row and one past either end.
+MADE_UP(140A597D0) { c.Call(c.Room(16), c.Int(-1, 40)); }
+// As 0x14210BE70 has them: (a plan, its turn, what it is told, its point, a tick, what is left of a jump).
+MADE_UP_AT(14210B890, 14210BE70) { c.Call(c.Room(0x3C, 0), c.Arg(3), c.Arg(4), c.Arg(5), c.Int(0, 249), c.Int(0, 100)); }
+// As 0x14211FE20 asks: (the thought, from where, a target, the man of its fifth argument, a flag, the debug colour).
+// GUESS: the target is any point of the pitch.
+MADE_UP_AT(14211FAF0, 14211FE20) {
+  const uint64_t target = c.Room(16);
+  c.Poke(target, c.Float(-52, 52)), c.Poke(target + 4, c.Float(0, 2)), c.Poke(target + 8, c.Float(-34, 34));
+  c.Call(c.Arg(2), c.Arg(3), target, c.Arg(5), c.Int(0, 1), uint32_t(0xFF0000FF));
+}
+
 // The four-number entry is filled the first time it is asked for: filled already, empty, and with something to fill.
 MADE_UP(14063CCF0) {
   const uint64_t holder = c.Room(0x28), kept = c.Room(0x20, 0);
