@@ -27,7 +27,7 @@ using namespace pes::keeper_ball_frame;
 
 enum { RAX = 0, RCX = 1, RDX = 2, RSP = 4, R8 = 8, R9 = 9 };
 // PES's stack below its caller's, and where the things lent to its functions lie on it.
-constexpr uint64_t kFrame = 0x180, kVectorAt = 0x60, kWordAt = 0x70, kOtherWordAt = 0x80, kPostAt = 0x90;
+constexpr uint64_t kFrame = 0x118, kVectorAt = 0x60, kWordAt = 0x70, kOtherWordAt = 0x80, kPostAt = 0x90;
 constexpr uint64_t kContextPlayer = 4, kContextAnalysisHolder = 0x38, kContextBody = 0x40, kHolderAnalysis = 0x18;
 constexpr uint64_t kOutBall = 0x44, kOutFrom = 0x50, kOutVelocity = 0x5C, kOutHeading = 0x68, kOutWord6C = 0x6C, kOutFrameAt = 0x6E,
                    kOutWord70 = 0x70, kOutFlag79 = 0x79, kTeamManWord6A4 = 0x6A4, kMotionVelocity = 0x574, kMotionFacing = 0x554;
