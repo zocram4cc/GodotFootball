@@ -49,6 +49,23 @@ struct Numbers {
   float wide_level_m = 10.0f;
   // Metres past the field's +0x14 that still count as the middle (0x14256AE1C).
   float middle_extra_m = 1.0f;
+
+  // --- does an opponent need no marker (0x14052D350) ---
+  // With the ball still ours, an opponent farther than this from the analysis' line is left (0x14259222C); also how far the ball must be ahead
+  // of the place he is to be met at.
+  float off_the_line_m = 5.0f, ball_ahead_m = 5.0f;
+  // The back men's closeness to the man who marked him last (0x140A62140, 99 when none): up to 20 the whole allowance, from 99 none, between
+  // them in proportion (0x14259BE1C, 0x1425C48CC, 0x1425C660C).
+  float closeness_full = 20.0f, closeness_none = 99.0f;
+  // A ball that needs longer than this many seconds to get to where it is going counts as slow (0x14259D5D0).
+  float slow_ball_s = 0.65f;
+  // Metres the opponent is past the analysis' line to have his facing asked, and the angle (0x14256AE1C, 0x142596E6C).
+  float past_line_m = 1.0f, facing_angle = 80.0f;
+  // 0x14259D654, metres, and the seconds since the events' count the side's own half asks for (the 6 in 0x14052DA36).
+  float second_line_margin_m = 3.0f;
+  uint32_t settled_seconds = 6;
+  // How far short of the team's second depth (+0x875C) a back man's run must reach (0x142565604).
+  float run_short_m = 2.0f;
 };
 
 }  // namespace pes::marking_needs
