@@ -139,7 +139,7 @@ void Think(PesState& s, uint64_t mind, uint64_t command) {
   Call(s, pes_fn_140924300, mind);
   Call(s, pes_fn_1408BFCB0, mind, mind + 0x1A474);
   const uint64_t body = Call<uint64_t>(s, pes_fn_140A48910, Main(), At<int32_t>(mind + kMan));
-  if (At<uint64_t>(mind + kFirst) != 0 && body != 0 && !(n.low_m <= At<float>(body + 0xC8))) Call(s, pes_fn_1408BFA40, mind, uint8_t(1));
+  if (At<uint64_t>(mind + kFirst) != 0 && body != 0 && n.low_m > At<float>(body + 0xC8)) Call(s, pes_fn_1408BFA40, mind, uint8_t(1));
   Call(s, pes_fn_14092F320, mind, command);
 }
 
