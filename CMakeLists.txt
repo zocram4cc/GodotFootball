@@ -191,6 +191,7 @@ if(_pes_frame_layer)
       src/pes/buffered_rotate/pes_adapter.cpp
       src/pes/named_by_order/pes_adapter.cpp
       src/pes/wide_place/pes_adapter.cpp
+      src/pes/keeper_memory/pes_adapter.cpp
       src/pes/carrier_dribble/pes_adapter.cpp
       src/pes/carrier_kick/pes_adapter.cpp
       src/pes/carrier_safe_pass/pes_adapter.cpp
