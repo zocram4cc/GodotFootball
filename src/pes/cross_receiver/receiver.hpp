@@ -12,4 +12,7 @@ bool IsACrossingPlace(float across, float up, float goal_area_half_width, float 
 // For a man whose spot is near the middle: it is on the ball's side.
 bool SpotSuits(float spot_across, float ball_across, const Numbers& numbers = kPes);
 
+// How wide the ball must be for a cross: the box's width at the box line, wider the nearer the goal line.
+float WideEnough(float up, float half_length, float box_line, float box_half_width, float field_8);
+
 }  // namespace pes::cross_receiver

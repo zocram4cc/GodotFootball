@@ -29,6 +29,22 @@ struct Numbers {
     float before_box = 7;    // m: the ball at least this far up
     int job = 0x26, order = 5, least_role = 4;
   } joins;
+
+  // The man who gets on the end of it (0x14061C120).
+  struct Receiver {
+    float before_box = 2;        // m: the ball at most so far before the box
+    float line_beyond_box = 3;   // m: their offside line at least so far from the box line
+    float carrier_off = 65;      // degrees off the team's way: turned so far away from it
+    float carrier_kmh = 22.5f;   // and faster than this, no cross
+    float ball_low = 0.8f;       // m
+    float back_of_box = 15;      // m before the box a man may stand
+    float look_side = 2;         // handed to 0x140A4C9A0 (OPEN)
+    float towards_within = 60;   // degrees: his run points the team's way
+    float room_wide = 90, room_far = 20;      // degrees either side, metres
+    float room_narrow = 160, room_near = 2.4f;
+    float near_end = 5, room_at_end = 4;      // m before field[0x20]; handed to 0x140A4E250 (OPEN)
+    int job = 0x26, order = 6, waiting_job = 0x30;  // names INF
+  } receiver;
 };
 inline constexpr Numbers kPes{};
 
