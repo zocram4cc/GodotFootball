@@ -73,6 +73,22 @@ struct Numbers {
   float speed_gap_km_h = 4.0f;          // km/h: the ball this much faster than the man
   float speed_gap_full_km_h = 15.0f;    // km/h: the gap from which the whole addition counts
   float late_extra_s = 0.2f;            // s
+
+  // A place for a man out wide near the other goal line (wide_place.hpp).
+  float short_of_area_m = 10.0f;        // m before the penalty area's front line: from there on
+  float past_half_width_m = 4.0f;       // m: the ball no further across than the goal area's half width and this
+  float man_from_ball_across_m = 12.0f;  // m
+  float man_behind_ball_m = -6.0f;      // m: OPEN, what 0x140A4C720 compares with it
+  float man_from_ball_m2 = 324.0f;      // m2: 18 m
+  float apart_from_him_m = 7.5f;        // m across from the one named
+  float apart_least_m = 9.0f;           // m
+  float most_from_ball_across_m = 11.0f;  // m
+  float round_degrees = 360.0f;         // degrees: any side
+  float place_clear_m = 8.0f;           // m
+  float way_cone_degrees = 40.0f;       // degrees
+  float way_beyond_m = 5.0f;            // m past the place
+  int order_byte_a = 95;                // OPEN: passed to 0x14059ED10
+  int order_byte_b = 2;                 // OPEN
 };
 inline constexpr Numbers kNumbers{};
 

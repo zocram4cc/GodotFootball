@@ -12,6 +12,7 @@
 #include "rank_lists.hpp"
 #include "reaction_ticks.hpp"
 #include "up_with_the_ball.hpp"
+#include "wide_place.hpp"
 
 namespace {
 
