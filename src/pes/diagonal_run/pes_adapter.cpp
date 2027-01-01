@@ -12,10 +12,10 @@
 
 #define PES_FUNCTIONS(X)                                                                                                                             \
   X(140CA1A50) X(140A48A30) X(140A48A10) X(140A489F0) X(140A48910) X(140A627E0) X(140A50250) X(1406405C0) X(140A53DA0) X(14043A0A0) X(14043A020)   \
-  X(141E532D0) X(141E5D4C0) X(140A401C0) X(140695800) X(140A63020) X(140599D90) X(140A714E0) X(140A40000) X(140A40050) X(140A4E120) X(1405A7FE0)   \
+  X(141E532D0) X(141E5D4C0) X(140A401C0) X(140A63020) X(140599D90) X(140A714E0) X(140A40000) X(140A40050) X(140A4E120) X(1405A7FE0)   \
   X(1406966A0) X(140A580A0) X(1405A4830) X(140593BD0) X(140A58320) X(140A6C6D0) X(1404C8DC0) X(140A62850) X(140A4C9A0)   \
   X(140596C30) X(14059A1F0) X(140A92D40) X(140A4E720) X(140615AC0) X(140A79640) X(140A6C780) X(14046F230) X(140A6CF70) X(14042D470) X(1404AB8E0)   \
-  X(140A6E340) X(14124DAD0) X(1404C8EA0) X(140A63950)
+  X(140A6E340) X(14124DAD0) X(140A53460) X(14050F560) X(140A76240) X(140439FE0) X(140A4C720) X(14043C430) X(140696E70) X(1404C8EA0) X(140A63950)
 #define DECLARE(va) void pes_fn_##va(PesState& s);
 PES_FUNCTIONS(DECLARE)
 #undef DECLARE
@@ -38,6 +38,7 @@ constexpr uint64_t kMainMatch = 0x270, kMainPitch = 0x2AA8, kMainBall = 0x40, kA
                    kAnalysisNamedAny = 0x24D38, kAnalysisNamed = 0x24D44, kAnalysisLines = 20;
 constexpr uint64_t kTeamRoles = 0x4C00, kTeamRoleGate = 0xC48, kTeamManForTheBall = 0x78, kTeamMustRun = 0xB6E0, kTeamHoldsBack = 0x8C1F;
 constexpr uint64_t kAnalysisCrowd = 0x2470C, kTeamSheetAcross = 0x48FC, kGiftStrongFoot = 0x34;
+constexpr uint64_t kTeamNotes = 0x288, kTeamNoteBytes = 0x40;
 constexpr uint64_t kBodyFacing = 0x554, kMotionCode = 0x01, kMotionFlags = 0x08, kSettingLeastSpeed = 0x54;
 constexpr int kRunSwitch = 0x1F, kLeastSpeedSetting = 0xBD;
 constexpr float kVelocity = 0.6944444444444444f;
@@ -81,7 +82,25 @@ class PesMatch : public Match {
     const uint64_t latest = Call<uint64_t>(s_, pes_fn_140A401C0, Ours() + pes::runs::kTeamHistory + pes::runs::kHistoryBytes * number, 0);
     return int(At<uint32_t>(latest + pes::runs::kHistoryNow) - At<uint32_t>(latest + pes::runs::kHistorySince));
   }
-  bool MustEnd(uint32_t player) override { return Call<bool>(s_, pes_fn_140695800, c_.match_ai, player); }
+  bool IsDown(uint32_t player) override { return Call<bool>(s_, pes_fn_140A53460, c_.match_ai, player); }
+  bool IsTakenUp(uint32_t player) override { return Call<bool>(s_, pes_fn_14050F560, Record(player)); }
+  int NoteOfHisRun(uint32_t number) override { return At<uint8_t>(c_.team + kTeamNotes + kTeamNoteBytes * number); }
+  float GoingAcross(uint32_t player) override { return At<float>(Call<uint64_t>(s_, pes_fn_140A76240, Body(player)) + 8); }
+  float Bearing(uint32_t from, uint32_t to) override { return Call<float>(s_, pes_fn_140439FE0, Analysis(), from, to); }
+  bool IsBeyondTheBall(uint32_t player, float margin) override {
+    return Call<bool>(s_, pes_fn_140A4C720, At<float>(Body(player) + kBodyX), At<float>(Analysis() + kAnalysisBall),
+                      At<uint8_t>(c_.team + pes::defence::kTeamForward), margin);
+  }
+  float PitchOuterLine() override { return At<float>(At<uint64_t>(Main() + kMainPitch) + 0x20); }
+  float SprintPerTick(float kmh) override { return Call<float>(s_, pes_fn_14043C430, kmh); }
+  float SpeedInAll(uint32_t player) override {
+    const uint64_t body = Body(player);
+    const float per = kVelocity / FpsAsFloat();
+    Vec3 out{};
+    const Vec3 v = At<Vec3>(Call<uint64_t>(s_, pes_fn_140A6C6D0, body, AddressOf(out), per));
+    return std::sqrt(v.y * v.y + v.x * v.x + v.z * v.z);
+  }
+  bool EndsAnyway(uint32_t player) override { return Call<bool>(s_, pes_fn_140696E70, c_.match_ai, player); }
 
   uint32_t LeftOutOfPoints() override { return Call<uint32_t>(s_, pes_fn_140A63020, c_.match_ai, c_.side); }
   void AskBeforePoints() override { Call(s_, pes_fn_140599D90, c_.match_ai, c_.side); }
@@ -199,6 +218,18 @@ void DiagonalAtAPoint(PesState& s) {
   s.gpr[RAX] = IsAtAPoint(m, player, Numbers{});
 }
 
+// (the match's AI, the man) -> true: his run is over
+void DiagonalMustEnd(PesState& s) {
+  const uint64_t ai = s.gpr[RCX];
+  const uint32_t player = uint32_t(s.gpr[RDX]);
+  Context c{};
+  c.match_ai = ai;
+  c.side = player >= kTeamSize && player < kPlayers;
+  c.team = Call<uint64_t>(s, pes_fn_140A48A30, Main(), c.side);
+  PesMatch m(s, c, c.team);
+  s.gpr[RAX] = MustEnd(m, player, Numbers{});
+}
+
 // (the run, what the manager handed out, the team) -> who may: a bit a man, or all
 void DiagonalMask(PesState& s) {
   const uint64_t run = s.gpr[RCX];
@@ -278,6 +309,7 @@ void DiagonalBehindTheMarker(PesState& s) {
 
 PES_REPLACE_ANSWERS(140614290, DiagonalMask, 4, {s.gpr[RCX] + kRunMen, 0x14})
 PES_REPLACE_ANSWERS(140612CF0, DiagonalPoint, 8, {s.gpr[RDX], 12})
+PES_REPLACE_ANSWERS(140695800, DiagonalMustEnd, 1)
 PES_REPLACE_ANSWERS(140615090, DiagonalStops, 1)
 PES_REPLACE_ANSWERS(1406138B0, DiagonalManOnTheBall, 4)
 PES_REPLACE_ANSWERS(140615180, DiagonalFitToBreakAway, 1)

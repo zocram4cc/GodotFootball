@@ -64,7 +64,16 @@ class Match {
   virtual uint32_t Reference() = 0;
   virtual float FpsAsFloat() = 0;
   virtual int RunAge(uint32_t number) = 0;
-  virtual bool MustEnd(uint32_t player) = 0;          // 0x140695800
+  virtual bool IsDown(uint32_t player) = 0;           // 0x140A53460 (OPEN)
+  virtual bool IsTakenUp(uint32_t player) = 0;        // 0x14050F560 of his record (OPEN)
+  virtual int NoteOfHisRun(uint32_t number) = 0;      // the team block's +0x288 + number * 64; 2: behind the marker
+  virtual float GoingAcross(uint32_t player) = 0;     // where 0x140A76240 puts him, across
+  virtual float Bearing(uint32_t from, uint32_t to) = 0;  // 0x140439FE0
+  virtual bool IsBeyondTheBall(uint32_t player, float margin) = 0;  // 0x140A4C720
+  virtual float PitchOuterLine() = 0;                 // the pitch's +0x20
+  virtual float SprintPerTick(float kmh) = 0;         // 0x14043C430
+  virtual float SpeedInAll(uint32_t player) = 0;      // metres a tick, up and down too
+  virtual bool EndsAnyway(uint32_t player) = 0;       // 0x140696E70
 
   virtual uint32_t LeftOutOfPoints() = 0;             // 0x140A63020 (OPEN)
   virtual void AskBeforePoints() = 0;                 // 0x140599D90, its answer unused (OPEN)
@@ -114,6 +123,8 @@ class Match {
 uint32_t ManOnTheBall(Match& m);
 // The ball is not in front of him, up our attack, unless he is an outlet by role (3, 4, 6, 9) anyway.
 bool HasNoBallInFront(Match& m, uint32_t player, const Numbers& n);
+// The run is over: too far from the ball, off his place, past the lines, turned away from, or no longer running at it.
+bool MustEnd(Match& m, uint32_t player, const Numbers& n);
 bool Stops(Match& m, uint32_t player, const Numbers& n);
 
 // The man may break away off the man on the ball: we are graded on, and he is on the middle's side of him.

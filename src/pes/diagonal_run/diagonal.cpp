@@ -111,6 +111,10 @@ bool IsMovingForUs(Match& m, uint32_t on_ball, const Numbers& n) {
   return !m.IsKicking(on_ball);
 }
 
+bool IsTurnedFromHim(Match& m, uint32_t on_ball, uint32_t player, const Numbers& n) {
+  return on_ball >= kPlayers || std::fabs(m.Turn(m.Facing(on_ball), m.Bearing(on_ball, player))) > n.pass_looks;
+}
+
 }  // namespace
 
 uint32_t ManOnTheBall(Match& m) {
@@ -129,11 +133,40 @@ bool HasNoBallInFront(Match& m, uint32_t player, const Numbers& n) {
   return m.BallInHisCone(player, n.ball_cone, n.ball_reach);
 }
 
+bool MustEnd(Match& m, uint32_t player, const Numbers& n) {
+  const uint32_t number = NumberOf(player);
+  if (m.IsDown(player) || m.IsTakenUp(player)) return true;
+  if (std::fabs(m.Place(player).x - m.BallPlace().x) > n.ball_along) return true;
+  if (m.AskBeforeSheet(player, n.asked) && std::fabs(m.SheetAcross(number) - m.Across(player)) > n.sheet_leave) return true;
+  if (m.IsLevelWith(player, m.Up(player) > m.PitchOuterLine() ? n.past_margin : 0.0f)) return true;
+
+  const uint32_t on_ball = ManOnTheBall(m);
+  const Vec3 ball = m.BallPlace(), him = m.Place(player);
+  const float dz = ball.z - him.z, dx = ball.x - him.x, distance2 = dz * dz + dx * dx;
+  if (distance2 > n.other_side_from && m.IsLevelWith(player, n.other_side_margin) && Sign(ball.z - him.z) != Sign(m.GoingAcross(player) - him.z) &&
+      IsTurnedFromHim(m, on_ball, player, n))
+    return true;
+
+  const float heading = m.AttackHeading();
+  if (m.NoteOfHisRun(number) == 2) {
+    if (distance2 > n.marked_far || on_ball >= kPlayers) return true;
+    if (std::fabs(m.Turn(m.Facing(on_ball), heading)) > n.marked_turned) return true;
+    if (m.IsBeyondTheBall(player, n.marked_ahead)) return true;
+  } else if (distance2 > n.near_ball && uint32_t(m.RunAge(number)) > Ticks(m, n.under_way)) {
+    if (!m.IsLevelWith(player, n.under_way_margin)) return true;
+    const float sprint = m.SprintPerTick(n.sprint);
+    if (sprint * n.sprint_share > m.SpeedInAll(player)) return true;
+    if (std::fabs(m.Turn(heading, m.Facing(player))) > n.turned) return true;
+    if (IsTurnedFromHim(m, on_ball, player, n)) return true;
+  }
+  return m.EndsAnyway(player);
+}
+
 bool Stops(Match& m, uint32_t player, const Numbers& n) {
   if (!m.InPlay() || !m.WeHaveTheBall() || m.IsTheReference(player)) return true;
   const uint32_t age = uint32_t(m.RunAge(NumberOf(player)));
   if (age < uint32_t(int64_t(m.FpsAsFloat() * n.lasts + 0.5f))) return false;
-  return m.MustEnd(player);
+  return MustEnd(m, player, n);
 }
 
 bool IsFitToBreakAway(Match& m, uint32_t player, const Numbers& n) {

@@ -45,6 +45,20 @@ struct Numbers {
   int asked = 10;                  // handed to 0x140A63950 (OPEN)
   float sheet_across = 2;
 
+  // Must end (0x140695800).
+  float ball_along = 25;           // further from the ball along the pitch
+  float sheet_leave = 3;
+  float past_margin = 0.8f;        // 0x140A4C9A0's margin past the pitch's +0x20 line
+  float other_side_from = 100;     // squared metres: from so far, heading across the ball
+  float other_side_margin = -2.5f;
+  float pass_looks = 100;          // degrees: the man on the ball facing so far from him
+  float marked_far = 400, marked_turned = 120, marked_ahead = 3;
+  float near_ball = 144;           // squared metres: within it he runs on
+  float under_way = 0.7f;          // seconds
+  float under_way_margin = -3;
+  float sprint = 22.5f, sprint_share = 0.7f;  // km/h
+  float turned = 120;
+
   // When it stops.
   float lasts = 0.2f;              // not before
 };
