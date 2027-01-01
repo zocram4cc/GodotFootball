@@ -2,6 +2,7 @@
 #include <cstdint>
 #include <cstring>
 
+#include "../pes_call.hpp"
 #include "../pes_replace.hpp"
 #include "pace.hpp"
 
