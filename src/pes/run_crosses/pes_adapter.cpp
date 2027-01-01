@@ -70,7 +70,7 @@ bool CrossesARun(PesState& s, uint64_t self, int32_t man, float way) {
 
     const float between = At<float>(At<uint64_t>(self + 0x18) + uint64_t(int64_t(int32_t(mate)) * 22 + man) * 4 + kAnalysisDirections);
     const float side_of = CallFromPesFrame<float>(s, pes_fn_14043A0A0, heading, between);
-    const float turn = (0.0f <= side_of ? 1.0f : -1.0f) * kPes.apart_deg;
+    const float turn = (0.0f > side_of ? -1.0f : 1.0f) * kPes.apart_deg;  // PES: +1 for a value that is no number
     mine = Wrapped(mine - turn);
     his = Wrapped(his + turn);
 
