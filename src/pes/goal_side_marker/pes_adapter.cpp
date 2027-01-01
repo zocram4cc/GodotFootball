@@ -23,7 +23,7 @@ using pes::touch::Vec3;
 using namespace pes::goal_side_marker;
 
 enum { RAX = 0, RCX = 1, RDX = 2, RSP = 4 };
-constexpr uint64_t kFrame = 0x100;  // PES's stack below its caller's
+constexpr uint64_t kFrame = 0xF8;  // PES's stack below its caller's
 constexpr uint64_t kFieldGoalHalfWidth = 0x08, kFieldGoalAreaLine = 0x10, kFieldBoxLine = 0x18, kFieldBoxHalfWidth = 0x1C;
 
 bool IsMarkedGoalSide(PesState& s, uint64_t teams, uint32_t man) {

@@ -21,7 +21,7 @@ using pes::touch::Vec3;
 using namespace pes::near_the_ball_gate;
 
 enum { RAX = 0, RCX = 1, RDX = 2, RSP = 4 };
-constexpr uint64_t kFrame = 0x58;  // PES's stack below its caller's
+constexpr uint64_t kFrame = 0x48;  // PES's stack below its caller's
 constexpr uint64_t kFieldBoxLine = 0x18, kFieldBoxHalfWidth = 0x1C;
 
 bool IsOpen(PesState& s, uint64_t teams, uint32_t man, float value) {

@@ -20,7 +20,7 @@ using pes::touch::Main;
 using namespace pes::in_front_by_the_ball;
 
 enum { RAX = 0, RCX = 1, RDX = 2, RSP = 4 };
-constexpr uint64_t kFrame = 0x58;  // PES's stack below its caller's
+constexpr uint64_t kFrame = 0x38;  // PES's stack below its caller's
 constexpr uint64_t kTeamManWords = 0x8828, kManWordStride = 8;
 constexpr uint64_t kFieldGoalAreaHalfWidth = 0x14, kFieldBoxLine = 0x18;
 

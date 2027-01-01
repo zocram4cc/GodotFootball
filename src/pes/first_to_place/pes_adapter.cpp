@@ -22,7 +22,7 @@ using pes::touch::Vec3;
 using namespace pes::first_to_place;
 
 enum { RAX = 0, RCX = 1, RDX = 2, RSP = 4, R8 = 8, R9 = 9 };
-constexpr uint64_t kFrame = 0x100, kPlaceAt = 0x60;  // PES's stack below its caller's, and the place it lends on it
+constexpr uint64_t kFrame = 0xB8, kPlaceAt = 0x60;  // PES's stack below its caller's, and the place it lends on it
 
 class Asked {
  public:

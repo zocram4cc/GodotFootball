@@ -25,7 +25,7 @@ using namespace pes::side_step_point;
 
 enum { RCX = 1, RDX = 2, RSP = 4, R8 = 8, R9 = 9 };
 // PES's stack below its caller's, and where the things lent to its functions lie on it.
-constexpr uint64_t kFrame = 0x180, kVelocityAt = 0x60, kAheadAt = 0x70, kBehindAt = 0x80, kNearestAt = 0x90, kHeadingAt = 0xA0, kSumAt = 0xA4,
+constexpr uint64_t kFrame = 0x148, kVelocityAt = 0x60, kAheadAt = 0x70, kBehindAt = 0x80, kNearestAt = 0x90, kHeadingAt = 0xA0, kSumAt = 0xA4,
                    kPointAt = 0xB0;
 constexpr float kSlowest_m_s = 0.6944444f;
 // The state kept (rcx), the command (rdx), the record (r8) and the input (r9).

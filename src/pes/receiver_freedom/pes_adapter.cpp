@@ -20,7 +20,7 @@ using pes::CallFromPesFrame;
 using namespace pes::receiver_freedom;
 
 enum { RAX = 0, RCX = 1, RSP = 4, R8 = 8, R9 = 9 };
-constexpr uint64_t kFrame = 0x100, kBearingAt = 0x60, kOtherBearingAt = 0x70;  // PES's stack below its caller's, and what it lends on it
+constexpr uint64_t kFrame = 0xE8, kBearingAt = 0x60, kOtherBearingAt = 0x70;  // PES's stack below its caller's, and what it lends on it
 
 uint64_t AddressOf(const Point& p) { return reinterpret_cast<uint64_t>(&p); }
 
