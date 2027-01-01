@@ -181,6 +181,7 @@ if(_pes_frame_layer)
       src/pes/restart_deep_in_our_end/pes_adapter.cpp
       src/pes/sorted_merge/pes_adapter.cpp
       src/pes/who_takes_it/pes_adapter.cpp
+      src/pes/pass_start/pes_adapter.cpp
       src/pes/carrier_keeper_pass/pes_adapter.cpp
       src/pes/carrier_keeper_carry/pes_adapter.cpp
       src/pes/carrier_cross/pes_adapter.cpp
