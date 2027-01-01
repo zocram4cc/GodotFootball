@@ -21,6 +21,7 @@ namespace {
 
 using pes::At;
 using pes::CallFromPesFrame;
+using pes::StackRoom;
 using namespace pes::touch;
 namespace bearings = pes::bearings;
 

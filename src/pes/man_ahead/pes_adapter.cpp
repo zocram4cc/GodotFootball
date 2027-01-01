@@ -55,7 +55,7 @@ class Man {
   }
   void LooksUpHowHeSteps() {
     Ask<void>(pes_fn_140A75720, motion_);
-    const bool flag = Ask<bool>(pes_fn_140A74160, motion_);
+    const uint8_t flag = Ask<uint8_t>(pes_fn_140A74160, motion_);  // the waypoint he is at, not a yes or no
     At<uint8_t>(stack_ + kWay) = flag;
   }
   float TicksPerSecond() { return Ask<float>(pes_fn_141E532D0); }
