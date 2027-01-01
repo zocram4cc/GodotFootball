@@ -223,6 +223,7 @@ if(_pes_frame_layer)
       src/pes/plan_clock/pes_adapter.cpp
       src/pes/first_to_ball/pes_adapter.cpp
       src/pes/run_spot/pes_adapter.cpp
+      src/pes/line_depth/pes_adapter.cpp
       src/pes/counter_named/pes_adapter.cpp
       src/pes/counter_run/pes_adapter.cpp
       src/pes/second_line_run/pes_adapter.cpp
