@@ -9,6 +9,7 @@ constexpr int kHolding = 0x1E, kAfterwards = 1;                 // orders (OPEN 
 constexpr int kRunningFlag = 21, kTurningFlag = 32;              // bits of a motion's flags (OPEN)
 constexpr float kDegreesPerRadian = 57.29578f, kTwoPi = 6.2831855f;
 constexpr uint32_t kEverybody = 0xFFFFFFFF;
+constexpr int kRightFooted = 0, kLeftFooted = 1;
 constexpr int kOutletRoles = (1 << 3) | (1 << 4) | (1 << 6) | (1 << 9), kHighestRole = 9;
 
 uint32_t NumberOf(uint32_t man) { return man < kPlayers ? man % kTeamSize : 0; }
@@ -73,7 +74,7 @@ bool HasRoomTowardsHisPlace(Match& m, uint32_t player, const Numbers& n) {
 bool MayRunBehind(Match& m, uint32_t player, uint32_t number, int order, const Numbers& n) {
   const bool takes_part = m.MayStillTakePart(player);
   const bool named = m.IsNamed(number);
-  const bool ready = m.IsReadyToRun(player);
+  const bool ready = IsFitToBreakAway(m, player, n);
   if (!named && !takes_part && !ready) return false;
   if (m.MotionFlag(player, kRunningFlag)) return false;
   if (!m.MayRunBehind(player) && !m.IsUrgedOn()) return false;
@@ -135,6 +136,42 @@ bool Stops(Match& m, uint32_t player, const Numbers& n) {
   return m.MustEnd(player);
 }
 
+bool IsFitToBreakAway(Match& m, uint32_t player, const Numbers& n) {
+  if (!m.IsUrgedOn()) return false;
+  const uint32_t carrier = ManOnTheBall(m);
+  const float ball = m.BallAcross();
+  if (std::fabs(ball) > m.PitchGoalAreaHalfWidth() && m.BallUp() > m.PitchBoxLine() - n.deep_margin) {
+    // Wide and deep: not if his strong foot is the outer one.
+    const int foot = m.StrongFoot(carrier);
+    if (m.Forward() * ball <= 0.0f ? foot == kLeftFooted : foot == kRightFooted) return false;
+  }
+  const float wide = m.Across(carrier);
+  if (Sign(0.0f - wide) != Sign(m.Across(player) - wide)) return false;
+  return !(std::fabs(m.Turn(m.AttackHeading(), m.Facing(carrier))) > n.carrier_looks);
+}
+
+bool IsAtAPoint(Match& m, uint32_t player, const Numbers& n) {
+  const uint32_t other = m.ManARunToAPointIsOff();
+  if (other >= kPlayers) return false;
+  if (m.CrowdValue(other) > n.crowd_value) return false;
+  if (m.Up(other) > m.Up(player)) return false;
+  if (!(m.Up(player) <= m.PitchBoxLine() + n.past_box)) return false;
+  const float z = m.Across(player);
+  if (std::fabs(z - m.Across(other)) > n.level_across) return false;
+  if (std::fabs(z) > n.widest) return false;
+  if (std::fabs(m.Up(player) - m.Up(other)) > n.apart_along) return false;
+  if (!m.ManInCone(player, other, n.in_front_cone, n.in_front_reach)) return false;
+  if (m.DistanceSquared(other, player) > n.near_him) return false;
+  if (std::fabs(m.Turn(m.AttackHeading(), m.Facing(other))) > n.him_looks) return false;
+  if (m.HasManInHisCone(other, n.his_cone, n.his_reach)) return false;
+  if (!m.IsLevelWith(player, n.gone_past)) return false;
+  const uint32_t marker = m.MarkerOf(player);
+  if (marker >= kPlayers) return false;
+  if (m.DistanceSquared(player, marker) > n.marker_near) return false;
+  if (!m.AskBeforeSheet(player, n.asked)) return true;
+  return !(std::fabs(m.SheetAcross(NumberOf(player)) - z) > n.sheet_across);
+}
+
 bool RunToAPoint(Match& m, uint32_t& men, Vec3& point, const Numbers& n) {
   const uint32_t left_out = m.LeftOutOfPoints();
   m.AskBeforePoints();
@@ -146,7 +183,7 @@ bool RunToAPoint(Match& m, uint32_t& men, Vec3& point, const Numbers& n) {
     if (!m.IsFree(uint32_t(m.Order(number)), man)) continue;
     if (m.MotionFlag(man, kRunningFlag)) continue;
     if (m.SinceLast(man, kDiagonalOrder) < Ticks(m, n.point_again)) continue;
-    if (m.IsBusy(man) || !m.IsAtAPoint(man)) continue;
+    if (m.IsBusy(man) || !IsAtAPoint(m, man, n)) continue;
     Vec3 found{};
     if (!m.PointFor(man, found)) continue;
     men |= 1u << number;

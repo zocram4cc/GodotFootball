@@ -75,14 +75,12 @@ class Match {
   virtual bool MotionFlag(uint32_t player, int bit) = 0;  // of his motion's flags at +8
   virtual uint32_t SinceLast(uint32_t player, int order) = 0;  // ticks
   virtual bool IsBusy(uint32_t player) = 0;           // 0x1405A7FE0 (OPEN)
-  virtual bool IsAtAPoint(uint32_t player) = 0;       // 0x140615770
   virtual bool PointFor(uint32_t player, Vec3& point) = 0;  // 0x1406966A0
   virtual int OrderGroup(int order) = 0;              // 0x140A40050
   virtual bool HoldsBack(uint32_t number) = 0;        // our team block +0x8C1F + number (OPEN)
   virtual int PositionClass(uint32_t player) = 0;     // 0x140A580A0 of his record
   virtual bool MayStillTakePart(uint32_t player) = 0;
   virtual bool IsNamed(uint32_t number) = 0;          // the analysis' flag word (OPEN), +0x24D38/+0x24D44
-  virtual bool IsReadyToRun(uint32_t player) = 0;     // 0x140615180
   virtual bool MayRunBehind(uint32_t player) = 0;     // 0x140593BD0 (OPEN)
   virtual int Tracked(uint32_t player) = 0;           // 0x140A58320 of his record (OPEN)
   virtual float Speed(uint32_t player) = 0;           // along the ground, metres a tick
@@ -97,6 +95,19 @@ class Match {
   virtual bool OpponentInCone(uint32_t of, float bearing, float cone, float reach) = 0;  // 0x140A4E720
   virtual bool PassLooksOn(uint32_t player) = 0;      // 0x140615AC0
   virtual void Sort(Ranking& list) = 0;               // 0x140A79640
+  virtual int StrongFoot(uint32_t player) = 0;        // 0 right, 1 left
+  virtual float Forward() = 0;                        // 1 or -1: the goal we attack
+  virtual uint32_t ManARunToAPointIsOff() = 0;        // 0x140A63020 (OPEN)
+  virtual float CrowdValue(uint32_t player) = 0;      // the analysis' measure at +0x2470C (OPEN)
+  virtual float Up(uint32_t player) = 0;
+  virtual float BallUp() = 0;
+  virtual float PitchBoxLine() = 0;
+  virtual bool ManInCone(uint32_t of, uint32_t at, float cone, float reach) = 0;  // 0x140A53DA0 up our attack
+  virtual bool HasManInHisCone(uint32_t of, float cone, float reach) = 0;         // 0x140A4E720 up our attack
+  virtual bool IsLevelWith(uint32_t player, float margin) = 0;  // 0x140A4C9A0 with a margin
+  virtual float DistanceSquared(uint32_t a, uint32_t b) = 0;
+  virtual bool AskBeforeSheet(uint32_t player, int what) = 0;  // 0x140A63950 (OPEN)
+  virtual float SheetAcross(uint32_t number) = 0;     // the team block's +0x48FC + number * 12 (OPEN)
 };
 
 // The man the run is made off: PES's man on the ball, or, when PES names none and he is graded on, the team's.
@@ -105,6 +116,10 @@ uint32_t ManOnTheBall(Match& m);
 bool HasNoBallInFront(Match& m, uint32_t player, const Numbers& n);
 bool Stops(Match& m, uint32_t player, const Numbers& n);
 
+// The man may break away off the man on the ball: we are graded on, and he is on the middle's side of him.
+bool IsFitToBreakAway(Match& m, uint32_t player, const Numbers& n);
+// The man stands where a run to a point starts from: beside the man it is run off, that one marking nothing of the way.
+bool IsAtAPoint(Match& m, uint32_t player, const Numbers& n);
 // The first man of the side, in order, who can run to a point of his own: marks him, and says where.
 bool RunToAPoint(Match& m, uint32_t& men, Vec3& point, const Numbers& n);
 // The first, by the list with the men inside the ball put ahead, who can run behind his marker: marks him.

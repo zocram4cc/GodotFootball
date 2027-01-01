@@ -29,6 +29,22 @@ struct Numbers {
   float point_far = 50;            // 0x14059A1F0 of the place 0x140596C30 gives: not above it
   float room_cone = 80, room_reach = 20;
 
+  // Fit to break away (0x140615180).
+  float deep_margin = 10;          // wide, the man on the ball is deep from the box line less this
+  float carrier_looks = 100;       // degrees off our attack
+
+  // At a point (0x140615770).
+  float crowd_value = 9;           // the analysis' value of the man it is run off: not above (OPEN what)
+  float past_box = 1;
+  float level_across = 3.5f, widest = 10, apart_along = 9;
+  float in_front_cone = 140, in_front_reach = 10;
+  float near_him = 100, him_looks = 100;  // squared metres; degrees
+  float his_cone = 50, his_reach = 4;
+  float gone_past = -3.5f;         // 0x140A4C9A0's margin
+  float marker_near = 16;          // squared metres
+  int asked = 10;                  // handed to 0x140A63950 (OPEN)
+  float sheet_across = 2;
+
   // When it stops.
   float lasts = 0.2f;              // not before
 };
