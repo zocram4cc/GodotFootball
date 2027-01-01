@@ -49,6 +49,7 @@ class Ask final : public empty::Asks {
 };
 
 void Empty(PesState& s) {
+  const pes::StackRoom room(s, 0x28);
   Ask ask(s, s.gpr[RCX]);
   const empty::Numbers numbers;
   empty::Reset(ask, numbers);

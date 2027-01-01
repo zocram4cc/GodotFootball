@@ -28,6 +28,7 @@ class Ask final : public pes::emptied_record::Asks {
 };
 
 void Build(PesState& s) {
+  const pes::StackRoom room(s, 0x48);
   const uint64_t self = s.gpr[RCX];
   Ask ask(s, self);
   const pes::emptied_record::Numbers numbers;

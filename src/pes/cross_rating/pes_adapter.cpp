@@ -112,6 +112,7 @@ class Ask final : public rating::Asks {
 };
 
 void RateAnArea(PesState& s) {
+  const pes::StackRoom room(s, 0x138);
   Ask ask(s, s.gpr[RCX], int(uint32_t(s.gpr[RDX])), s.gpr[R8]);
   const rating::Numbers numbers;
   s.gpr[RAX] = uint32_t(rating::RateTheArea(ask, numbers));

@@ -88,6 +88,7 @@ class Ask final : public excused::Asks {
 };
 
 void Excused(PesState& s) {
+  const pes::StackRoom room(s, 0x88);
   Ask ask(s, s.gpr[RCX], s.gpr[RDX], int(uint32_t(s.gpr[R9])));
   const excused::Numbers numbers;
   s.gpr[RAX] = excused::IsExcused(ask, numbers);

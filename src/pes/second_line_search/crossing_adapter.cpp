@@ -94,6 +94,7 @@ class Ask final : public search::Crossing {
 };
 
 void MatesWayFirst(PesState& s) {
+  const pes::StackRoom room(s, 0x118);
   Ask ask(s, s.gpr[RCX], int(uint32_t(s.gpr[RDX])), s.gpr[R8], int(uint32_t(s.gpr[R9])));
   const search::CrossingNumbers numbers;
   s.gpr[RAX] = search::AMatesWayComesFirst(ask, numbers);

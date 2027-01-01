@@ -70,12 +70,13 @@ class Ask final : public picture_of::Asks {
 };
 
 void TakeThePicture(PesState& s) {
-  Ask ask(s);
+  Ask ask(s);  // reads the arguments on the stack
   // PES keeps two distances between the caller's tables in its sixth and seventh argument slots, which it has read by now.
   const uint64_t entry = s.gpr[RSP], bodies = At<uint64_t>(entry + 0x28), pads = At<uint64_t>(entry + 0x30), records = At<uint64_t>(entry + 0x38);
   At<uint64_t>(entry + 0x30) = pads - bodies;
   At<uint64_t>(entry + 0x38) = records - pads;
   const picture_of::Numbers numbers;
+  const pes::StackRoom room(s, 0x78);
   picture_of::Take(ask, numbers);
 }
 

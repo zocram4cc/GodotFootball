@@ -88,6 +88,7 @@ class Ask final : public late::Asks {
 };
 
 void PastTheLine(PesState& s) {
+  const pes::StackRoom room(s, 0x268);
   const uint64_t frame_out = s.gpr[RCX], word_out = s.gpr[RDX];
   Ask ask(s, s.gpr[R8], s.gpr[R9]);
   At<int32_t>(frame_out) = -1;

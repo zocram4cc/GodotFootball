@@ -128,6 +128,7 @@ class Ask final : public aim::Asks {
 };
 
 void AimTheAction(PesState& s) {
+  const pes::StackRoom room(s, 0x108);
   const uint64_t order = s.gpr[R8];
   Ask ask(s, s.gpr[RCX], s.gpr[RDX], order, s.gpr[R9]);
   const aim::Numbers numbers;

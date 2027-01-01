@@ -121,12 +121,14 @@ class Theirs final : public search::TheirSide {
 };
 
 void RunIsSetUp(PesState& s) {
+  const pes::StackRoom room(s, 0x48);
   SetUp gate(s, At<Context>(s.gpr[RCX]));
   const search::GateNumbers numbers;
   s.gpr[RAX] = search::IsRunSetUp(gate, numbers);
 }
 
 void TheirLineNotHeld(PesState& s) {
+  const pes::StackRoom room(s, 0xc8);
   Theirs side(s, At<Context>(s.gpr[RCX]));
   const search::GateNumbers numbers;
   s.gpr[RAX] = search::TheirLineIsNotHeld(side, numbers);

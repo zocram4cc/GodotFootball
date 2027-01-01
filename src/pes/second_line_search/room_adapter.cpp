@@ -150,6 +150,7 @@ void AMateTakes(PesState& s) {
   const uint64_t match_ai = s.gpr[RCX], spot = s.gpr[R8];
   const int man = int(uint32_t(s.gpr[RDX]));
   const bool watch = uint8_t(s.gpr[R9]) != 0, old_too = At<uint8_t>(s.gpr[RSP] + 0x28) != 0;
+  const pes::StackRoom room(s, 0x1d8);
   Side side(s, match_ai, man, spot);
   side.ReadLine();
   const search::RoomNumbers numbers;

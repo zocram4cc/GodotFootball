@@ -44,7 +44,8 @@ class Search final : public none::Search {
 };
 
 void NoneOfTheirs(PesState& s) {
-  Search search(s);
+  Search search(s);  // reads the arguments on the stack
+  const pes::StackRoom room(s, 0xd8);
   const none::Numbers numbers;
   s.gpr[RAX] = none::FindsNone(search, numbers);
 }

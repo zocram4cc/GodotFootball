@@ -112,6 +112,7 @@ class Ask final : public search::WideSpotAsks {
 };
 
 void MayRunWide(PesState& s) {
+  const pes::StackRoom room(s, 0x148);
   Ask ask(s, s.gpr[RCX], s.gpr[RDX], uint32_t(s.gpr[R8]), s.gpr[R9]);
   const search::WideSpotNumbers numbers;
   s.gpr[RAX] = search::MayRunOutWide(ask, numbers);

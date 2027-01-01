@@ -36,6 +36,7 @@ class Ask final : public offset_of::Asks {
 };
 
 void OffsetPoint(PesState& s) {
+  const pes::StackRoom room(s, 0x38);
   const uint64_t out = s.gpr[RCX], lengths = s.gpr[RDX], frame = s.gpr[R9];
   Ask ask(s, s.gpr[R8], frame);
   const offset_of::Numbers numbers;

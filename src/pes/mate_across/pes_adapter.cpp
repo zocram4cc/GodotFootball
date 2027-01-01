@@ -1,6 +1,7 @@
 // 0x1405AB180 as PES calls it: (match AI, man, asked with, spot, and on the stack: a mask of the team). Only this file reads PES.
 #include <cstdint>
 
+#include "../pes_call.hpp"
 #include "../pes_replace.hpp"
 #include "../team_shape.hpp"
 #include "mate.hpp"
@@ -68,6 +69,7 @@ void MateAcross(PesState& s) {
   const float asked_with = s.x_f32(2);
   const across::Numbers numbers;
   AnswerOnReturn answered{s};
+  const pes::StackRoom room(s, 0xa8);
   if (numbers.least_asked > asked_with) return;
   Ask ask(s, match_ai, man, spot);
   const int number = across::MateGoingThere(ask, asked_with, numbers);

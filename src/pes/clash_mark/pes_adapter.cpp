@@ -83,6 +83,7 @@ class Ask final : public clash::Asks {
 };
 
 void ClashMark(PesState& s) {
+  const pes::StackRoom room(s, 0x88);
   Ask ask(s, s.gpr[RCX], int(uint32_t(s.gpr[RDX])), int(uint32_t(s.gpr[R8])));
   const clash::Numbers numbers;
   s.gpr[RAX] = clash::Mark(ask, numbers);

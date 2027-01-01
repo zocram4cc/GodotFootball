@@ -60,6 +60,7 @@ class Ask final : public wish::Asks {
 };
 
 void TakeTheWord(PesState& s) {
+  const pes::StackRoom room(s, 0x28);
   Ask ask(s, s.gpr[RCX], s.gpr[RDX]);
   const wish::Numbers numbers;
   wish::TakeTheTeamsWord(ask, numbers);

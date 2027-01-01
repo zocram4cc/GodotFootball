@@ -33,6 +33,7 @@ class Ask final : public theirs::Asks {
 };
 
 void TheirManFor(PesState& s) {
+  const pes::StackRoom room(s, 0x28);
   const int man = At<int32_t>(s.gpr[RCX]);
   Ask ask(s, s.gpr[RDX]);
   const theirs::Numbers numbers;

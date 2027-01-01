@@ -54,6 +54,7 @@ namespace place = pes::support_place;
 using namespace pes::shape;
 using pes::At;
 using pes::CallFromPesFrame;
+using pes::StackRoom;
 using pes::ball_flight::Vec3;
 
 enum { RAX = 0, RCX = 1, RDX = 2, RSP = 4, R8 = 8, R9 = 9 };
@@ -66,16 +67,6 @@ constexpr uint64_t kMainMatch = 0x270, kMatchTaker = 0x173C;
 constexpr float kPitchPaceForVelocity = 0.6944444f;  // 25/36, divided by the frames of a second: what 0x140A6C6D0 wants
 
 // While it lives, s.gpr[rsp] is what PES's is at the calls it makes: `depth` below the entry.
-class Frame {
- public:
-  Frame(PesState& s, uint64_t depth) : s_(s), entry_(s.gpr[RSP]) { s.gpr[RSP] -= depth; }
-  ~Frame() { s_.gpr[RSP] = entry_; }
-
- private:
-  PesState& s_;
-  const uint64_t entry_;
-};
-
 // (the map, column, row, layer): xmm0
 void ReadMap(PesState& s) {
   s.set_x_f32(0, place::MapValue(&At<float>(s.gpr[RCX]), uint16_t(s.gpr[RDX]), uint16_t(s.gpr[R8]), int32_t(s.gpr[R9])));
@@ -86,7 +77,7 @@ void HisLook(PesState& s) {
   const uint64_t out = s.gpr[RCX];
   const Shape& shape = At<Shape>(s.gpr[RDX]);
   const uint32_t man = uint32_t(s.gpr[R8]);
-  const Frame frame(s, 0x68);
+  const StackRoom room(s, 0x68);
   const uint64_t move = CallFromPesFrame<uint64_t>(s, pes_fn_140A48910, Main(), man);
   const uint64_t body = CallFromPesFrame<uint64_t>(s, pes_fn_140A48A10, Main(), man);
   const float wanted = At<float>(move + kMoveHeading), faces = At<float>(body + kBodyHeading);
@@ -119,7 +110,7 @@ void HisSpot(PesState& s) {
   const uint64_t out = s.gpr[RCX];
   const Shape& shape = At<Shape>(s.gpr[RDX]);
   const int man = int32_t(s.gpr[R8]);
-  const Frame frame(s, 0x58);
+  const StackRoom room(s, 0x58);
   const uint64_t body = CallFromPesFrame<uint64_t>(s, pes_fn_140A48A10, Main(), uint32_t(man));
   Vec3& spot = At<Vec3>(out);
   spot = {};
@@ -146,7 +137,7 @@ void HisSpot(PesState& s) {
 void Wish(PesState& s) {
   const Shape& shape = At<Shape>(s.gpr[RCX]);
   const int which = int32_t(s.gpr[RDX]);
-  const Frame frame(s, 0x48);
+  const StackRoom room(s, 0x48);
   float goal[3] = {At<float>(shape.pitch), 0, 0};  // the middle of a goal line
   if (At<uint8_t>(shape.team + kTeamDirection) != 1) goal[0] = -goal[0];
   uint32_t man = CallFromPesFrame<uint32_t>(s, pes_fn_140A627E0, shape.teams, 0);
@@ -170,7 +161,7 @@ constexpr uint64_t kZoneShape = 0, kZoneCentre = 4, kZoneMeasure = 0xC, kZoneSec
 // (the zone, a point): al, does the point lie in it
 void InZone(PesState& s) {
   const uint64_t zone = s.gpr[RCX], at = s.gpr[RDX];
-  const Frame frame(s, 0x38);
+  const StackRoom room(s, 0x38);
   Vec3 buffer{};
   const auto centre = [&] { return CallFromPesFrame<uint64_t>(s, pes_fn_14063C910, zone + kZoneCentre, AddressOf(buffer)); };
   const auto point = [](uint64_t from) { return At<place::Point>(from); };
@@ -211,7 +202,7 @@ constexpr uint64_t kTeamRoles = 0x4C00, kTeamStrikerChoice = 0x87CC;
 void StrikerForTheCross(PesState& s) {
   const int man = int32_t(s.gpr[RDX]);
   const int side = place::TeamOfMan(man);
-  const Frame frame(s, 0x28);
+  const StackRoom room(s, 0x28);
   const uint64_t team = CallFromPesFrame<uint64_t>(s, pes_fn_140A48A30, Main(), side);
   const int own = uint32_t(man) <= 21 ? man % kTeamSize : 0;  // nobody is judged by the first place's role
   const auto role_at = [&](int which) { return At<pes::Role>(team + kTeamRoles + 4 * which); };
@@ -230,7 +221,7 @@ void AirTarget(PesState& s) {
   const uint32_t man = uint32_t(s.gpr[RDX]);
   constexpr uint64_t kSecond = 8, kSide = 0x18;
   constexpr uint32_t kCheck = 10;  // of 0x140A64030, what it asks is OPEN
-  const Frame frame(s, 0x28);
+  const StackRoom room(s, 0x28);
   const uint64_t second = At<uint64_t>(kept + kSecond);
   const uint64_t squad = CallFromPesFrame<uint64_t>(s, pes_fn_140A489D0, Main(), At<uint32_t>(kept + kSide));
   bool may = CallFromPesFrame<bool>(s, pes_fn_140A64030, man, kCheck, squad, second);
@@ -253,7 +244,7 @@ void MarkingLinesCross(PesState& s) {
   while (k < kTeamSize && uint32_t(marks[k]) != taker) ++k;
   bool cross = false;
   if (k < kTeamSize) {
-    const Frame frame(s, 0x38);
+    const StackRoom room(s, 0x38);
     const auto stands = [&](uint32_t man) {
       return CallFromPesFrame<uint64_t>(s, pes_fn_140A48A10, Main(), man) + kBodyPosition;
     };
@@ -269,7 +260,7 @@ void MarkingLinesCross(PesState& s) {
 void BallOverHim(PesState& s) {
   const uint32_t man = At<uint32_t>(s.gpr[RCX] + 4);
   constexpr uint64_t kMainBallObject = 0x40, kHeightByte = 0x31;
-  const Frame frame(s, 0x48);
+  const StackRoom room(s, 0x48);
   const uint64_t main = Main();
   const uint64_t ball = At<uint64_t>(main + kMainBallObject);
   const uint64_t info = CallFromPesFrame<uint64_t>(s, pes_fn_140A489F0, main, man);
@@ -287,7 +278,7 @@ void ShortBallHeFaces(PesState& s) {
   const uint64_t checker = s.gpr[RCX];
   const Vec3& to = At<Vec3>(s.gpr[R8]);
   constexpr uint64_t kKnows = 0x18, kFromX = 0x2482C, kFromZ = 0x24834;
-  const Frame frame(s, 0x28);
+  const StackRoom room(s, 0x28);
   const uint32_t owner = CallFromPesFrame<uint32_t>(s, pes_fn_140A627E0, checker, 0);
   bool may = false;
   if (owner <= 21) {
@@ -309,7 +300,7 @@ void WayForwardOpen(PesState& s) {
   const uint64_t knows = s.gpr[RCX];
   const uint32_t side = uint32_t(s.gpr[RDX]);
   constexpr uint64_t kTeamAttackByte = 0x254;
-  const Frame frame(s, 0x68);
+  const StackRoom room(s, 0x68);
   const auto answer = [&](bool open) { s.gpr[RAX] = (s.gpr[RAX] & ~uint64_t{0xFF}) | uint64_t(open); };
   const uint32_t man = CallFromPesFrame<uint32_t>(s, pes_fn_1405969B0, knows, side);
   if (man > 21) return answer(false);
@@ -334,7 +325,7 @@ void OpenWayAhead(PesState& s) {
   constexpr uint64_t kKinds = 0xA2A0, kTeamHeadingNow = 0x250, kTeamAttackByte = 0x254, kKnows = 0x18, kBallSpot = 0x2482C;
   constexpr uint64_t kMainPitch = 0x2AA8, kPitchHalfWidth = 0x14, kPitchLine = 0x20;
   using W = place::OpenWay;
-  const Frame frame(s, 0x88);
+  const StackRoom room(s, 0x88);
   const auto answer = [&](bool open) { s.gpr[RAX] = (s.gpr[RAX] & ~uint64_t{0xFF}) | uint64_t(open); };
   const uint64_t team = CallFromPesFrame<uint64_t>(s, pes_fn_140A48A30, Main(), place::TeamOfMan(man));
   const int in_team = uint32_t(man) <= 21 ? man % kTeamSize : 0;
@@ -372,7 +363,7 @@ void AimInTheGoal(PesState& s) {
   constexpr uint64_t kCases = 0x142134C08;
   enum : uint32_t { kHalfPlus = 0x2134B2C, kLowPlus = 0x2134B33, kHalfMiddle = 0x2134B3C, kHighMinus = 0x2134B46, kHalfMinus = 0x2134B54, kLowMinus = 0x2134B61 };
   using place::Across, place::Height;
-  const Frame frame(s, 0x68);
+  const StackRoom room(s, 0x68);
   const uint64_t main = Main();
   Vec3& aim = At<Vec3>(out);
   aim = {};
@@ -427,7 +418,7 @@ void AfterTheEvent(PesState& s) {
   constexpr uint64_t kTeamHasTheBall = 0x255, kTeamPlaceRoles = 0x558, kTeamChances = 0x224, kMatchFrame = 0x1198, kTeamsEvents = 0xE0;
   constexpr uint64_t kAbilityByte = 0x15, kFlags = 0x40;
   constexpr uint32_t kSpecialFlag = 23, kEvent = 12, kNobodysInstruction = 13, kPlaceInstruction = 14;
-  const Frame frame(s, 0x48);
+  const StackRoom room(s, 0x48);
   const auto answer = [&](bool does) { s.gpr[RAX] = (s.gpr[RAX] & ~uint64_t{0xFF}) | uint64_t(does); };
   const uint64_t match = At<uint64_t>(Main() + kMainMatch);
   if (At<int32_t>(match + kMatchPlay) != kInPlay) return answer(false);
@@ -466,7 +457,7 @@ void SlotMayBeTaken(PesState& s) {
   constexpr uint64_t kSlotBytes = 296, kHandle = 0xD8, kBusy = 0x1C8, kState = 0xC0, kByte = 0xA9;
   constexpr uint64_t kOwnerNow = 0x14351AE34, kOwnerTag = 0x14351AE30, kSheetBytes = 116, kSheetHere = 3, kSheetHeld = 6, kSheetMan = 0x24;
   constexpr int kSlots = 40;
-  const Frame frame(s, 0x28);
+  const StackRoom room(s, 0x28);
   const auto answer = [&](bool may) { s.gpr[RAX] = (s.gpr[RAX] & ~uint64_t{0xFF}) | uint64_t(may); };
   if (n >= kSlots) return answer(false);
   const uint64_t slot = uint32_t(n) < uint32_t(kSlots) ? slots + int64_t(n) * kSlotBytes : slots;
@@ -590,7 +581,7 @@ void NarrowHisPlace(PesState& s) {
   const uint32_t man = uint32_t(s.gpr[RDX]);
   constexpr uint64_t kSide = 0x10, kKnows = 0x18, kBallX = 0x2482C, kBallZ = 0x24834, kOfTeam = 0xC48, kPlaceHeld = 0x87D0, kHowMany = 0x8769;
   constexpr uint64_t kTeamAttackByte = 0x254, kMainPitch = 0x2AA8, kPitchWidth = 4, kPitchNarrow = 0x14, kPitchBox = 0x18, kPitchBoxHalfWidth = 0x1C;
-  const Frame frame(s, 0x28);
+  const StackRoom room(s, 0x28);
   const int in_team = man <= 21 ? int(man) % kTeamSize : 0;
   const uint64_t team = CallFromPesFrame<uint64_t>(s, pes_fn_140A48A30, Main(), At<uint32_t>(asker + kSide));
   if (At<uint32_t>(team + kPlaceHeld + 8 * in_team) != 0) return;
@@ -641,7 +632,7 @@ void HowLongToWait(PesState& s) {
   const uint64_t record = s.gpr[RCX];
   const int kind = int32_t(s.gpr[RDX]);
   constexpr uint64_t kOff = 0x78, kNumber = 0x60, kTableTwoAndFive = 0x142BEF098, kTableThree = 0x142BEF0B8;
-  const Frame frame(s, 0x38);
+  const StackRoom room(s, 0x38);
   uint32_t sixtieths = 0;
   if (At<int32_t>(record + kOff) == 0 && (kind == 2 || kind == 5 || kind == 3)) {
     const int step = place::WaitStep(CallFromPesFrame<int32_t>(s, pes_fn_140A60340, record + kNumber));
@@ -655,7 +646,7 @@ void IsThePointFree(PesState& s) {
   const uint64_t flag = s.gpr[RCX], asker = s.gpr[RDX], point_at = s.gpr[R8];
   const int man = At<int32_t>(asker + 4);
   const uint64_t knows = At<uint64_t>(asker + 0x38);
-  const Frame frame(s, 0x38);
+  const StackRoom room(s, 0x38);
   const uint32_t opponents = uint32_t(place::TeamOfMan(man)) ^ 1;
   const bool over = CallFromPesFrame<bool>(s, pes_fn_1405082D0, asker);
   const place::FreeAround free = place::HowFreeMustItBe(over);
@@ -730,7 +721,7 @@ void WhichDefenderToGiveUp(PesState& s) {
   const uint64_t asker = s.gpr[RCX];
   constexpr uint64_t kSide = 8, kTaken = 0x20, kTeamRoles = 0x4C00, kMainSheets = 0x180;
   constexpr int kWhatToRate = 13;
-  const Frame frame(s, 0xC8);
+  const StackRoom room(s, 0xC8);
   const uint64_t match = At<uint64_t>(Main() + kMainMatch);
   const uint64_t team = CallFromPesFrame<uint64_t>(s, pes_fn_140A48A30, Main(), At<uint32_t>(asker + kSide));
   const uint64_t squad = CallFromPesFrame<uint64_t>(s, pes_fn_140A489D0, Main(), At<uint32_t>(asker + kSide));
@@ -835,7 +826,7 @@ void FindTheFirstAfter(PesState& s) {
   auto* first = reinterpret_cast<place::SortedRecord*>(s.gpr[RCX]);
   auto* last = reinterpret_cast<place::SortedRecord*>(s.gpr[RDX]);
   const uint64_t value = s.gpr[R8], comparison = s.gpr[R9];
-  const Frame frame(s, 0x38);
+  const StackRoom room(s, 0x38);
   s.gpr[RAX] = reinterpret_cast<uint64_t>(place::FirstAfter(first, last, [&](const place::SortedRecord& record) {
     return CallFromPesFrame<bool>(s, pes_dispatch_lookup(At<uint64_t>(comparison)).fn, value, AddressOf(record));
   }));
@@ -845,7 +836,7 @@ void FindTheFirstAfter(PesState& s) {
 void SetUpRecord(PesState& s) {
   const uint64_t record = s.gpr[RCX];
   place::ClearRecord(reinterpret_cast<unsigned char*>(record));
-  const Frame frame(s, 0x28);
+  const StackRoom room(s, 0x28);
   CallFromPesFrame<void>(s, pes_fn_14063A490, record, s.gpr[RDX], s.gpr[R8]);
   s.gpr[RAX] = record;
 }
@@ -867,7 +858,7 @@ void ThreeSwitchesOfSide(PesState& s) {
   const uint64_t out = s.gpr[RCX], teams = s.gpr[RDX];
   const int side = int32_t(s.gpr[R8]);
   if (side >= 2) return;
-  const Frame frame(s, 0x28);
+  const StackRoom room(s, 0x28);
   const auto of = [&](int which) { return CallFromPesFrame<uint32_t>(s, pes_fn_140A62180, teams, side, which); };
   At<uint32_t>(out + 4) = of(1);
   At<uint32_t>(out) = of(0);

@@ -57,6 +57,7 @@ class Ask final : public search::Ready {
 };
 
 void SidesManReady(PesState& s) {
+  const pes::StackRoom room(s, 0x28);
   const int side = int(uint32_t(s.gpr[RDX]));
   Ask ask(s, s.gpr[RCX], side);
   const search::ReadyNumbers numbers;

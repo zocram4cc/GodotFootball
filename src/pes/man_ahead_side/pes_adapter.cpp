@@ -65,6 +65,7 @@ class Ask final : public ahead::Asks {
 };
 
 void WhichSide(PesState& s) {
+  const pes::StackRoom room(s, 0x38);
   Ask ask(s, At<Context>(s.gpr[RCX]), uint32_t(s.gpr[RDX]), s.gpr[R8]);
   const ahead::Numbers numbers;
   ahead::AnswerWhichSide(ask, numbers);

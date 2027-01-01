@@ -20,6 +20,7 @@ PES_FUNCTIONS(DECLARE)
 namespace {
 
 using pes::At;
+using pes::StackRoom;
 using pes::CallFromPesFrame;
 using namespace pes::touch;
 namespace bearings = pes::bearings;

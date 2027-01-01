@@ -41,6 +41,7 @@ class Ask final : public way::Asks {
 };
 
 void StepAlong(PesState& s) {
+  const pes::StackRoom room(s, 0x48);
   const uint64_t list = s.gpr[RCX], point = s.gpr[R8], next = s.gpr[R9];
   const float metres = s.x_f32(1);
   Ask ask(s, list);

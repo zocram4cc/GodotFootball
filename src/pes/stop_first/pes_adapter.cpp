@@ -22,13 +22,14 @@ namespace {
 
 using pes::At;
 using pes::CallFromPesFrame;
+using pes::StackRoom;
 using pes::stop_first::Vec3;
 using pes::touch::AddressOf;
 using pes::touch::Main;
 
 enum { RAX = 0, RCX = 1, RDX = 2, RSP = 4, R8 = 8, R9 = 9 };
 
-constexpr uint64_t kFrame = 0x200, kPlaceAt = 0x60, kVectorAt = 0x80, kPointAt = 0xA0, kSideAt = 0xC0;  // what is handed to PES's functions lies in it
+constexpr uint64_t kPlaceAt = 0x60, kVectorAt = 0x80, kPointAt = 0xA0, kSideAt = 0xC0;  // in the scratch
 constexpr uint64_t kCoachsWords = 0xB748, kCoachsZone = 0xB824, kStaysInside = 0xB6F6;  // of a team
 constexpr uint64_t kRunRecords = 0xA2CC, kRunRecordBytes = 52;  // of a team, by a man's number
 constexpr uint64_t kTouchPoint = 0x50;                          // of a ball event
@@ -153,7 +154,8 @@ class Memory : public pes::stop_first::Match {
   int OtherSide() const { return (man_ >= pes::stop_first::kTeamSize && man_ < pes::stop_first::kPlayers) ^ 1; }
   const pes::touch::Event& LastTouch() { return pes::touch::EventBack(s_, teams_, 0); }
   uint64_t Team() { return pes::touch::TeamOf(s_, man_ >= pes::stop_first::kTeamSize && man_ < pes::stop_first::kPlayers); }
-  uint64_t Slot(uint64_t at) { return s_.gpr[RSP] + at; }
+  uint64_t Slot(uint64_t at) { return AddressOf(scratch_[0]) + at; }
+  alignas(16) uint8_t scratch_[0x100] = {};  // what is handed to PES's functions lies in it
   int Zone(uint64_t point) { return Ask<int32_t>(pes_fn_140A4D2C0, teams_, point, uint8_t(At<uint8_t>(Team() + pes::touch::kTeamForward))); }
   template <class R = bool, class... A>
   R Ask(void (*fn)(PesState&), A... args) { return CallFromPesFrame<R>(s_, fn, args...); }
@@ -168,31 +170,35 @@ class Memory : public pes::stop_first::Match {
 // A rule run as PES's function: arguments out of the registers first, then a stack of its own.
 template <class Rule>
 void Answer(PesState& s, Rule rule) {
-  const uint64_t teams = s.gpr[RCX], entry = s.gpr[RSP];
+  const uint64_t teams = s.gpr[RCX];
   const uint32_t man = uint32_t(s.gpr[RDX]);
-  s.gpr[RSP] = entry - kFrame;
   Memory match(s, teams, man);
   const bool yes = rule(match);
-  s.gpr[RSP] = entry;
   s.gpr[RAX] = yes;
 }
 void PassGoesToHim(PesState& s) {
+  const StackRoom room(s, 0x88);
   const bool or_a_look = uint8_t(s.gpr[R8]) != 0;
   Answer(s, [&](Memory& m) { return pes::stop_first::PassGoesToHim(m, or_a_look); });
 }
 void AnotherRunsThatDepth(PesState& s) {
+  const StackRoom room(s, 0x88);
   Answer(s, [](Memory& m) { return pes::stop_first::AnotherRunsThatDepth(m); });
 }
 void PassWentShortBehindHim(PesState& s) {
+  const StackRoom room(s, 0x48);
   Answer(s, [](Memory& m) { return pes::stop_first::PassWentShortBehindHim(m); });
 }
 void AtTheGoalAreaLine(PesState& s) {
+  const StackRoom room(s, 0xd8);
   Answer(s, [](Memory& m) { return pes::stop_first::AtTheGoalAreaLine(m); });
 }
 void PassStopsShortOfHim(PesState& s) {
+  const StackRoom room(s, 0x58);
   Answer(s, [](Memory& m) { return pes::stop_first::PassStopsShortOfHim(m); });
 }
 void LongPassHeIsNotRunningOnTo(PesState& s) {
+  const StackRoom room(s, 0x78);
   Answer(s, [](Memory& m) { return pes::stop_first::LongPassHeIsNotRunningOnTo(m); });
 }
 void FreeNearTheBall(PesState& s) {

@@ -123,6 +123,7 @@ struct AnswerOnReturn {
 };
 
 void AtTheMan(PesState& s) {
+  const pes::StackRoom room(s, 0xa8);
   const uint64_t answer = s.gpr[RDX];
   Ask ask(s, s.gpr[R8]);
   const feint::Numbers numbers;

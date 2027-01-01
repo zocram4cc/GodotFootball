@@ -26,6 +26,7 @@ namespace {
 
 using pes::At;
 using pes::CallFromPesFrame;
+using pes::StackRoom;
 using pes::shape::Main;
 using pes::shape::kTeamSize;
 using pes::runs::Context;
@@ -127,18 +128,10 @@ class SetUpMan final : public search::SetUpMan {
   uint64_t body_ = 0;
 };
 
-// The stack pointer where PES's stands at its calls, for the life of one of these functions.
-struct Below {
-  PesState& s;
-  const uint64_t bytes;
-  Below(PesState& s, uint64_t bytes) : s(s), bytes(bytes) { s.gpr[4] -= bytes; }
-  ~Below() { s.gpr[4] += bytes; }
-};
-
 // (ctx, team) -> bit n: the side's man n goes
 void SetUpSearch(PesState& s) {
+  const StackRoom room(s, 0x138);
   const uint64_t ctx_at = s.gpr[RCX], team_arg = s.gpr[RDX];
-  const Below below(s, 0x138);
   SetUpSide side(s, ctx_at, team_arg);
   const search::Numbers numbers;
   uint32_t men = 0;
@@ -226,8 +219,8 @@ struct AnswerOnReturn {
 
 // (run, ctx, team, mask) -> true: this search answers, the mask holds its man
 void WideSearch(PesState& s) {
+  const StackRoom room(s, 0xe8);
   const uint64_t run = s.gpr[RCX], ctx_at = s.gpr[RDX], team_arg = s.gpr[R8], mask = s.gpr[R9];
-  const Below below(s, 0xE8);
   const Context& c = At<Context>(ctx_at);
   const search::Numbers numbers;
   AnswerOnReturn answered{s};
@@ -345,8 +338,8 @@ class AcrossMan final : public search::AcrossMan {
 
 // (run, ctx, team, mask) -> true: this search answers, the mask holds its man
 void AcrossSearch(PesState& s) {
+  const StackRoom room(s, 0x128);
   const uint64_t run = s.gpr[RCX], ctx_at = s.gpr[RDX], team_arg = s.gpr[R8], mask = s.gpr[R9];
-  const Below below(s, 0x128);
   const Context& c = At<Context>(ctx_at);
   const search::Numbers numbers;
   AnswerOnReturn answered{s};
@@ -498,8 +491,8 @@ class BeyondMan final : public search::BeyondMan {
 
 // (run, ctx, team, mask) -> true: this search answers, the mask holds its man and the run his spot
 void BeyondSearch(PesState& s) {
+  const StackRoom room(s, 0x148);
   const uint64_t run = s.gpr[RCX], ctx_at = s.gpr[RDX], team_arg = s.gpr[R8], mask = s.gpr[R9];
-  const Below below(s, 0x148);
   const Context& c = At<Context>(ctx_at);
   const search::Numbers numbers;
   AnswerOnReturn answered{s};
@@ -726,8 +719,8 @@ class ThirdSpot final : public search::SpotFinder {
 
 // (run, ctx, team, mask) -> true: the mask holds the third man, the run him, the target and his spot
 void ThirdManSearch(PesState& s) {
+  const StackRoom room(s, 0x188);
   const uint64_t run = s.gpr[RCX], ctx_at = s.gpr[RDX], team_arg = s.gpr[R8], mask = s.gpr[R9];
-  const Below below(s, 0x188);
   const Context& c = At<Context>(ctx_at);
   const search::Numbers numbers;
   AnswerOnReturn answered{s};

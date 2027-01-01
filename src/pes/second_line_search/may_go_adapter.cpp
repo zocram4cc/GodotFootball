@@ -108,6 +108,7 @@ class Ask final : public search::MayGo {
 
 // (run, ctx, man, spot) -> may he
 void MayRunThere(PesState& s) {
+  const pes::StackRoom room(s, 0xb8);
   Ask ask(s, s.gpr[RCX], At<Context>(s.gpr[RDX]), uint32_t(s.gpr[R8]), s.gpr[R9]);
   const search::MayGoNumbers numbers;
   s.gpr[RAX] = search::MayRunToTheSpot(ask, numbers);
@@ -146,6 +147,7 @@ void Allowance(PesState& s) {
 
 // (_, man) -> true: his order is 34, or 0 or 1 with one of the two words set against him (team +0x89E8, +0x8B1C). OPEN what they are.
 void OrderOrWordSet(PesState& s) {
+  const pes::StackRoom room(s, 0x28);
   const int man = int(uint32_t(s.gpr[RDX]));
   const uint64_t team = Call<uint64_t>(s, pes_fn_140A48A30, Main(), int(man >= 11 && man < 22));
   const int number = uint32_t(man) <= 21 ? man % 11 : 0;

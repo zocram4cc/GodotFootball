@@ -34,6 +34,7 @@ class Ask final : public side::Asks {
 };
 
 void ForwardOfSide(PesState& s) {
+  const pes::StackRoom room(s, 0x28);
   Ask ask(s, s.gpr[RCX]);
   const side::Numbers numbers;
   s.set_x_f32(0, side::Forward(ask, numbers));
