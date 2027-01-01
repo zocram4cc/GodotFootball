@@ -5,6 +5,7 @@
 #include "../pes_replace.hpp"
 #include "along_path.hpp"
 #include "callees.hpp"
+#include "copy_record.hpp"
 #include "cut_the_ball.hpp"
 #include "drop_entries.hpp"
 #include "in_marked_span.hpp"
