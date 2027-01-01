@@ -39,6 +39,23 @@ struct Numbers {
   float across_off_own_line_m = 7.0f;         // his x differs from the analysis' line (+0x38) by at least this
   int across_least_role = 3;                  // roles below stay
   int across_role_held_last = 4;              // when 0x140611C20 answers yes, roles up to this stay too
+
+  // The search beyond the man on the ball (0x140611140).
+  float beyond_highest_ball_m = 1.0f;          // the ball no higher than this
+  float beyond_ball_slack_m = 8.5f;            // of the test against the ball
+  float beyond_behind_slack_m = -12.0f;        // 0x140A4C9A0 must answer no with this
+  float beyond_farthest_from_carrier_m2 = 1764.0f; // 0x14044E020 of him and the carrier at most this
+  float beyond_carrier_turned_deg = 90.0f;     // the carrier faces this far off the side's heading ...
+  float beyond_off_his_facing_deg = 45.0f;     // ... then a man this far off his facing must not be past the ball
+  float beyond_carrier_away_deg = 100.0f;      // the carrier faces, or 0x1404AB8E0 points, this far off the heading ...
+  float beyond_carrier_close_m2 = 256.0f;      // ... then a man nearer than this ...
+  float beyond_level_with_ball_m = 4.5f;       // ... and this level with the ball stays
+  float beyond_mate_behind_slack_m = -3.5f;    // a mate counts only if 0x140A4C9A0 answers no with this
+  float beyond_mate_along_m = 10.0f;           // and he takes the man's place within this along
+  float beyond_mate_across_m = 8.0f;           // and this across
+  int beyond_least_role = 3;
+  int beyond_roles_that_stay[2] = {5, 8};
+  int beyond_most_refused = 3;                 // after this many men 0x14060D960 found no spot for, the search ends
 };
 
 }  // namespace pes::second_line_search
