@@ -43,4 +43,4 @@ void Hand(PesState& s) {
 
 }  // namespace
 
-PES_REPLACE_ORDERS(14058BBE0, Hand)
+PES_REPLACE_ORDERS(14058BBE0, Hand, {s.gpr[4] + 0x38, 4})  // the seventh argument's place, in the caller's frame

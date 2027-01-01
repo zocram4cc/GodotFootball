@@ -118,13 +118,13 @@ void AddThree(PesState& s) {
   AddOnce(list, 0x30, 4);
 }
 
-// 1405FE5E0 (list, man)
+// 1405FE5E0 (list, him)
 void AddForMan(PesState& s) {
   constexpr uint64_t kBelow = 0x28;
   const uint64_t list = s.gpr[RCX];
-  const uint32_t man = uint32_t(s.gpr[RDX]);
+  const uint64_t him = s.gpr[RDX];  // an object, not a number: 0x1408C5030 reads its byte at +0x15
   s.gpr[RSP] -= kBelow;
-  const bool yes = CallFromPesFrame<bool>(s, pes_fn_1408C5030, man, 2, 0);
+  const bool yes = CallFromPesFrame<bool>(s, pes_fn_1408C5030, him, 2, 0);
   s.gpr[RSP] += kBelow;
   if (yes)
     AddOnce(list, 0x34, 8);

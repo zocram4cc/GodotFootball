@@ -74,4 +74,5 @@ void Merge(PesState& s) {
 
 }  // namespace
 
-PES_REPLACE_ANSWERS(140A78700, Merge, 8, {s.gpr[1], sizeof(Appender)}, {ListOf(s) + kListEnd, 16}, {At<uint64_t>(ListOf(s) + kListEnd), BothRuns(s)})
+PES_REPLACE_ANSWERS(140A78700, Merge, 8, {s.gpr[1], sizeof(Appender)}, {ListOf(s) + kListEnd, 16}, {At<uint64_t>(ListOf(s) + kListEnd), BothRuns(s)},
+                    {s.rd(s.gpr[4] + 0x30, 8) + offsetof(Appender, list), 8})  // its list, written back

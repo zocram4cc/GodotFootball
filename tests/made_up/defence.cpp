@@ -76,7 +76,11 @@ uint64_t Placed(Case& c) {
 }  // namespace
 
 MADE_UP(1405FE590) { c.Call(NumberList(c)); }
-MADE_UP(1405FE5E0) { c.Call(NumberList(c), c.Int(0, 21)); }  // the callee looks the man up: the 22 on the pitch
+MADE_UP(1405FE5E0) {  // the second argument is where 0x1408C5030 reads which of three it is asked about
+  const uint64_t which = c.Room(8, 0);
+  c.Poke(which, uint32_t(c.Int(0, 3)));
+  c.Call(NumberList(c), which);
+}
 MADE_UP(1405ED220) {
   const uint64_t context = c.Room(0x120, 0), record = c.Room(0x7C00, 0), analysis = c.Room(0x80, 0), team = c.Room(0x260, 0);
   c.Poke(context + 0x10, team);
@@ -326,16 +330,14 @@ MADE_UP_AT(14058BBE0, 140972870) {
   c.Call(c.Room(8), c.Room(8), frames, c.Room(0x200, 0), c.Room(0x200, 0), c.Room(8, 0), c.Arg(1), c.Room(0x200, 0));
 }
 
-// ---- The gauge's light: an object of the case's own, its inner object's two methods being PES's plain getters ----
+// ---- The gauge's light: an object of the case's own, asked only for numbers it shows nothing for ----
+// Only PES's early return: for 0..21 the callee's 0x1406F8BC0 needs the whole widget of a HUD the match does not build.
+// That half of 0x1406F8B20 is proven by reading alone.
 MADE_UP(1406F8B20) {
-  constexpr uint64_t kInner = 0xAB8, kWidget = 0xA08, kAddressGetter = 0x140A73E90 /* rcx + 0xC */, kIntGetter = 0x140A42FA0 /* [rcx + 0x98] */;
-  const uint64_t object = c.Room(0x4000, 0), methods = c.Room(16, 0), table = c.Room(4 * 24, 0);
-  c.Poke(methods, kAddressGetter);
+  constexpr uint64_t kInner = 0xAB8, kIntGetter = 0x140A42FA0 /* [rcx + 0x98] */;
+  const uint64_t object = c.Room(0x1000, 0), methods = c.Room(16, 0);
   c.Poke(methods + 8, kIntGetter);
   c.Poke(object + kInner, methods);
-  c.Poke(object + kInner + 0x98, int32_t(c.One<int>({-1, 0, 1, 21, 22, 40})));
-  c.Poke(object + kInner + 0xC + 0xB8, table);
-  for (int i = 0; i < 22; ++i) c.Poke(table + 4 * i, c.One<float>({0.0f, 0.5f, 1.0f, 2.0f}));
-  c.Poke(object + kWidget, c.Room(0x4000, 0));
+  c.Poke(object + kInner + 0x98, int32_t(c.One<int>({-1, 22, 23, 40})));
   c.Call(object);
 }
