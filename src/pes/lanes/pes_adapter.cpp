@@ -11,6 +11,7 @@
 #include "line_drop.hpp"
 #include "man_in_range.hpp"
 #include "man_step.hpp"
+#include "marked_opposite.hpp"
 #include "mate_near_ball.hpp"
 #include "meet_in_area.hpp"
 #include "merge_sorted.hpp"
