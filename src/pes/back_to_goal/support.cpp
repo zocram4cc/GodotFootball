@@ -24,7 +24,7 @@ bool ServesTheMan(Match& match, const Pitch& pitch, uint32_t man) {
   if (kNear2 > dz * dz + dx * dx) return true;
   if (kNarrow_m > std::fabs(dz)) return true;
   if (!(std::fabs(match.OffHeading(him, me)) > kSquare_deg)) return false;
-  return !(kAcross_m <= std::fabs(me.z - him.z)) && !std::isnan(me.z - him.z);
+  return kAcross_m > std::fabs(me.z - him.z);
 }
 
 }  // namespace pes::back_to_goal
