@@ -17,6 +17,12 @@ void BlendAcross(PesState& s, marking::Marking& marking, const marking::Side& si
 float Rate(PesState& s, const marking::Side& side, uint64_t team, uint64_t man_cell, uint64_t target_cell, float ahead_frames, float& cell, bool danger);
 void RateAtAFreeKick(PesState& s, const marking::Side& side, uint32_t man, uint32_t target, float& rate);
 void RateAtAThrowIn(PesState& s, const marking::Side& side, uint64_t target_cell, float& rate);
+// 0x140622A80: the x the formation lets him have. 0x140625A70: our last line as it stands. 0x140625B60: a corner or free kick just taken.
+// 0x1406228E0: where he stands when his man takes a corner.
+float FormationDepth(PesState& s, const marking::Side& side, uint64_t team, uint64_t man_cell, float back_line_x);
+float BackLineNow(PesState& s, const marking::Side& side);
+bool SetKickJustTaken(PesState& s, const marking::Side& side);
+void PlaceForTheirCornerTaker(PesState& s, const marking::Side& side, uint32_t man, float& x, float& z);
 // 0x140623750: the place against his man.
 void Choose(PesState& s, marking::Marking& marking, const marking::Side& side, uint64_t team, uint32_t man, carrier::Vec3& out);
 // 0x140625BF0: whether he has the man he marks in view; if so it is noted for the team.

@@ -163,6 +163,22 @@ struct Numbers {
   float rate_free_kick_near = 10, rate_free_kick_far = 20, rate_place_beyond = 8;  // m behind our box line; m
   float rate_throw_deep = 2, rate_throw_shallow = 13, rate_throw_near = 12, rate_throw_far = 16;  // m
 
+  // The depth the formation lets him have (0x140622A80).
+  float depth_ahead = 0.1f;                           // s: where the men are taken to be
+  float depth_drop = 4, depth_told_drop = 5;          // m below the team's line; none at a free kick; more under three instructions
+  float depth_carrier_room = 5;                       // m short of our line from which the man on the ball counts
+  float depth_near_squared = 36, depth_cone = 60;     // m2 and degrees: nobody of theirs this near him and this far round their way
+  float depth_behind_ball = 5;                        // m
+  float depth_human_throw = 8, depth_own_line = 6, depth_own_line_coming = 9, depth_own_line_deep = 12;  // m back
+  float depth_coming = 5, depth_coming_deep = 8, depth_tight_more = 2;  // m back, the ball about to be played
+  float depth_ball_near = 15, depth_ball_far = 30;    // m the ball is beyond the last line
+  float depth_wide_margin = 5;                        // m
+  float depth_box_near = 10;                          // m beyond our box line
+
+  // A corner their man takes himself (0x1406228E0).
+  float corner_near_ahead = 1.5f, corner_near_wide = 3;  // m from the ball toward their goal; outside the box's side
+  float corner_far_ahead = 6, corner_far_inside = 9;  // m; inside the touch line, if 0x140A4F720 says so (OPEN)
+
   // The limits.
   float past_goal_line = 0.62f;                       // m he may stand behind the goal line, and inside the touch line
   float keeper_room = 6;                              // m off our keeper in his area

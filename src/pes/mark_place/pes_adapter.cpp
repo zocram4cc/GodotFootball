@@ -114,6 +114,48 @@ void ThrowInRate(PesState& s) {
   pes::mark_place::RateAtAThrowIn(s, side, target, rate);
   s.gpr[RSP] += kBelow;
 }
+// (record, side, team, man cell, back line x) -> x
+void Depth(PesState& s) {
+  constexpr uint64_t kBelow = 0x158;  // seven registers and 0x120 bytes
+  const Side& side = At<const Side>(s.gpr[RDX]);
+  const uint64_t team = s.gpr[R8], man = s.gpr[R9];
+  const float back = std::bit_cast<float>(uint32_t(s.rd(s.gpr[RSP] + kFifth, 4)));
+  s.gpr[RSP] -= kBelow;
+  const float x = pes::mark_place::FormationDepth(s, side, team, man, back);
+  s.gpr[RSP] += kBelow;
+  s.xmm[0][0] = std::bit_cast<uint32_t>(x);
+  s.xmm[0][1] = 0;
+}
+// (side) -> x
+void BackLine(PesState& s) {
+  constexpr uint64_t kBelow = 0x38;  // one register and 0x30 bytes
+  const Side& side = At<const Side>(s.gpr[RCX]);
+  s.gpr[RSP] -= kBelow;
+  const float x = pes::mark_place::BackLineNow(s, side);
+  s.gpr[RSP] += kBelow;
+  s.xmm[0][0] = std::bit_cast<uint32_t>(x);
+  s.xmm[0][1] = 0;
+}
+// (side) -> whether
+void JustTaken(PesState& s) {
+  constexpr uint64_t kBelow = 0x28;  // one register and 0x20 bytes
+  const Side& side = At<const Side>(s.gpr[RCX]);
+  s.gpr[RSP] -= kBelow;
+  const bool taken = pes::mark_place::SetKickJustTaken(s, side);
+  s.gpr[RSP] += kBelow;
+  s.gpr[RAX] = taken;
+}
+// (side, man, x, z)
+void CornerPlace(PesState& s) {
+  constexpr uint64_t kBelow = 0x78;  // one register and 0x70 bytes
+  const Side& side = At<const Side>(s.gpr[RCX]);
+  const uint32_t man = uint32_t(s.gpr[RDX]);
+  float& x = At<float>(s.gpr[R8]);
+  float& z = At<float>(s.gpr[R9]);
+  s.gpr[RSP] -= kBelow;
+  pes::mark_place::PlaceForTheirCornerTaker(s, side, man, x, z);
+  s.gpr[RSP] += kBelow;
+}
 // (record, side, team, man, target) -> whether seen
 void See(PesState& s) {
   constexpr uint64_t kBelow = 0x88;  // three registers and 0x70 bytes
@@ -168,6 +210,10 @@ PES_REPLACE(1406276B0, Across, {s.rd(s.gpr[RSP] + kFifth + 24, 8), 4}, {s.rd(s.g
 PES_REPLACE_ANSWERS_A_FLOAT(1406216A0, Rate_, {s.gpr[RSP] + kFifth + 8, 4, true})
 PES_REPLACE(1406213B0, FreeKickRate, {s.gpr[R9], 4})
 PES_REPLACE(140621550, ThrowInRate, {s.gpr[R8], 4})
+PES_REPLACE_ANSWERS_A_FLOAT(140622A80, Depth, {s.gpr[RSP] + kFifth, 4, true})
+PES_REPLACE_ANSWERS_A_FLOAT(140625A70, BackLine, )
+PES_REPLACE_ANSWERS(140625B60, JustTaken, 1, )
+PES_REPLACE(1406228E0, CornerPlace, {s.gpr[R8], 4}, {s.gpr[R9], 4})
 PES_REPLACE_ANSWERS_A_FLOAT(140625E00, Blend_, {s.gpr[RSP] + kFifth + 16, 8, true})
 PES_REPLACE_ANSWERS(140625BF0, See, 1, {s.gpr[R8] + kTeamSeen, kSeenBytes})
 PES_REPLACE(1406291F0, Keep, {s.gpr[RCX], sizeof(Marking)})
