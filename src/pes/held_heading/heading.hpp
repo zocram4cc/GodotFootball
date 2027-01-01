@@ -1,5 +1,5 @@
-// Which way should he face (0x1409F2820)? Mostly the way opposite the one PES lists for him (OPEN: the way to what; list of 0x140A71260),
-// but forward when that is nearly forward already, and a right angle off forward when it is far from it.
+// Which way should he face (0x1409F2820)? Mostly towards the goal PES measures him from (its list of 0x140A71260, turned round), but
+// forward when that is nearly forward already, and a right angle off forward when it is far from it.
 #pragma once
 #include <cmath>
 
