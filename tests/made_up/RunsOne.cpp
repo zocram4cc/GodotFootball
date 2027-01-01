@@ -1,5 +1,16 @@
 // Made-up cases for the RunsOne functions that no match reaches: runs, their searches and the small things they ask.
+#include <cmath>
+
 #include "made_up.hpp"
+
+void pes_fn_140A489F0(PesState&);
+void pes_fn_140A48910(PesState&);
+void pes_fn_140A48A10(PesState&);
+void pes_fn_140A48A30(PesState&);
+void pes_fn_140A3E190(PesState&);
+void pes_fn_14124DAD0(PesState&);
+void pes_fn_140A57800(PesState&);
+void pes_fn_141E5D4C0(PesState&);
 
 namespace {
 
@@ -10,6 +21,30 @@ uint64_t MatchAiOf(uint64_t context) { return pes::At<uint64_t>(context + kConte
 
 // A man: mostly one on the pitch, at times none.
 int64_t Man(pes::made_up::Case& c) { return c.Chance(0.9) ? c.Int(0, 21) : c.One<int64_t>({22, 23, 255}); }
+
+// What PES's own functions name. Read a case's Arg() before these: they use the argument registers.
+template <typename... Arguments>
+uint64_t Ask(pes::made_up::Case& c, void (*function)(PesState&), Arguments... arguments) {
+  return pes::Call<uint64_t>(c.s, function, arguments...);
+}
+uint64_t Think(pes::made_up::Case& c, int64_t man) { return Ask(c, pes_fn_140A489F0, c.Main(), man); }
+uint64_t Doing(pes::made_up::Case& c, int64_t man) { return Ask(c, pes_fn_140A48910, c.Main(), man); }
+uint64_t Body(pes::made_up::Case& c, int64_t man) { return Ask(c, pes_fn_140A48A10, c.Main(), man); }
+
+void Place(pes::made_up::Case& c, uint64_t at, float x, float z, float spread) {
+  c.Poke<float>(at, x + c.Float(-spread, spread));
+  c.Poke<float>(at + 4, 0.0f);
+  c.Poke<float>(at + 8, z + c.Float(-spread, spread));
+}
+
+// A man's doing: its kind, how far along and how long.
+void Busy(pes::made_up::Case& c, int64_t man) {
+  const uint64_t state = Doing(c, man);
+  c.Poke<uint8_t>(state + 0x1, uint8_t(c.One<int64_t>({0, 1, 2, 7, 10, 13, c.Int(0, 40)})));
+  c.Poke<uint16_t>(state + 0x1A, uint16_t(c.Int(0, 60)));
+  c.Poke<uint16_t>(state + 0x1C, uint16_t(c.One<int64_t>({0, c.Int(1, 90)})));
+  c.Poke<uint8_t>(state + 0x40, uint8_t(c.Int(0, 2)));
+}
 
 }  // namespace
 
@@ -196,4 +231,263 @@ MADE_UP(14063B090) {
   for (int64_t i = 0; i < nb; ++i) c.Poke<float>(b + 24 * i + 4, float(c.Int(0, 3)));
   c.Poke<uint64_t>(order, 0x140602040);
   c.Call(a, a + 24 * na, b, b + 24 * nb, to + 24 * 20, order, c.Int(0, 1));
+}
+
+// --- May the keeper (or a man) claim the ball: (out, query, keeper's words, the order, flag byte), asked where the caller asks for another man. ---
+
+MADE_UP_AT(1421162C0, 142115100) {
+  const uint64_t out = c.Arg(1), query = c.Arg(2), keeper = c.Arg(3), order = c.Arg(4), main = c.Main();
+  const int64_t player = pes::At<int32_t>(query + 0x4);
+  if (player < 0 || player > 21) return;
+  const int64_t side = player >= 11, other = side ^ 1;
+  const uint64_t context = pes::At<uint64_t>(query + 0x38), analysis = pes::At<uint64_t>(context + 0x18), table = analysis + 0x24840;
+  const uint64_t asked = c.Room(8, 0);
+  c.Poke<uint8_t>(asked, uint8_t(c.One<int64_t>({0, 0, 1, 2})));
+
+  const int64_t theirs = c.One<int64_t>({c.Int(0, 21), c.Int(0, 21), 255});
+  c.Poke<uint32_t>(table + 88 * other, uint32_t(theirs));
+  c.Poke<int32_t>(Think(c, player) + 0x1438, int32_t(c.One<int64_t>({c.Int(0, 40), c.Int(0, 160), c.Int(0, 600), 1000000})));
+  if (theirs <= 21) c.Poke<int32_t>(Think(c, theirs) + 0x1438, int32_t(c.One<int64_t>({c.Int(0, 160), c.Int(150, 400), 1000000})));
+  c.Poke<uint8_t>(table + 0xB2 + player, uint8_t(c.Int(0, 2)));
+  for (const uint64_t entry : {table + 88 * side, table + 88 * side + 8}) c.Poke<uint32_t>(entry, uint32_t(c.One<int64_t>({c.Int(0, 21), 255})));
+  c.Poke<float>(table + 88 * side + 4, c.Float(0.0f, 300.0f));
+  c.Poke<float>(table + 88 * side + 0xC, c.One<float>({c.Float(0.0f, 600.0f), 10000.0f}));
+
+  const uint64_t ball_at = Ask(c, pes_fn_140A57800, pes::At<uint64_t>(main + 0x40));
+  const float bx = pes::At<float>(ball_at), bz = pes::At<float>(ball_at + 8);
+  const uint64_t think = Think(c, player);
+  Place(c, think + 0x1408, bx, bz, 15.0f);
+  Place(c, think + 0x1414, bx, bz, c.One<float>({0.0f, 10.0f}));
+  Place(c, think + 0x143C, c.Float(-55.0f, 55.0f), c.Float(-30.0f, 30.0f), 2.0f);
+  const uint64_t mate = pes::At<uint32_t>(table + 88 * side + (pes::At<uint8_t>(table + 0xB2 + player) > 0 ? 0 : 8));
+  if (mate <= 21) Place(c, Think(c, int64_t(mate)) + 0x1408, bx, bz, 40.0f);
+  const uint64_t bits = Ask(c, pes_fn_14124DAD0, think);
+  c.Poke<uint32_t>(bits + 0x48, (pes::At<uint32_t>(bits + 0x48) & ~(3u << 19)) | uint32_t(c.One<int64_t>({0, 1, 2, 3})) << 19);
+
+  const uint64_t event = Ask(c, pes_fn_140A3E190, pes::At<uint64_t>(context + 0xE0), 0);
+  c.Poke<uint32_t>(event, uint32_t(c.One<int64_t>({0, 1, 2, 3, 4, 16})));
+  c.Poke<int32_t>(event + 0x4, int32_t(c.Int(0, 1)));
+  c.Poke<uint32_t>(event + 0x1C, uint32_t(c.One<int64_t>({0, 4})));
+  c.Poke<uint8_t>(analysis + 0x251FA + side, uint8_t(c.Chance(0.8)));
+  c.Poke<uint32_t>(analysis + 0x24838, uint32_t(c.One<int64_t>({c.Int(0, 21), player, 255})));
+  c.Poke<float>(analysis + 0x247D4 + 4 * player, c.Float(0.0f, 360.0f));
+  c.Poke<uint32_t>(Body(c, player) + 0x5D4, uint32_t(c.One<int64_t>({0, 62})));
+  Busy(c, player);
+  if (theirs <= 21) Busy(c, theirs);
+  c.Poke<uint8_t>(order + 0x1329, uint8_t(c.Int(0, 1)));
+  c.Poke<uint32_t>(order + 0x132C, uint32_t(c.Int(0, 300)));
+  c.Poke<uint8_t>(Ask(c, pes_fn_140A48A30, main, side) + 0xB6DE, uint8_t(c.Int(0, 1)));
+
+  // The pitch's own lines, moved about the real ball.
+  const uint64_t pitch = pes::At<uint64_t>(main + 0x2AA8);
+  const float end = c.One<float>({52.5f, std::fabs(bx) - 0.5f, std::fabs(bx) + 3.0f});
+  c.Poke<float>(pitch + 0x0, end);
+  c.Poke<float>(pitch + 0x4, c.One<float>({34.0f, std::fabs(bz)}));
+  c.Poke<float>(pitch + 0x10, c.One<float>({end - 5.5f, std::fabs(bx)}));
+  c.Poke<float>(pitch + 0x14, c.One<float>({9.16f, std::fabs(bz) + 1.0f, 40.0f}));
+  c.Poke<float>(pitch + 0x18, c.One<float>({end - 16.5f, std::fabs(bx) - 2.0f, -10.0f}));
+  c.Poke<float>(pitch + 0x1C, c.One<float>({20.16f, std::fabs(bz) + 1.0f, 40.0f}));
+  c.Call(out, query, keeper, order, asked);
+}
+
+// (query, the other man, the target, flag out), asked where the caller is.
+MADE_UP_AT(14096FDA0, 140970E40) {
+  const uint64_t query = c.Arg(1), main = c.Main();
+  const int64_t player = pes::At<int32_t>(query + 0x4);
+  if (player < 0 || player > 21) return;
+  const int64_t side = player >= 11;
+  const int64_t him = c.Chance(0.9) ? (side ? c.Int(0, 10) : c.Int(11, 21)) : c.Int(0, 21);
+  const uint64_t context = pes::At<uint64_t>(query + 0x38), analysis = pes::At<uint64_t>(context + 0x18);
+  const uint64_t other = c.Room(8, 0), target = c.Room(16, 0), flag = c.Room(8);
+  c.Poke<uint32_t>(other, uint32_t(him));
+
+  const uint64_t ball_at = Ask(c, pes_fn_140A57800, pes::At<uint64_t>(main + 0x40));
+  const float bx = pes::At<float>(ball_at), bz = pes::At<float>(ball_at + 8);
+  const float near = c.One<float>({0.5f, 2.0f, 8.0f});
+  Place(c, Body(c, player) + 0x55C, bx, bz, near);
+  Place(c, Body(c, him) + 0x55C, bx, bz, near);
+  Place(c, target, bx, bz, c.One<float>({2.0f, 10.0f, 40.0f}));
+  for (const int64_t man : {player, him}) {
+    const uint64_t body = Body(c, man);
+    c.Poke<float>(body + 0x554, c.Float(0.0f, 360.0f));
+    c.Poke<uint32_t>(body + 0x5D0, uint32_t(c.One<int64_t>({0, 1, 2, 5, 17, 52, 53})));
+    Busy(c, man);
+  }
+  c.Poke<float>(analysis + 0x247D4 + 4 * player, c.Float(0.0f, 360.0f));
+  c.Poke<float>(analysis + 0x40 + 20 * side, c.One<float>({bx, c.Float(-55.0f, 55.0f)}));
+  for (int k = 0; k < 11; ++k) {
+    const uint64_t entry = analysis + 0x22E4C + 200 * player + 8 * (side * 11 + k);
+    const int64_t mate = c.One<int64_t>({side * 11 + k, 255});
+    c.Poke<uint32_t>(entry, uint32_t(mate));
+    c.Poke<float>(entry + 4, c.Float(0.0f, 400.0f));
+    if (mate <= 21 && mate != player) {
+      Busy(c, mate);
+      Place(c, Body(c, mate) + 0x55C, bx, bz, 10.0f);
+    }
+  }
+  const uint64_t event = Ask(c, pes_fn_140A3E190, pes::At<uint64_t>(context + 0xE0), 0);
+  c.Poke<uint32_t>(event, uint32_t(c.One<int64_t>({0, 1, 2, 3, 5, 8, 16})));
+  c.Poke<uint32_t>(event + 0x10, pes::At<uint32_t>(pes::At<uint64_t>(main + 0x270) + 0x1198) - uint32_t(c.One<int64_t>({0, 3, 12, 60, 300})));
+  const uint64_t bits = Ask(c, pes_fn_14124DAD0, Think(c, player));
+  c.Poke<uint32_t>(bits + 0x48, (pes::At<uint32_t>(bits + 0x48) & ~(1u << 12)) | uint32_t(c.Int(0, 1)) << 12);
+  const uint64_t registry = Ask(c, pes_fn_141E5D4C0, pes::At<uint64_t>(query + 0x30), 60);
+  if (registry != 0) {
+    c.Poke<float>(registry + 0x74, c.Float(0.0f, 2.0f));
+    c.Poke<float>(registry + 0x78, c.Float(0.0f, 2.0f));
+  }
+  c.Call(query, other, target, flag);
+}
+
+// --- Who of the team is to pick up a man: (orders, marker, asked, place), and the two sides' cover that asks it. ---
+
+namespace {
+
+// The marker's team block, the ball and the men, moved about a made-up question. Returns that question (the "asked" record).
+uint64_t MarkQuestion(pes::made_up::Case& c, uint64_t marker) {
+  const uint64_t main = c.Main();
+  const int64_t side = pes::At<int32_t>(marker + 0x10);
+  const uint64_t asked = c.Room(0x60, 0), team = Ask(c, pes_fn_140A48A30, main, side);
+  const int64_t other_team = c.Int(0, 1), asker = c.Int(0, 10);
+  c.Poke<int32_t>(asked, int32_t(asker));
+  c.Poke<int32_t>(asked + 0x10, int32_t(other_team));
+  c.Poke<int32_t>(asked + 0x14, int32_t(c.Int(-1, 10)));
+  c.Poke<int32_t>(asked + 0x18, int32_t(c.One<int64_t>({-1, -1, c.Int(0, 10)})));
+  const float way = float(pes::At<int8_t>(team + 0x254));
+  const float spot_x = c.Float(-50.0f, 20.0f), spot_z = c.Float(-30.0f, 30.0f);
+  for (int place = 0; place < 2; ++place) Place(c, asked + 0x1C + 12 * place, spot_x, spot_z, 3.0f);
+  c.Poke<uint8_t>(asked + 0x34, uint8_t(c.Int(0, 3)));
+  c.Poke<uint8_t>(asked + 0x36, uint8_t(c.Chance(0.6)));
+  c.Poke<uint8_t>(asked + 0x37, uint8_t(c.Chance(0.15)));
+
+  c.Poke<uint8_t>(team + 0x877C, uint8_t(c.Int(2, 5)));
+  for (int t = 0; t < 2; ++t) {
+    c.Poke<uint8_t>(team + 0x8768 + 20 * t, uint8_t(c.Int(2, 5)));
+    c.Poke<float>(team + 0x875C + 20 * t, c.Float(-50.0f, 30.0f));
+  }
+  c.Poke<int32_t>(team + 0x6EC, int32_t(c.Int(0, 2)));
+  const uint64_t analysis = pes::At<uint64_t>(pes::At<uint64_t>(marker) + 0x18);
+  c.Poke<float>(analysis + 0x2482C, c.Float(-52.0f, 52.0f));
+  c.Poke<float>(analysis + 0x24834, c.Float(-34.0f, 34.0f));
+  for (int k = 0; k < 11; ++k) {
+    c.Poke<int32_t>(team + 0x87D0 + 8 * k, int32_t(c.One<int64_t>({0, 1, other_team, other_team, 2})));
+    c.Poke<uint8_t>(team + 0x87D4 + 8 * k, uint8_t(c.Int(0, 5)));
+    c.Poke<int32_t>(team + 0x4C00 + 4 * k, int32_t(c.Chance(0.85)));
+    // Seen and stood near the place, in the team's own frame.
+    Place(c, team + 0x4B4C + 12 * k, way * spot_x, way * spot_z, c.One<float>({2.0f, 8.0f, 30.0f}));
+    const uint64_t body = Body(c, side * 11 + k);
+    Place(c, body + 0x55C, way * spot_x, way * spot_z, c.One<float>({1.0f, 6.0f, 30.0f}));
+    c.Poke<uint8_t>(Doing(c, side * 11 + k) + 0x1, uint8_t(c.One<int64_t>({0, 1, 2, 3, 5, 10, 13, c.Int(0, 40)})));
+  }
+  c.Poke<int32_t>(team + 0x4B48, int32_t(c.One<int64_t>({side * 11 + c.Int(0, 10), 255})));
+  const uint64_t tuning = Ask(c, pes_fn_141E5D4C0, pes::At<uint64_t>(marker + 8), 187);
+  c.Poke<float>(tuning + 0x38, c.One<float>({8.0f, 30.0f, 200.0f}));
+  c.Poke<float>(tuning + 0x3C, c.One<float>({3.0f, 15.0f, 100.0f}));
+  c.Poke<float>(tuning + 0x70, c.Float(0.0f, 20.0f));
+  c.Poke<float>(tuning + 0x74, c.Float(0.0f, 20.0f));
+  return asked;
+}
+
+}  // namespace
+
+MADE_UP_AT(14062E240, 1406315B0) {
+  const uint64_t cover = c.Arg(1), marker = c.Arg(2);
+  const uint64_t asked = MarkQuestion(c, marker);
+  for (int place = 0; place < 2; ++place)
+    c.Poke<int32_t>(cover + 0x28 + 4 * place, int32_t(c.One<int64_t>({-1, c.Int(0, 10)})));
+  c.Call(cover, marker, asked, c.Int(0, 1));
+}
+
+// (cover, context, record): the record's two places are filled, and filled again where the man is past the team.
+MADE_UP_AT(140631CB0, 1406315B0) {
+  const uint64_t cover = c.Arg(1), context = c.Arg(2);
+  const uint64_t record = MarkQuestion(c, context);
+  for (int place = 0; place < 2; ++place) c.Poke<int32_t>(record + 0x14 + 4 * place, int32_t(c.One<int64_t>({-1, 3, 10, 11, 255})));
+  c.Call(cover, context, record);
+}
+
+// --- Is there a way through for this man: (mate, the caller's object {carrier, teams, ..., ball, ...}, flag). ---
+
+MADE_UP_AT(142123750, 14212A2D0) {
+  const uint64_t context = c.Arg(3), main = c.Main();
+  const uint64_t carrier_object = pes::At<uint64_t>(context), teams = pes::At<uint64_t>(context + 8);
+  const int64_t carrier = pes::At<uint32_t>(carrier_object);
+  if (carrier > 21) return;
+  const int64_t side = carrier >= 11;
+  const int64_t mate = side * 11 + c.Int(0, 10);
+  const uint64_t analysis = pes::At<uint64_t>(teams + 0x18);
+  const float direction = pes::At<float>(carrier_object + 0x14);
+
+  c.Poke<int32_t>(pes::At<uint64_t>(context + 0x28) + 2924 + 0x3C + 4 * (carrier % 11), c.Chance(0.9) ? 11 : 0);
+  const uint64_t ball = pes::At<uint64_t>(context + 0x20);
+  Place(c, ball + 0x40, direction * c.Float(-30.0f, 40.0f), 0.0f, 20.0f);
+  const float bx = pes::At<float>(ball + 0x40), bz = pes::At<float>(ball + 0x48);
+  const uint64_t body = Body(c, mate);
+  Place(c, body + 0x55C, bx + direction * c.Float(0.0f, 20.0f), bz, 15.0f);
+  Place(c, body + 0x574, direction * 0.08f, 0.0f, c.One<float>({0.01f, 0.1f}));
+  for (int s = 0; s < 2; ++s) c.Poke<float>(analysis + 0x40 + 20 * s, direction * c.Float(-10.0f, 52.0f));
+  const uint64_t team = Ask(c, pes_fn_140A48A30, main, side);
+  c.Poke<float>(team + 0x250, (direction > 0.0f ? 0.0f : 180.0f) + c.Float(-40.0f, 40.0f));
+  c.Poke<uint8_t>(team + 0xB8A2, uint8_t(c.Chance(0.2)));
+  c.Poke<uint32_t>(carrier_object + 0x3C, uint32_t(c.Int(0, 1)));
+  c.Call(mate, context, c.Int(0, 1));
+}
+
+// The same asked of all the others at once: (that object, flag).
+MADE_UP_AT(142125BB0, 14212A2D0) {
+  const uint64_t context = c.Arg(3);
+  const uint64_t carrier_object = pes::At<uint64_t>(context);
+  const int64_t carrier = pes::At<uint32_t>(carrier_object);
+  if (carrier > 21) return;
+  const float direction = pes::At<float>(carrier_object + 0x14);
+  for (int k = 0; k < 11; ++k) {
+    c.Poke<int32_t>(pes::At<uint64_t>(context + 0x28) + 2924 + 0x3C + 4 * k, c.Chance(0.8) ? 11 : 0);
+    const uint64_t body = Body(c, (carrier >= 11) * 11 + k);
+    Place(c, body + 0x574, direction * 0.08f, 0.0f, 0.05f);
+  }
+  c.Call(context, c.Int(0, 1));
+}
+
+// --- Does this man go for the ball: (what is asked, whose +0x3B8 leads to the match's AI; man). ---
+
+MADE_UP_AT(1405B5A00, 140602060) {
+  const uint64_t match_ai = MatchAiOf(c.Arg(3)), main = c.Main();
+  const uint64_t asked = c.Room(0x400, 0), leads = c.Room(8);
+  c.Poke<uint64_t>(leads, match_ai);
+  c.Poke<uint64_t>(asked + 0x3B8, leads);
+  const int64_t man = c.Int(0, 21), side = man >= 11, other = side ^ 1;
+  const uint64_t analysis = pes::At<uint64_t>(match_ai + 0x18), match = pes::At<uint64_t>(main + 0x270);
+  const uint64_t ball = pes::At<uint64_t>(main + 0x40);
+
+  c.Poke<int32_t>(match + 0x116C, c.Chance(0.95) ? 1 : 0);
+  const uint64_t event = Ask(c, pes_fn_140A3E190, pes::At<uint64_t>(match_ai + 0xE0), 0);
+  c.Poke<int32_t>(event, int32_t(c.One<int64_t>({0, 1, 2, 3, 5, 10, 13, 14, 16})));
+  c.Poke<uint32_t>(event + 0x10, pes::At<uint32_t>(match + 0x1198) - uint32_t(c.One<int64_t>({0, 20, 31, 200, 1000})));
+
+  const uint64_t ball_at = Ask(c, pes_fn_140A57800, ball);
+  const float bx = pes::At<float>(ball_at), bz = pes::At<float>(ball_at + 8);
+  const uint64_t keeper = Ask(c, pes_fn_140A48A10, main, other * 11);
+  Place(c, keeper + 0x55C, bx, bz, c.One<float>({0.5f, 2.0f, 10.0f}));
+  Place(c, Body(c, man) + 0x55C, bx, bz, c.One<float>({0.5f, 2.0f, 10.0f}));
+  const uint64_t doing = Doing(c, other * 11);
+  c.Poke<uint8_t>(doing + 0x1, uint8_t(c.One<int64_t>({56, 57, 58, 60, 61, 0, 7})));
+  c.Poke<uint16_t>(doing + 0x1A, uint16_t(c.Int(0, 30)));
+  c.Poke<uint16_t>(doing + 0x22, uint16_t(c.Int(0, 60)));
+  c.Poke<float>(ball + 4, c.One<float>({0.1f, 0.5f, 3.0f}));
+  c.Poke<uint8_t>(ball + 0x80, uint8_t(c.Int(0, 1)));
+
+  c.Poke<uint32_t>(Ask(c, pes_fn_140A48A30, main, side) + 0x78, uint32_t(c.One<int64_t>({man, side * 11 + c.Int(0, 10), 255})));
+  for (int t = 0; t < 2; ++t)
+    for (int k = 0; k < 11; ++k) {
+      const uint64_t entry = analysis + 0x24840 + 8 * (t * 11 + k);
+      c.Poke<int32_t>(entry, int32_t(c.One<int64_t>({t * 11 + k, t * 11 + k, t * 11 + k, t == side ? man : t * 11, 255})));
+      c.Poke<float>(entry + 4, c.Float(0.0f, 100.0f));
+    }
+  for (int t = 0; t < 2; ++t) {
+    const uint64_t first = analysis + 0x24840 + 8 * (t * 11);
+    if (t == side && c.Chance(0.7)) c.Poke<int32_t>(first, int32_t(man));
+  }
+  for (int i = 0; i < 8; ++i) c.Poke<uint32_t>(analysis + 0x253C4 + 4 * i, c.Chance(0.8) ? 0u : uint32_t(c.Int(0, 0x3FFFFF)));
+  c.Poke<uint32_t>(Think(c, man) + 0x20, uint32_t(c.Int(0, 1)));
+  Place(c, Think(c, man) + 0x1414, bx, bz, 10.0f);
+  c.Call(asked, man);
 }

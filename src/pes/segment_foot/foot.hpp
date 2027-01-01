@@ -6,7 +6,7 @@ namespace pes::segment_foot {
 
 using shape::Vec3;
 
-inline constexpr float kNoLength_m2 = 1.19209e-07f;  // a segment shorter than this on the ground has no direction (the float epsilon)
+inline constexpr float kNoLength_m2 = 1.1920929e-07f;  // a segment shorter than this on the ground has no direction (the float epsilon)
 inline constexpr float kNoFoot = -1.0f;              // handed back as the height when there is none
 
 // The share of the way from `a` to `b` at which `p` falls square onto it; false when there is no length or it falls beyond an end.

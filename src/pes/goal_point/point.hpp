@@ -4,7 +4,7 @@
 namespace pes::goal_point {
 
 inline constexpr float kHalfHeight = 0.5f, kPostNear = 1.0f, kPostFar = 0.7f, kShortOfLine = 1.0f;
-inline constexpr float kPercent = 0.01f, kPer = 1.8f, kReach = 1.975f;  // of an ability of his (OPEN which)
+inline constexpr float kPercent = 0.01f, kPer = 1.8f, kReach = 1.9749999f;  // of an ability of his (OPEN which)
 
 // Whether the bearing's side and the man's half make it the far post.
 inline bool Crossing(float bearing, float his_x) { return 180.0f > bearing ? his_x > 0.0f : 0.0f > his_x; }

@@ -299,8 +299,8 @@ class Claim {
       entry += 8;
     }
     const uint32_t man = At<uint32_t>(entry);
-    if (man > 21) return Goes();
-    if (10000.0f <= At<float>(side_entries + 0xC)) return Goes();
+    if (man > 21) return true;
+    if (10000.0f <= At<float>(side_entries + 0xC)) return true;
     const uint64_t think = Think(man);
     Vec3 spot = At<Vec3>(think + kThinkSpot);
     const float ticks = Ask<float>(pes_fn_14044E020, table_, man);
@@ -310,8 +310,8 @@ class Claim {
       x = At<float>(at), z = At<float>(at + 8);
     }
     if (ours_touched_ && !(kNumbers.too_late <= ticks)) {
-      if (std::fabs(x) > At<float>(pitch + pes::shape::kPitchGoalLine)) return Goes();
-      if (std::fabs(z) > At<float>(pitch + pes::shape::kPitchTouchLine)) return Goes();
+      if (std::fabs(x) > At<float>(pitch + pes::shape::kPitchGoalLine)) return true;
+      if (std::fabs(z) > At<float>(pitch + pes::shape::kPitchTouchLine)) return true;
     }
 
     float margin = Rate() * 0.5f;
@@ -330,6 +330,7 @@ class Claim {
     return Last(pitch, across, ticks, margin, slower);
   }
 
+  // From here on "yes" leaves the order's byte alone, as PES does: only the last way out sets it.
   bool Last(uint64_t pitch, float across, float ticks, float margin, float slower) {
     if (!(his_ < margin)) {
       const float until = slower + mine_;
@@ -347,15 +348,15 @@ class Claim {
       if (across > At<float>(pitch + pes::shape::kPitchGoalAreaAcross)) return false;
     }
     if (!(his_ > Rate() * 0.5f + mine_)) {
-      if (his_ <= mine_) return Goes();
-      if (mine_ <= ticks) return Goes();
+      if (his_ <= mine_) return true;
+      if (mine_ <= ticks) return true;
     }
     const uint64_t state = Ask<uint64_t>(pes_fn_140A48910, Main(), At<uint32_t>(query_ + kQueryPlayer));
     if (Ask<bool>(pes_fn_140A6E450, int32_t(At<int8_t>(state + kStateKind)))) {
       const uint16_t all = At<uint16_t>(state + kStateAll);
-      if (all == 0) return Goes();
+      if (all == 0) return true;
       const uint16_t done = At<uint16_t>(state + kStateDone);
-      if (done != 0 && all < done) return Goes();
+      if (done != 0 && all < done) return true;
     }
     KeeperWord(2.0f);
     return Goes();
