@@ -187,6 +187,7 @@ if(_pes_frame_layer)
       src/pes/orders_by_button/pes_adapter.cpp
       src/pes/ways_round/pes_adapter.cpp
       src/pes/blank_save_record/pes_adapter.cpp
+      src/pes/number_by_kind/pes_adapter.cpp
       src/pes/carrier_keeper_pass/pes_adapter.cpp
       src/pes/carrier_keeper_carry/pes_adapter.cpp
       src/pes/carrier_cross/pes_adapter.cpp
