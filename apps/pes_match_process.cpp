@@ -43,13 +43,13 @@ void CopyText(uint64_t string, char* to, size_t room) {
   std::memcpy(to, text.data(), std::min(text.size(), room - 1));
 }
 
-namespace {
-
-// The registers as the state was captured with, then the call itself on the captured stack.
+// The registers as the state was captured with; then a call itself on the captured stack.
 void StartFromCapture() {
   std::memcpy(g_cpu.gpr, g_capture.gpr, sizeof g_capture.gpr);
   std::memcpy(g_cpu.xmm, g_capture.xmm, sizeof g_capture.xmm);
 }
+
+namespace {
 
 void CallOnCapturedStack(uint64_t va) {
   const uint64_t rsp = g_cpu.gpr[RSP];
