@@ -55,4 +55,4 @@ void Choose(PesState& s) {
 
 }  // namespace
 
-PES_REPLACE_ANSWERS(140926B00, Choose, 1)
+PES_REPLACE_ANSWERS(140926B00, Choose, 1, {s.gpr[RCX] + kAnswered, 1}, {s.gpr[RCX] + kCleared, 1}, {s.gpr[RCX] + kClearedToo, 1})

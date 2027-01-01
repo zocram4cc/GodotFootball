@@ -30,6 +30,7 @@ using pes::shape::Vec3;
 enum { RAX = 0, RCX = 1, RDX = 2, RSP = 4, R8 = 8, R9 = 9 };
 
 constexpr uint64_t kFrameBytes = 0x128, kFifthArgument = 0x28;
+constexpr uint64_t kNotedSlot = 0x08, kHeadingSlot = 0x10, kForwardSlot = 0x18, kSideSlot = 0x20;
 constexpr uint64_t kContextMatchAi = 0x0, kContextRegistry = 0x8, kContextSide = 0x10;
 constexpr uint64_t kAnalysisOfMatchAi = 0x18, kAnalysisBall = 0x2482C, kBodyPlace = 0x55C, kTeamForward = 0x254;
 constexpr uint64_t kTeamManNotes = 0x87D0, kTeamCount = 0xB8A4, kTeamManFlags = 0xB88C, kMarginOfObject = 0xE0;
@@ -45,8 +46,12 @@ class Question {
   bool Better() {
     const uint32_t side = At<uint32_t>(context_ + kContextSide);
     const uint8_t forward = At<uint8_t>(Team(side) + kTeamForward);
-    alignas(16) float scratch[4] = {};  // written by the call, not read here
-    Ask(pes_fn_140A4DB20, AddressOf(scratch), forward);
+    // PES keeps these in its caller's argument slots, the line in the place of the fifth argument (already read).
+    const uint64_t entry = s_.gpr[RSP] + kFrameBytes;
+    At<uint64_t>(entry + kNotedSlot) = noted_;
+    At<uint32_t>(entry + kSideSlot) = side;
+    At<uint8_t>(entry + kForwardSlot) = forward;
+    Ask(pes_fn_140A4DB20, entry + kHeadingSlot, forward);
     const uint64_t margins = Ask<uint64_t>(pes_fn_141E5D4C0, At<uint64_t>(context_ + kContextRegistry), kNumbers.registry_object);
     const uint64_t present_body = Body(present_);
     const uint64_t second_body = Body(second_);
@@ -59,8 +64,8 @@ class Question {
     Vec3 own_goal{};
     own_goal.x = At<float>(pitch + kPitchFarEnd);
     if (forward != 0xFF) own_goal.x = -own_goal.x;
-    float line = 0.0f;
-    Ask(pes_fn_140439E50, AddressOf(line), AddressOf(ball), AddressOf(own_goal));
+    Ask(pes_fn_140439E50, entry + kFifthArgument, AddressOf(ball), AddressOf(own_goal));
+    const float line = At<float>(entry + kFifthArgument);
 
     const uint8_t their_way = uint8_t(0 - forward);
     const float second_off =
@@ -143,4 +148,5 @@ void IsBetterPlaced(PesState& s) {
 
 }  // namespace
 
-PES_REPLACE_ANSWERS(14052DD90, IsBetterPlaced, 1)
+PES_REPLACE_ANSWERS(14052DD90, IsBetterPlaced, 1, {s.gpr[RSP] + kNotedSlot, 8}, {s.gpr[RSP] + kHeadingSlot, 4}, {s.gpr[RSP] + kForwardSlot, 1},
+                    {s.gpr[RSP] + kSideSlot, 4}, {s.gpr[RSP] + kFifthArgument, 4})

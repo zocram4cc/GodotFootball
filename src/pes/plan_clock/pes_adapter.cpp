@@ -28,7 +28,7 @@ void Count(PesState& s, uint64_t plans, uint64_t context) {
   const uint64_t plan = CallFromPesFrame<uint64_t>(s, pes_fn_14211CA80, plans, At<uint32_t>(plans + kPlan));
   if (plan) now = CallFromPesFrame<int32_t>(s, pes_dispatch_lookup(At<uint64_t>(At<uint64_t>(plan) + kSays)).fn, plan, context);
   ++At<int32_t>(plans + kTimes);
-  if (At<int32_t>(plans + kNow) == now && At<int32_t>(At<uint64_t>(context + kContextAgain) + kAgain) == 0) return;
+  if (At<int32_t>(plans + kNow) == now && At<int32_t>(At<uint64_t>(context + kContextAgain) + kAgain) != 0) return;
   const uint64_t body = CallFromPesFrame<uint64_t>(s, pes_fn_140A48A10, Main(), At<uint32_t>(At<uint64_t>(context + kContextMan)));
   At<Vec3>(plans + kPlace) = At<Vec3>(body + 0x55C);
   At<int32_t>(plans + kBefore) = At<int32_t>(plans + kNow);

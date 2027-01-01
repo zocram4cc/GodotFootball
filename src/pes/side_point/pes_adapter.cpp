@@ -28,7 +28,7 @@ void Point(PesState& s) {
   Vec3 local{offset.x, offset.y, offset.z}, room{};
   const Vec3 base = At<const Vec3>(man + kPlace);
   const Vec3 turned = At<const Vec3>(
-      pes::CallFromPesFrame<uint64_t>(s, pes_fn_140A93070, AddressOf(room), AddressOf(local), man + kFacing));
+      pes::CallFromPesFrame<uint64_t>(s, pes_fn_140A93070, man + kFacing, AddressOf(room), AddressOf(local)));
   At<Vec3>(out) = {base.x + turned.x, base.y + turned.y, base.z + turned.z};
   s.gpr[RSP] += kBelow;
   s.gpr[RAX] = out;

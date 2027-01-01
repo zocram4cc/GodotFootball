@@ -17,7 +17,7 @@ namespace {
 
 using pes::At;
 
-enum Register { RCX = 1, RDX = 2, RSP = 4, R8 = 8, R9 = 9 };
+enum Register { RAX = 0, RCX = 1, RDX = 2, RSP = 4, R8 = 8, R9 = 9 };
 constexpr uint64_t kMain = 0x1436F3DC8;
 constexpr int kPlayers = 22, kTeamSize = 11, kEntries = 24;
 constexpr uint64_t kEntryBytes = 116;
@@ -123,8 +123,9 @@ void RunFacing(PesState& s) {
   s.gpr[RSP] -= kBelow;
   Face(s, out, teams, man, holder, from, mode);
   s.gpr[RSP] += kBelow;
+  s.gpr[RAX] = out;  // 0x140697560 reads the turn through it
 }
 
 }  // namespace
 
-PES_REPLACE(140697050, RunFacing, {s.gpr[RCX], 4})
+PES_REPLACE_ANSWERS(140697050, RunFacing, 8, {s.gpr[RCX], 4})

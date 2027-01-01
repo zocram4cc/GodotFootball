@@ -18,7 +18,7 @@ Vec3 CrossTarget(Match& m, const Numbers& n, uint32_t man) {
   const int8_t forward = m.Forward(side);
   const Vec3& at = m.Place(man);
   const Vec3 point = m.PointOf76240(man);
-  if (m.InTheWayToGoal(man) || role == kRoleAtTheEdge) return point;
+  if (!m.InTheWayToGoal(man) && role != kRoleAtTheEdge) return point;
   if (role == 36 || role == 37) return {line, 0.0f, at.z};
   if (role >= 29 && role <= 31) {
     const int code = m.PositionCode(man);

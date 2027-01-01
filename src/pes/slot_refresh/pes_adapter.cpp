@@ -74,4 +74,4 @@ void Refresh(PesState& s) {
 
 }  // namespace
 
-PES_REPLACE(142110370, Refresh)
+PES_REPLACE(142110370, Refresh, {s.gpr[RCX] + kMarks, kNumbers.slots})

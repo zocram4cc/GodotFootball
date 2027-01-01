@@ -46,7 +46,11 @@ void IsOneOfTheCodes(PesState& s) {
   s.gpr[RAX] = at <= 8 && (kNumbers.codes >> at & 1);
 }
 
-void NoteTheSwitch(PesState& s) { At<uint8_t>(s.gpr[RCX] + kSwitch) = uint8_t(s.gpr[RDX]) != 0; }
+void NoteTheSwitch(PesState& s) {
+  const uint8_t on = uint8_t(s.gpr[RDX]) != 0;
+  At<uint8_t>(s.gpr[RCX] + kSwitch) = on;
+  s.gpr[RAX] = (s.gpr[RAX] & ~uint64_t{0xFF}) | on;  // PES leaves it in al
+}
 
 }  // namespace
 
@@ -54,4 +58,4 @@ PES_REPLACE_ANSWERS(140508280, TicksOfALongMoment, 4)
 PES_REPLACE_ANSWERS(1405082A0, TicksOfAShortMoment, 4)
 PES_REPLACE_ANSWERS(140509E10, FlaggedAndAnswering, 1)
 PES_REPLACE_ANSWERS(140509F10, IsOneOfTheCodes, 1)
-PES_REPLACE(14050A9D0, NoteTheSwitch, {s.gpr[RCX] + kSwitch, 1})
+PES_REPLACE_ANSWERS(14050A9D0, NoteTheSwitch, 1, {s.gpr[RCX] + kSwitch, 1})
