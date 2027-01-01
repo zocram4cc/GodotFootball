@@ -222,9 +222,11 @@ if(_pes_frame_layer)
       src/pes/run_stop/when.cpp
       src/pes/stop_list/ahead.cpp
       src/pes/stop_list/cross.cpp
+      src/pes/stop_list/for_a_cross.cpp
       src/pes/stop_list/out_wide.cpp
       src/pes/stop_list/pes_adapter.cpp
       src/pes/stop_list/shut.cpp
+      src/pes/stop_list/spent.cpp
       src/pes/stop_list/towards_goal.cpp
       src/pes/stop_list/wide.cpp
       src/pes/runs/pes_adapter.cpp
