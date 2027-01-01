@@ -34,11 +34,13 @@ void AskALane(PesState& s) {
   lane.length = At<float>(sp + 0x28), lane.angle = At<float>(sp + 0x30), lane.width = At<float>(sp + 0x38);
   const uint8_t flag = At<uint8_t>(sp + 0x40), byte = At<uint8_t>(sp + 0x50);
   const uint32_t frames = At<uint32_t>(sp + 0x48), man = At<uint32_t>(sp + 0x58);
+  const pes::StackRoom room(s, 0x68);
   s.gpr[RAX] = Call<bool>(s, pes_fn_14063DC10, s.gpr[RCX], s.gpr[RDX], AddressOf(lane), flag, frames, byte, man);
 }
 
 // (unused, the man, a bit) -> he has that COM playing style
 void HasComStyle(PesState& s) {
+  const pes::StackRoom room(s, 0x28);
   const uint32_t player = uint32_t(s.gpr[RDX]), bit = uint32_t(s.gpr[R8]);
   s.gpr[RAX] = 0;
   if (player >= 22) return;
@@ -54,7 +56,7 @@ void AddToList(PesState& s) { s.gpr[RAX] = Add(*reinterpret_cast<List*>(s.gpr[RC
 // (a list with its count at +4): sorted by PES's sort, by one of two orders
 void Sort(PesState& s, uint64_t order) {
   const uint64_t list = s.gpr[RCX];
-  Call(s, pes_fn_141E53540, list + kSortedEntries, uint64_t{At<uint32_t>(list + kSortedCount)}, kEntryBytes, order);
+  pes::StackRoom(s, 0).JumpTo(pes_fn_141E53540, list + kSortedEntries, uint64_t{At<uint32_t>(list + kSortedCount)}, kEntryBytes, order);  // PES leaves by a jump
 }
 void SortByOne(PesState& s) { Sort(s, kOrderOne); }
 void SortByTwo(PesState& s) { Sort(s, kOrderTwo); }

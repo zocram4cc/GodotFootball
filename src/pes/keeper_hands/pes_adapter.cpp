@@ -104,6 +104,7 @@ void KeeperHands(PesState& s) {
   const uint32_t player = uint32_t(s.gpr[RDX]);
   const int frame = int32_t(uint32_t(s.gpr[R8])), side = int32_t(player) >= 11 && int32_t(player) < 22;
   const Numbers numbers{};
+  const pes::StackRoom room(s, 0x128);
   PesMatch m(s, caller, player, numbers);
   int wait = 0;
   s.gpr[RAX] = uint32_t(Choose(m, side, frame, wait, numbers));

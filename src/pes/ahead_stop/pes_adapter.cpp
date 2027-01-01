@@ -27,6 +27,7 @@ enum { RAX = 0, RCX = 1, RDX = 2, R8 = 8 };
 
 constexpr uint64_t kMainPitch = 0x2AA8, kAnalysisOfMatchAi = 0x18, kAnalysisBall = 0x2482C, kAnalysisLine = 0x44, kAnalysisLineBytes = 20,
                    kAnalysisNearest = 0x22E4C, kAnalysisNearestBytes = 0xC8, kAnalysisSideBytes = 0x58;
+constexpr uint64_t kStackBytes = 0xA8;  // PES's stack below its caller's
 constexpr uint64_t kRecordWho = 0x00, kRecordValue = 0x18, kBodyFacing = 0x554;
 
 class PesMatch : public Match {
@@ -41,7 +42,7 @@ class PesMatch : public Match {
   Vec3 BallPlace() override { return At<Vec3>(Analysis() + kAnalysisBall); }
   float BearingFromBall(uint32_t player) override {
     const uint64_t body = Body(player);
-    At<uint64_t>(s_.gpr[4] + 0x28) = Analysis() + kAnalysisBall;  // PES keeps it in its fifth argument's place
+    At<uint64_t>(s_.gpr[4] + kStackBytes + 0x28) = Analysis() + kAnalysisBall;  // PES keeps it in its fifth argument's place
     return Call<float>(s_, pes_fn_140439EF0, Analysis() + kAnalysisBall, body + kBodyX);
   }
   float Turn(float from, float to) override { return Call<float>(s_, pes_fn_14043A0A0, from, to); }
@@ -87,6 +88,7 @@ class PesMatch : public Match {
 void AheadRunIsOver(PesState& s) {
   const uint64_t ai = s.gpr[RCX], record = s.gpr[RDX], flags = At<uint64_t>(s.gpr[4] + 0x28);
   const uint32_t player = uint32_t(s.gpr[R8]);
+  const pes::StackRoom room(s, kStackBytes);
   PesMatch m(s, ai, record, player);
   s.gpr[RAX] = IsOver(m, player, At<Flags>(flags), Numbers{});
 }

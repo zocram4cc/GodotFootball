@@ -98,6 +98,7 @@ class PesMatch : public Match {
 
 // (out, what the caller hands over, the shooter, from where) -> out
 void ShotAimPoint(PesState& s) {
+  const pes::StackRoom room(s, 0x1f8);
   const uint64_t out = s.gpr[RCX], shooter = s.gpr[RDX];
   const uint32_t player = uint32_t(s.gpr[R8]);
   const Vec3 from = At<Vec3>(s.gpr[R9]);

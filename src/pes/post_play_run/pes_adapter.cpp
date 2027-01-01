@@ -194,6 +194,7 @@ constexpr Numbers kPes{};
 
 // (the run, what the manager handed out, the team) -> a bit a man
 void PostPlayMask(PesState& s) {
+  const pes::StackRoom room(s, 0x98);
   const Context& c = At<Context>(s.gpr[RDX]);
   PesMatch m(s, c, s.gpr[R8]);
   s.gpr[RAX] = WhoMay(m, kPes);
@@ -201,6 +202,7 @@ void PostPlayMask(PesState& s) {
 
 // (the run, what the manager handed out, the man, the team) -> the worth; the run's object keeps which kind of post play it is
 void PostPlayWorth(PesState& s) {
+  const pes::StackRoom room(s, 0x28);
   const uint64_t run = s.gpr[RCX], ctx_at = s.gpr[RDX], team = s.gpr[R9];
   const uint32_t player = uint32_t(s.gpr[R8]);
   const Context& c = At<Context>(ctx_at);
@@ -223,6 +225,7 @@ void PostPlayWorth(PesState& s) {
 
 // (the run, what the manager handed out, the man) -> true: he stops
 void PostPlayStops(PesState& s) {
+  const pes::StackRoom room(s, 0x58);
   const Context& c = At<Context>(s.gpr[RDX]);
   const uint32_t player = uint32_t(s.gpr[R8]);
   PesMatch m(s, c, c.team);
@@ -231,12 +234,14 @@ void PostPlayStops(PesState& s) {
 
 // The searches, each also PES's own function: (what the manager handed out, the man, the team).
 void PostPlayCutBack(PesState& s) {
+  const pes::StackRoom room(s, 0xd8);
   const Context& c = At<Context>(s.gpr[RCX]);
   const uint32_t player = uint32_t(s.gpr[RDX]);
   PesMatch m(s, c, c.team);
   s.gpr[RAX] = ForACutBack(m, player, kPes);
 }
 void PostPlayLongBall(PesState& s) {
+  const pes::StackRoom room(s, 0x58);
   const Context& c = At<Context>(s.gpr[RCX]);
   const uint32_t player = uint32_t(s.gpr[RDX]);
   const uint64_t team = s.gpr[R8];
@@ -245,12 +250,14 @@ void PostPlayLongBall(PesState& s) {
   s.gpr[RAX] = ForALongBall(m, player, kPes);
 }
 void PostPlayLayOff(PesState& s) {
+  const pes::StackRoom room(s, 0x158);
   const Context& c = At<Context>(s.gpr[RCX]);
   const uint32_t player = uint32_t(s.gpr[RDX]);
   PesMatch m(s, c, s.gpr[R8]);
   s.set_x_f32(0, LayOffWorth(m, player, kPes));
 }
 void PostPlayNearness(PesState& s) {
+  const pes::StackRoom room(s, 0x28);
   const Context& c = At<Context>(s.gpr[RCX]);
   const uint32_t player = uint32_t(s.gpr[RDX]);
   PesMatch m(s, c, c.team);

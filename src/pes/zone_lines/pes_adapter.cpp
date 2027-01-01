@@ -60,6 +60,7 @@ class PesMatch : public Match {
 };
 
 void ThreeZoneLines(PesState& s) {
+  const pes::StackRoom room(s, 0x68);
   PesMatch m(s, s.gpr[RCX], s.gpr[RDX]);
   ZoneLines(m, *reinterpret_cast<Lines*>(s.gpr[R8]), Numbers{});
 }

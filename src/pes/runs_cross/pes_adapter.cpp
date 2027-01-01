@@ -61,6 +61,7 @@ void PathsCross(PesState& s) {
   const uint64_t record = s.gpr[RDX], men = s.gpr[R8], at = At<uint64_t>(s.gpr[4] + 0x28), one_out = At<uint64_t>(s.gpr[4] + 0x30),
                  other_out = At<uint64_t>(s.gpr[4] + 0x38);
   const bool asked = s.gpr[R9] != 0;
+  const pes::StackRoom room(s, 0xC48);
   s.gpr[RAX] = 0;
   if (!asked || At<uint32_t>(men + 4) >= 22 || At<uint32_t>(men) >= 22) return;
   PesMatch m(s, At<uint32_t>(men + 4), At<uint32_t>(men));

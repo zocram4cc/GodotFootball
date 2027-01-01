@@ -33,6 +33,7 @@ void ReachAmount(PesState& s) {
   const uint64_t self = s.gpr[RCX], record = At<uint64_t>(s.gpr[4] + 0x28);
   const uint32_t player = At<uint32_t>(s.gpr[4] + 0x30);
   const uint8_t fast_counts = At<uint8_t>(s.gpr[4] + 0x38);
+  const pes::StackRoom room(s, 0x48);
   float amount = n.unknown;
   if (s.gpr[R9] != 0 && record != 0 && player < 22) {
     const uint64_t body = Call<uint64_t>(s, pes_fn_140A48A10, Main(), player);

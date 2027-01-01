@@ -51,6 +51,7 @@ class PesMatch : public Match {
 void PressGate(PesState& s) {
   const uint32_t word = uint32_t(s.gpr[R8]), player = uint32_t(s.gpr[R9]);
   const int kind = At<int32_t>(s.gpr[4] + 0x28);
+  const pes::StackRoom room(s, 0x28);
   PesMatch m(s, s.gpr[RCX], s.gpr[RDX], word);
   s.gpr[RAX] = Passes(m, player, kind, Numbers{});
 }

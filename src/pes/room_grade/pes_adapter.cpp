@@ -23,6 +23,7 @@ constexpr uint64_t kMainMatch = 0x270, kMatchClock = 0x1198, kSelfMan = 0x18, kS
 constexpr uint32_t kPlayers = 22, kTeamSize = 11;
 
 void RoomGrade(PesState& s) {
+  const pes::StackRoom room(s, 0x28);
   const uint64_t self = s.gpr[RCX], out = s.gpr[RDX], analysis = At<uint64_t>(At<uint64_t>(self + kSelfAi) + kAiAnalysis);
   const int32_t man = At<int32_t>(self + kSelfMan);
   if (uint8_t(s.gpr[R8]) == 0) {

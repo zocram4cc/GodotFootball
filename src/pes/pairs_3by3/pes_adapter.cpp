@@ -13,6 +13,7 @@ enum { RCX = 1, RDX = 2, R8 = 8 };
 
 // (an object, who, a number)
 void ThreeByThree(PesState& s) {
+  const pes::StackRoom room(s, 0x38);
   const uint64_t object = s.gpr[RCX], who = s.gpr[RDX];
   const uint32_t number = uint32_t(s.gpr[R8]);
   constexpr uint32_t kThree = 3;

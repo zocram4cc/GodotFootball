@@ -99,6 +99,7 @@ class PesMatch : public Match {
 };
 
 void BrainGate(PesState& s) {
+  const pes::StackRoom room(s, 0x108);
   const uint64_t he = s.gpr[RCX];
   const bool report = uint8_t(s.gpr[RDX]) != 0;
   Who who{};

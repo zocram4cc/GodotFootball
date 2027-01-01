@@ -17,6 +17,7 @@ enum { RDX = 2, R8 = 8 };
 constexpr uint64_t kMainPitch = 0x2AA8;
 
 void UpShareOfThePitch(PesState& s) {
+  const pes::StackRoom room(s, 0x28);
   const uint64_t x = s.gpr[R8], pitch = At<uint64_t>(Main() + kMainPitch);
   const uint64_t team = pes::Call<uint64_t>(s, pes_fn_140A48A30, Main(), uint32_t(s.gpr[RDX]));
   const float up = float(At<int8_t>(team + pes::defence::kTeamForward)) * At<float>(x);
