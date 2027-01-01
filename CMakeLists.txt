@@ -263,6 +263,8 @@ if(_pes_frame_layer)
       src/pes/foul_chance/pes_adapter.cpp
       src/pes/man_record/record.cpp
       src/pes/man_record/pes_adapter.cpp
+      src/pes/by_the_ball/near.cpp
+      src/pes/by_the_ball/pes_adapter.cpp
       src/pes/keeper_rush/rush.cpp
       src/pes/keeper_rush/pes_adapter.cpp
       src/pes/defender_press/press.cpp
