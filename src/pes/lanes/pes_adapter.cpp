@@ -4,6 +4,7 @@
 #include "../pes_call.hpp"
 #include "../pes_replace.hpp"
 #include "callees.hpp"
+#include "cut_the_ball.hpp"
 #include "men_in_the_way.hpp"
 
 namespace {
@@ -87,6 +88,34 @@ void InTheWay(PesState& s) {
   s.gpr[RSP] = entry;
 }
 
+// (ball, place, our man's place, opponent's place, the ball's speed, mind our man) -> metres off the way, or -1
+void CutTheBall(PesState& s) {
+  constexpr uint64_t kBelow = 0xD8;  // three registers and 192 bytes
+  const uint64_t entry = s.gpr[RSP], ball = s.gpr[RCX], place = s.gpr[RDX], man = s.gpr[R8], opponent = s.gpr[R9];
+  const uint64_t speed = s.rd(entry + kFifth, 8);
+  const bool mind_our_man = s.rd(entry + kSixth, 1) != 0;
+
+  struct World {
+    PesState& s;
+    uint64_t entry, ball, place, man, speed;
+    float bearing_to_man() {
+      CallFromPesFrame(s, pes_fn_140439E50, entry + 0x10, ball, man);
+      CallFromPesFrame(s, pes_fn_140439E50, entry + 0x8, ball, place);  // both are asked before either is read
+      return At<float>(entry + 0x10);
+    }
+    float bearing_to_place() { return At<float>(entry + 0x8); }
+    float ticks_per_second() { return CallFromPesFrame<float>(s, pes_fn_141E532D0); }
+    float ball_speed() { return At<float>(speed); }
+  };
+
+  s.gpr[RSP] = entry - kBelow;
+  World world{s, entry, ball, place, man, speed};
+  const float off = pes::lanes::OffTheWay(world, &At<float>(ball), &At<float>(place), &At<float>(man), &At<float>(opponent), mind_our_man);
+  s.gpr[RSP] = entry;
+  s.set_x_f32(0, off);
+}
+
 }  // namespace
 
+PES_REPLACE_ANSWERS(14069CD40, CutTheBall, pes::kAnswersAFloat)
 PES_REPLACE(14063CD90, InTheWay, {s.gpr[RCX], sizeof(pes::lanes::Men)})

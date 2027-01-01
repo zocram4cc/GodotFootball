@@ -15,6 +15,16 @@ struct Numbers {
   uint32_t last_man = 21;               // the highest index of a man on the pitch
   uint32_t list_size = 11;              // entries the list holds
   uint32_t nobody = 255;                // index: no man
+
+  // Whether an opponent can cut a ball (cut_the_ball.hpp).
+  float behind_the_ball_m = 0.5f;       // m: further behind the ball than this he cannot
+  float same_bearing_degrees = 20.0f;   // degrees: our man and the place, seen from the ball
+  float man_near_way_m = 0.7f;          // m off the way, on one side of it: our man counts as on it
+  float beside_our_man_m = 1.5f;        // m: an opponent closer than this to our man's offset is shut out by him
+  float run_pace = 17.7f;               // OPEN: divides `run_scale` into the metres off the way an opponent covers per second
+  float run_scale = 100.0f;             // OPEN
+  float body_m = 0.6f;                  // m: added to what he covers
+  float surely_cuts_m = 0.5f;           // m off the way: this close he cuts however short the time
 };
 inline constexpr Numbers kNumbers{};
 
