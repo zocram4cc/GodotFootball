@@ -4,7 +4,8 @@ The thought without a name in PES's choice (kind 24, function `0x142135C50`): th
 kick-off.
 
 1. Only while a restart is on. He notes how long ago the event he waits for was.
-2. **Is he ready?** Not while PES holds him back (two tests, translated). At a free kick of two men each moves at his own step, and a flag of his
+2. **Is he ready?** PES has two tests that hold him back (translated). Alone at the ball only the first counts; at a free kick of two he waits when both
+   hold. There each moves at his own step, and a flag of his
    own lets him go at once. A caller in the match may still send him on.
 3. The kick of the restart's kind decides (each still translated); at a free kick also the second man's thought runs, at the others only the
    taker's.
