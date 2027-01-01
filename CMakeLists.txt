@@ -249,6 +249,7 @@ if(_pes_frame_layer)
       src/pes/defender_reach/pes_adapter.cpp
       src/pes/pitch_area/pes_adapter.cpp
       src/pes/pitch_zones/pes_adapter.cpp
+      src/pes/arrival_slot/pes_adapter.cpp
       src/pes/defender_tackle/tackle.cpp
       src/pes/defender_tackle/pes_adapter.cpp
       src/pes/keeper_save/save.cpp
