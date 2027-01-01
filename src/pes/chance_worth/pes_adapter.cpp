@@ -14,7 +14,8 @@
   X(1405A7520) X(140439E50) X(140A489D0) X(140A64030) X(1405969B0) X(140A41B30) X(140A3E190) X(14060A0B0) X(140A4C720) X(140439EF0)                \
   X(14043A0A0) X(140A714A0) X(140A72E70) X(1405988F0) X(140A4C9A0) X(140A62850) X(141E532D0) X(140A6C6D0) X(1404C8DC0) X(140458740)              \
   X(140A627E0) X(140599E90) X(140591AB0) X(1404567E0) X(140456EA0) X(140A79640) X(140439FE0) X(140A62780) X(140A72180) X(140A8F7C0)              \
-  X(140A90D80) X(1405A3080) X(140A50250) X(140655760) X(140A90D30) X(140A92D40) X(140A53DA0)
+  X(140A90D80) X(1405A3080) X(140A50250) X(140655760) X(140A90D30) X(140A92D40) X(140A53DA0)                                                    \
+  X(140A54130) X(140A401C0) X(1405A4790) X(140A489F0) X(140A580A0)
 #define DECLARE(va) void pes_fn_##va(PesState& s);
 PES_FUNCTIONS(DECLARE)
 #undef DECLARE
@@ -499,8 +500,38 @@ class RunIn {
   uint64_t match_ = 0, me_ = 0, mine_ = 0, ball_ = 0, his_ = 0;
 };
 
+// --- 0x14060A750: the chance run's first case of its own -------------------------------------------------------------------------------------------
+
+constexpr float kFirstCaseAhead_m = 0.3f, kFirstCaseBehind_m = -6.5f;  // for 0x140A4C9A0 (OPEN what it measures)
+constexpr float kJustBegun_s = 0.5f;
+constexpr int32_t kStateAlwaysLooked = 47;  // OPEN
+
+// Not where 0x140A4C9A0 already holds at 0.3, and only with concept 3 (0x140A54130). A man in state 47 whose 0x140A580A0 is 9 to 11 is taken at
+// once; else his action before this one must let 0x1405A4790 through, his present one be at most half a second old, and he hold at -6.5.
+bool FirstCase(PesState& s, const Context& c, uint32_t player) {
+  if (CallFromPesFrame<bool>(s, pes_fn_140A4C9A0, c.match_ai, player, kFirstCaseAhead_m)) return false;
+  if (!CallFromPesFrame<bool>(s, pes_fn_140A54130, c.match_ai, player, 3)) return false;
+  const uint32_t number = NumberInTeam(player);
+  const uint64_t team = CallFromPesFrame<uint64_t>(s, pes_fn_140A48A30, Main(), c.side);
+  if (At<int32_t>(team + kTeamStates + 4 * uint64_t(number)) == kStateAlwaysLooked) {
+    const uint64_t body = CallFromPesFrame<uint64_t>(s, pes_fn_140A489F0, Main(), player);
+    if (uint8_t(CallFromPesFrame<uint32_t>(s, pes_fn_140A580A0, body) - 9) <= 2) return true;
+  }
+  const auto history = [&](int back) {
+    const uint64_t now = CallFromPesFrame<uint64_t>(s, pes_fn_140A48A30, Main(), c.side);
+    return CallFromPesFrame<uint64_t>(s, pes_fn_140A401C0, now + pes::runs::kTeamHistory + pes::runs::kHistoryBytes * uint64_t(number), back);
+  };
+  const uint32_t before = At<uint32_t>(history(1));
+  if (!CallFromPesFrame<bool>(s, pes_fn_1405A4790, c.match_ai, before, 0, 1, 0)) return false;
+  const uint64_t present = history(0);
+  const uint32_t frame = At<uint32_t>(present + pes::runs::kHistoryNow), since = At<uint32_t>(present + pes::runs::kHistorySince);
+  const float ticks = CallFromPesFrame<float>(s, pes_fn_141E532D0);
+  if (frame - since > uint32_t(int64_t(ticks * kJustBegun_s + 0.5f))) return false;
+  return CallFromPesFrame<bool>(s, pes_fn_140A4C9A0, c.match_ai, player, kFirstCaseBehind_m);
+}
+
 // PES's frames, so that what is still translated lies on the stack where PES's would.
-constexpr uint64_t kLinePlaceFrame = 0x158, kBoxRunnerFrame = 0xE8, kRunInFrame = 0x3F8;
+constexpr uint64_t kLinePlaceFrame = 0x158, kBoxRunnerFrame = 0xE8, kRunInFrame = 0x3F8, kFirstCaseFrame = 0x38;
 
 // (match AI, player, out)
 void ChanceRunIn(PesState& s) {
@@ -535,8 +566,20 @@ void ChanceBoxRunner(PesState& s) {
   s.gpr[RAX] = goes;
 }
 
+// (the run's context, player)
+void ChanceFirstCase(PesState& s) {
+  const uint64_t rsp = s.gpr[RSP];
+  const Context& c = At<Context>(s.gpr[RCX]);
+  const uint32_t player = uint32_t(s.gpr[RDX]);
+  s.gpr[RSP] = rsp - kFirstCaseFrame;
+  const bool so = FirstCase(s, c, player);
+  s.gpr[RSP] = rsp;
+  s.gpr[RAX] = so;
+}
+
 }  // namespace
 
 PES_REPLACE_ANSWERS(14059ED10, ChanceLinePlace, 1, {s.gpr[R9], sizeof(Vec3)})
 PES_REPLACE_ANSWERS(140603D00, ChanceBoxRunner, 1)
+PES_REPLACE_ANSWERS(14060A750, ChanceFirstCase, 1)
 PES_REPLACE_ANSWERS(14059DC20, ChanceRunIn, 1, {s.gpr[R8], sizeof(Vec3)})

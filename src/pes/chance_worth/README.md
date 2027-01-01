@@ -39,6 +39,10 @@ He must be near the box, behind and beside the ball, with a marker level or ahea
 he can run to onside and be passed to is worth up to 100 for nearness to goal and 100 for being there before the marker, less 100 when opponents are asked about
 (bug kept: PES's lead is never below 0, so that is always taken off). The worthiest wins.
 
+## The first case of its own (`0x14060A750`)
+
+A man with concept 3 for whom `0x140A4C9A0` does not yet hold at 0.3: taken at once in state 47 with `0x140A580A0` at 9 to 11; else within half a second of a new action.
+
 ## Proof
 
 UNPROVEN: not built, not compared.
