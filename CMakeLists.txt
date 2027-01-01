@@ -176,6 +176,7 @@ if(_pes_frame_layer)
       src/pes/goal_view_ahead/pes_adapter.cpp
       src/pes/spot_refusal/pes_adapter.cpp
       src/pes/go_with_run/pes_adapter.cpp
+      src/pes/course_threat/pes_adapter.cpp
       src/pes/carrier_dribble/pes_adapter.cpp
       src/pes/carrier_kick/pes_adapter.cpp
       src/pes/carrier_safe_pass/pes_adapter.cpp
