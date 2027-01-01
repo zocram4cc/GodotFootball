@@ -127,7 +127,7 @@ class Taker {
     if (Ask<bool>(pes_fn_140630E60, ctx_, man_, slot_, him, picked_ + kPickedList)) return;
     if (At<uint32_t>(team_ + kTeamUnknown4B48) == him && At<float>(ball_) > way_ * kPes.spot_ball_margin + spot.x) return;
     if (HadIt(nth)) score += kPes.holder_bonus;
-    if (!(forward_ <= x)) score += kPes.ahead_bonus;
+    if (forward_ > x) score += kPes.ahead_bonus;
     if (Ask<bool>(pes_fn_140630780, ctx_, man_, slot_, him, picked_ + kPickedList)) score += kPes.other_penalty;
     const int32_t kind = At<int8_t>(Ask<uint64_t>(pes_fn_140A48910, Main(), him) + kClipKind);
     if (!(uint32_t(kind - 2) <= 1 || kind == 13)) score += kPes.busy_penalty;
@@ -145,7 +145,7 @@ class Taker {
   // Standing off the ball, his way to the team's aim is turned from his way to the ball.
   bool IsTurnedAway(uint32_t him) {
     const uint64_t my = Motion(him);
-    const float to_ball = Ask<float>(pes_fn_140439EF0, my + kPlace, ball_);
+    const float to_ball = Ask<float>(pes_fn_140439EF0, ball_, my + kPlace);
     const Vec3& at = At<Vec3>(my + kPlace);
     const Vec3& ball = At<Vec3>(ball_);
     const float z = at.z - ball.z, x = at.x - ball.x, away = z * z + x * x;
@@ -155,8 +155,8 @@ class Taker {
       if (0 > to_aim) to_aim += 6.2831855f;
       to_aim *= 57.295776f;
     }
-    if (away <= kPes.turned_near_squared) return false;
-    return !(std::abs(Ask<float>(pes_fn_14043A0A0, to_aim, to_ball)) <= kPes.turned_from);
+    if (!(away > kPes.turned_near_squared)) return false;
+    return std::abs(Ask<float>(pes_fn_14043A0A0, to_aim, to_ball)) > kPes.turned_from;
   }
 
   PesState& s_;

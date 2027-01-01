@@ -78,7 +78,7 @@ void KeepInside(PesState& s, Vec3& place, uint64_t run, uint64_t asked, uint64_t
     } else {
       const Vec3& at = At<Vec3>(my + kPlace);
       const float z0 = at.z - meets[0].z, x0 = at.x - meets[0].x, z1 = at.z - meets[1].z, x1 = at.x - meets[1].x;
-      if (!(z0 * z0 + x0 * x0 <= z1 * z1 + x1 * x1)) best = 1;
+      if (z0 * z0 + x0 * x0 > z1 * z1 + x1 * x1) best = 1;
     }
   }
   if (best == -1) return;
