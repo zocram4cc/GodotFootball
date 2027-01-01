@@ -103,7 +103,7 @@ class Claim {
     const uint64_t pitch = Pitch();
     const float end = At<float>(pitch + pes::shape::kPitchGoalLine);
     const float past = (Asked() != 0 ? kNumbers.past_line_asked_m : kNumbers.past_line_m) + end;
-    if (std::fabs(x) <= past) return !(std::fabs(z) > At<float>(pitch + pes::shape::kPitchTouchLine) + 1.0f);
+    if (!(std::fabs(x) > past)) return !(std::fabs(z) > At<float>(pitch + pes::shape::kPitchTouchLine) + 1.0f);
     return OverTheLine(pitch);
   }
 
@@ -111,7 +111,7 @@ class Claim {
   bool OverTheLine(uint64_t pitch) {
     const float end = At<float>(pitch + pes::shape::kPitchGoalLine);
     const float last = std::fabs(At<float>(Ask<uint64_t>(pes_fn_140A57800, ball_)));
-    if (!(last < end + kNumbers.clearly_out_m)) return false;
+    if (last >= end + kNumbers.clearly_out_m) return false;
     Vec3 room{};
     uint64_t moves = Ask<uint64_t>(pes_fn_140A57450, ball_, AddressOf(room), 0);
     const float ticks = std::fabs(end + kNumbers.post_m - last) / std::fabs(At<float>(moves));
@@ -127,14 +127,14 @@ class Claim {
       across += ticks * At<float>(moves + 8);
     }
     if (!(std::fabs(height) > At<float>(pitch + 0x0C) + kNumbers.over_bar_m) &&
-        std::fabs(across) <= At<float>(pitch + 0x08) + kNumbers.beside_post_m)
+        !(std::fabs(across) > At<float>(pitch + 0x08) + kNumbers.beside_post_m))
       return true;
     if (rank_ > 0) return false;
     float spare = Rate() * 4.0f;
-    if (!(At<float>(pitch + pes::shape::kPitchGoalAreaAcross) <= std::fabs(across))) spare *= 0.5f;
+    if (At<float>(pitch + pes::shape::kPitchGoalAreaAcross) > std::fabs(across)) spare *= 0.5f;
     spare += mine_;
     if (spare > his_) return false;
-    return spare <= At<float>(table_ + kTableSide * side_ + 0xC);
+    return !(spare > At<float>(table_ + kTableSide * side_ + 0xC));
   }
 
   // Where the ball is when he gets there, and what his own numbers say.
@@ -145,7 +145,7 @@ class Claim {
     const float area = At<float>(pitch + pes::shape::kPitchGoalArea) - 1.0f;
     at_z_ = At<float>(at + 8);
     at_x_ = std::fabs(At<float>(at));
-    if (!(at_x_ <= area) && At<float>(pitch + pes::shape::kPitchGoalAreaAcross) > std::fabs(at_z_)) in_goal_area_ = true;
+    if (at_x_ > area && At<float>(pitch + pes::shape::kPitchGoalAreaAcross) > std::fabs(at_z_)) in_goal_area_ = true;
     body_ = Ask<uint64_t>(pes_fn_140A48A10, Main(), At<uint32_t>(query_ + kQueryPlayer));
     think_ = Think(At<uint32_t>(query_ + kQueryPlayer));
     const uint32_t bits = At<uint32_t>(Ask<uint64_t>(pes_fn_14124DAD0, think_) + 0x48);
@@ -169,19 +169,19 @@ class Claim {
     if (!(Asked() != 0 && !(Rate() * 3.0f <= mine_) && !changed_)) {
       if (!(mine_ * 1.3f - quick_ <= float(ready))) {
         if (!ours_touched_) return false;
-        if (std::fabs(At<float>(Flight(249))) <= Line(pes::shape::kPitchGoalLine)) return false;
+        if (!(std::fabs(At<float>(Flight(249))) > Line(pes::shape::kPitchGoalLine))) return false;
       }
     }
     const uint8_t asked = Asked();
     const uint64_t pitch = Pitch();
     const float spot_x = At<float>(think_ + kThinkSpotX);
     if (asked == 0) {
-      if (!(At<float>(pitch + pes::shape::kPitchBox) + 1.0f < std::fabs(spot_x))) return false;
+      if (At<float>(pitch + pes::shape::kPitchBox) + 1.0f >= std::fabs(spot_x)) return false;
       if (std::fabs(At<float>(think_ + kThinkSpotZ)) > At<float>(pitch + pes::shape::kPitchBoxAcross) - 1.0f) return false;
     }
     const float slack = bit19_ ? 1.0f : bit20_ ? -1.0f : 0.0f;
     bool by_goal = false;
-    if (!(std::fabs(At<float>(think_ + kThinkSpotX)) <= At<float>(pitch + pes::shape::kPitchGoalArea) - slack))
+    if (std::fabs(At<float>(think_ + kThinkSpotX)) > At<float>(pitch + pes::shape::kPitchGoalArea) - slack)
       by_goal = At<float>(pitch + pes::shape::kPitchGoalAreaAcross) > std::fabs(At<float>(think_ + kThinkSpotZ));
     if (rank_ > 0 && asked == 0) {
       float first = At<float>(table_ + kTableSide * side_ + 4);
@@ -196,7 +196,7 @@ class Claim {
     if (!(his_ + quick_ > mine_) && float(ready) <= mine_) return false;
     At<uint8_t>(order_ + kOrderGoes) = 1;
     if (At<uint32_t>(body_ + kBodyUnknown5D4) != 62 && !(mine_ <= Rate() * 1.5f)) {
-      if (!(Line(pes::shape::kPitchGoalLine) <= std::fabs(At<float>(Flight(arrival_))))) At<uint32_t>(keeper_ + kKeeperWord8D4) = 25;
+      if (Line(pes::shape::kPitchGoalLine) > std::fabs(At<float>(Flight(arrival_)))) At<uint32_t>(keeper_ + kKeeperWord8D4) = 25;
     }
     return true;
   }
@@ -224,7 +224,7 @@ class Claim {
       const float soon = Units(kNumbers.unit_near);
       if (soon > Rate() * kNumbers.unit_soon_s) return true;
     }
-    if (At<uint8_t>(team + kTeamFlagB6DE) != 0 && !(Line(pes::shape::kPitchGoalAreaAcross) + 1.0f <= std::fabs(at_z_))) {
+    if (At<uint8_t>(team + kTeamFlagB6DE) != 0 && Line(pes::shape::kPitchGoalAreaAcross) + 1.0f > std::fabs(at_z_)) {
       const float soon = Units(kNumbers.unit_near);
       if (!(soon <= Rate() * kNumbers.unit_early_s)) {
         const uint64_t at = Flight(Whole(his_));
@@ -252,7 +252,7 @@ class Claim {
       if (!bit19_) wide = (wide + At<float>(pitch + pes::shape::kPitchGoalAreaAcross)) * 0.5f;
     }
     const float across = std::fabs(at_z_);
-    if (!(across <= wide)) {
+    if (across > wide) {
       if (rank_ > 0) return false;
       const float until = quick_ * 1.6f + his_;
       if (!(Rate() * 1.5f + mine_ <= until)) return false;
@@ -266,11 +266,12 @@ class Claim {
     if (At<uint8_t>(state + kStateKind) == 10 && At<uint16_t>(state + kStateAll) > At<uint16_t>(state + kStateDone)) return false;
     const float dx = At<float>(think_ + kThinkAim) - At<float>(analysis_ + pes::shape::kSeenBall);
     const float dz = At<float>(think_ + kThinkAim + 8) - At<float>(analysis_ + pes::shape::kSeenBall + 8);
-    if (0.01f <= dz * dz + dx * dx) return true;
+    if (!(0.01f > dz * dz + dx * dx)) return true;
     const uint32_t man = At<uint32_t>(analysis_ + kAnalysisBallMan);
     if (man > 21 || man == At<uint32_t>(query_ + kQueryPlayer)) return true;
     const float ticks = Ask<float>(pes_fn_14044E020, table_, man);
-    if (ticks < kNumbers.too_late && At<float>(pitch + pes::shape::kPitchGoalLine) <= std::fabs(At<float>(Flight(Whole(ticks))))) return true;
+    if (!(ticks >= kNumbers.too_late) && !(At<float>(pitch + pes::shape::kPitchGoalLine) > std::fabs(At<float>(Flight(Whole(ticks))))))
+      return true;
     // The ball goes his way: he and his aim must both lie within 10 degrees of it.
     Vec3 room{}, angle_room{};
     const uint64_t moves = Ask<uint64_t>(pes_fn_140A57450, ball_, AddressOf(room), 0);
@@ -280,7 +281,7 @@ class Claim {
     if (std::fabs(Ask<float>(pes_fn_14043A0A0, heading, At<float>(analysis_ + kAnalysisFacings + 4 * int64_t(player)))) > 10.0f) return false;
     const uint64_t body = Ask<uint64_t>(pes_fn_140A48A10, Main(), player);
     const float to_him = Ask<float>(pes_fn_140439EF0, think_ + kThinkAim, body + kBodyPosition);
-    return std::fabs(Ask<float>(pes_fn_14043A0A0, heading, to_him)) <= 10.0f;
+    return !(std::fabs(Ask<float>(pes_fn_14043A0A0, heading, to_him)) > 10.0f);
   }
 
   // The nearest of his own side who could have it instead.
@@ -300,16 +301,16 @@ class Claim {
     }
     const uint32_t man = At<uint32_t>(entry);
     if (man > 21) return true;
-    if (10000.0f <= At<float>(side_entries + 0xC)) return true;
+    if (!(10000.0f > At<float>(side_entries + 0xC))) return true;
     const uint64_t think = Think(man);
     Vec3 spot = At<Vec3>(think + kThinkSpot);
     const float ticks = Ask<float>(pes_fn_14044E020, table_, man);
     float x = spot.x, z = spot.z;
-    if (!(kNumbers.too_late <= ticks)) {
+    if (kNumbers.too_late > ticks) {
       const uint64_t at = Flight(Whole(ticks));
       x = At<float>(at), z = At<float>(at + 8);
     }
-    if (ours_touched_ && !(kNumbers.too_late <= ticks)) {
+    if (ours_touched_ && kNumbers.too_late > ticks) {
       if (std::fabs(x) > At<float>(pitch + pes::shape::kPitchGoalLine)) return true;
       if (std::fabs(z) > At<float>(pitch + pes::shape::kPitchTouchLine)) return true;
     }
@@ -319,10 +320,10 @@ class Claim {
     const float box = At<float>(pitch + pes::shape::kPitchBox);
     if (bit19_) {
       slower = Rate() * 0.8f;
-      if (allowed_ && !(at_x_ <= box + 2.0f)) margin += margin;
+      if (allowed_ && at_x_ > box + 2.0f) margin += margin;
     } else {
       if (bit20_) slower = Rate() * 1.5f;
-      if (!(box + 2.0f <= at_x_)) slower += slower;
+      if (box + 2.0f > at_x_) slower += slower;
       else if (allowed_) margin *= 1.5f;
     }
     margin += ticks;
@@ -332,15 +333,15 @@ class Claim {
 
   // From here on "yes" leaves the order's byte alone, as PES does: only the last way out sets it.
   bool Last(uint64_t pitch, float across, float ticks, float margin, float slower) {
-    if (!(his_ < margin)) {
+    if (his_ >= margin) {  // `ticks` may not be a number, and then every one of these lets him on
       const float until = slower + mine_;
       if (Asked() == 0) {
-        if (!(until < ticks)) return false;
-      } else if (!(until < ticks + quick_)) {
+        if (until >= ticks) return false;
+      } else if (until >= ticks + quick_) {
         return false;
       }
     }
-    if (!(slower + mine_ < float(Asked()) * slower + ticks)) {
+    if (slower + mine_ >= float(Asked()) * slower + ticks) {
       float least = At<float>(pitch + pes::shape::kPitchBox);
       if (bit20_) least += 3.0f;
       else if (bit19_) least -= 5.0f;
@@ -349,7 +350,7 @@ class Claim {
     }
     if (!(his_ > Rate() * 0.5f + mine_)) {
       if (his_ <= mine_) return true;
-      if (mine_ <= ticks) return true;
+      if (!(mine_ > ticks)) return true;
     }
     const uint64_t state = Ask<uint64_t>(pes_fn_140A48910, Main(), At<uint32_t>(query_ + kQueryPlayer));
     if (Ask<bool>(pes_fn_140A6E450, int32_t(At<int8_t>(state + kStateKind)))) {
