@@ -245,6 +245,7 @@ if(_pes_frame_layer)
       src/pes/among_first/pes_adapter.cpp
       src/pes/stable_sort/pass_adapter.cpp
       src/pes/motion_note/pes_adapter.cpp
+      src/pes/ai_object/pes_adapter.cpp
       src/pes/stable_sort/pes_adapter.cpp
       src/pes/stop_first/another_runs_that_depth.cpp
       src/pes/stop_first/at_the_goal_area_line.cpp
