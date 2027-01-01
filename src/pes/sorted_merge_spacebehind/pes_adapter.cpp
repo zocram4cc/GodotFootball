@@ -80,5 +80,7 @@ void Rotate(PesState& s) {
 
 }  // namespace
 
-PES_REPLACE_ORDERS(14063B090, MergeFromTheBack)
-PES_REPLACE_ORDERS(14063C160, Rotate)
+PES_REPLACE_ANSWERS(14063B090, MergeFromTheBack, 8,
+                    {s.rd(s.gpr[RSP] + kDestinationEnd, 8) - ((s.gpr[RDX] - s.gpr[RCX]) + (s.gpr[R9] - s.gpr[R8])),
+                     (s.gpr[RDX] - s.gpr[RCX]) + (s.gpr[R9] - s.gpr[R8])})
+PES_REPLACE_ANSWERS(14063C160, Rotate, 8, {s.gpr[RCX], s.gpr[R8] - s.gpr[RCX]})

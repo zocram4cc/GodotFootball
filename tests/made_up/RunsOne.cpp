@@ -177,3 +177,23 @@ MADE_UP_AT(140520E50, 140602060) {
   c.Poke<uint64_t>(self + 0x368, MatchAiOf(c.Arg(3)));
   c.Call(self, c.One<int64_t>({0, 1, 5, 10, 255}), c.Int(0, 13), c.Int(0, 1));
 }
+
+// --- Sorting entries of 24 bytes. ---
+
+// (begin, the entry that is to come first, end): none, one, several on either side.
+MADE_UP(14063C160) {
+  const uint64_t begin = c.Room(24 * 16);
+  const uint64_t middle = begin + 24 * uint64_t(c.Int(0, 7)), end = middle + 24 * uint64_t(c.Int(0, 7));
+  c.Call(begin, middle, end);
+}
+
+// (first run's begin and end, second run's begin and end, the destination's end, the order, whether the second run's rest stays). The order is
+// PES's "worthier first" (0x140602040): the float at +4, with equal ones often.
+MADE_UP(14063B090) {
+  const uint64_t a = c.Room(24 * 8), b = c.Room(24 * 8), to = c.Room(24 * 20), order = c.Room(16);
+  const int64_t na = c.Int(0, 8), nb = c.Int(0, 8);
+  for (int64_t i = 0; i < na; ++i) c.Poke<float>(a + 24 * i + 4, float(c.Int(0, 3)));
+  for (int64_t i = 0; i < nb; ++i) c.Poke<float>(b + 24 * i + 4, float(c.Int(0, 3)));
+  c.Poke<uint64_t>(order, 0x140602040);
+  c.Call(a, a + 24 * na, b, b + 24 * nb, to + 24 * 20, order, c.Int(0, 1));
+}
