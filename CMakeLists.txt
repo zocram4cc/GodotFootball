@@ -178,6 +178,7 @@ if(_pes_frame_layer)
       src/pes/run_settings/pes_adapter.cpp
       src/pes/forward_ball/pes_adapter.cpp
       src/pes/way_watched/pes_adapter.cpp
+      src/pes/restart_action/pes_adapter.cpp
       src/pes/carrier_keeper_clear/pes_adapter.cpp
       src/pes/carrier_keeper_short/pes_adapter.cpp
       src/pes/carrier_keeper_pass/pes_adapter.cpp
