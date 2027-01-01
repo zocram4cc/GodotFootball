@@ -240,6 +240,7 @@ if(_pes_frame_layer)
       src/pes/line_point/point.cpp
       src/pes/box_man/choose.cpp
       src/pes/box_man/pes_adapter.cpp
+      src/pes/number_set/pes_adapter.cpp
       src/pes/stop_list/ahead.cpp
       src/pes/stop_list/another.cpp
       src/pes/stop_list/cross.cpp
