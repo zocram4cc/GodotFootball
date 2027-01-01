@@ -14,7 +14,8 @@ bool DoesSomebodyCutItOut(He& he, uint32_t tick, bool also_the_holder, const Num
   he.Look();
   if (tick - n.first_tick > n.tick_span) return false;
   he.TakeTheBallAt(tick + 1);
-  if (!(he.BallHeight() < he.ReachOfTheMan(n.jump_of_the_man))) return false;
+  const float reach = he.ReachOfTheMan(n.jump_of_the_man);
+  if (he.BallHeight() >= reach) return false;  // an unordered one goes on
   he.BearingFromTheBallNow();
   const float distance = he.DistanceFromTheBallNow();
   const uint32_t left_out = also_the_holder ? kNobody : he.Holder();
@@ -25,7 +26,8 @@ bool DoesSomebodyCutItOut(He& he, uint32_t tick, bool also_the_holder, const Num
       if (other >= kPlayersCount || other == he.Player() || other == left_out) continue;
       if (he.ListedDistance() > distance * distance + n.farther_squared_m2) break;
       if (!he.IsOnTheWay(other, distance)) continue;
-      if (he.BallHeightWhenHeIsThere() <= he.ReachOfTheOther(n.jump_of_the_other) + n.over_reach_m) return true;
+      const float height = he.BallHeightWhenHeIsThere();  // before the reach, as PES asks
+      if (!(height > he.ReachOfTheOther(n.jump_of_the_other) + n.over_reach_m)) return true;
     }
   return false;
 }
