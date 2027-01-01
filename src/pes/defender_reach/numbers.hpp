@@ -24,6 +24,10 @@ struct Numbers {
   float ahead_m = 2.5f;                 // where he is taken to be
   float side_from_deg = 110.0f, side_to_deg = 150.0f, side_span_deg = 40.0f;
   float reach_by_side_m = 0.4000000059604645f, reach_base_m = 0.6499999761581421f, reach_added_m = 2.5f;
+  // Whether somebody meets the ball (0x140A53690).
+  uint32_t frames_seen = 247;           // asked for 2 to 249 frames ahead
+  int height_of_the_one = 5, height_of_the_others = 6;  // OPEN: the heights 0x140A4EB80 answers by these
+  float road_more_m2 = 4.0f, higher_m = 0.10000000149011612f;
 };
 inline constexpr Numbers kPes{};
 
