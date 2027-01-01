@@ -15,12 +15,13 @@ template <typename World>
 bool StepsInOnTheBallCarrier(World& he, int holder, const Numbers& n) {
   he.LooksAtHolder(holder);
   if (he.HolderTouchMotion() && !he.HolderClipAllows()) return false;
-  if (n.facing_within_deg <= he.FacingsApart()) return false;
-  if (he.HolderTurnedFromMe(holder) <= n.turned_from_him_over) return false;
+  // The senses here are PES's jumps': they decide which way a number that is not one goes.
+  if (!(n.facing_within_deg > he.FacingsApart())) return false;
+  if (!(he.HolderTurnedFromMe(holder) > n.turned_from_him_over)) return false;
   float way = he.HolderForward();
   const float to_goal = he.WayToHisGoalPoint();
   if (he.HolderIsDeep()) way = he.DeepWay(holder);
-  return !(n.same_way_deg <= std::fabs(he.Difference(way, to_goal)));
+  return n.same_way_deg > std::fabs(he.Difference(way, to_goal));
 }
 
 // A team mate is better placed: `found`. The list ends the search at its first empty place.
@@ -39,10 +40,10 @@ bool ATeamMateCoversTheAim(World& he, const Numbers& n) {
     const float to_him = he.FromAimToMate();
     const float to_me = he.FromAimToMe();
     const float to_ball = he.FromAimToBall();
-    if (n.same_way_deg <= std::fabs(he.Difference(to_him, to_me))) continue;
+    if (!(n.same_way_deg > std::fabs(he.Difference(to_him, to_me)))) continue;
     if (he.MateAction() != n.guarding_action) continue;
-    const float his_side = 0.0f <= he.Difference(to_ball, to_him) ? 1.0f : -1.0f;
-    const float my_side = 0.0f <= he.Difference(to_ball, to_me) ? 1.0f : -1.0f;
+    const float his_side = 0.0f > he.Difference(to_ball, to_him) ? -1.0f : 1.0f;
+    const float my_side = 0.0f > he.Difference(to_ball, to_me) ? -1.0f : 1.0f;
     if (!((his_side > 0.0f && my_side > 0.0f) || (0.0f > his_side && 0.0f > my_side))) continue;
     if (he.MyDistanceToAimSquared() > he.MateDistanceToAimSquared()) return true;
   }
