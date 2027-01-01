@@ -20,7 +20,7 @@ bool IsOpen(Match& match, const Vec3& ball, float half_width, uint32_t man) {
   if (std::fabs(me.z) > half_width + kPastTouchline_m) return false;
   if (!match.ManPast(kOffLine_m)) return false;
   const Vec3 place = match.PlaceToBe();
-  if (!(Square(place, ball) <= kBallWithin2)) return false;
+  if (Square(place, ball) > kBallWithin2) return false;
   const uint32_t passer = match.Passer();
   if (passer > 21) return false;
   if (match.PasserPressed(passer) > kPasserFree) return false;
@@ -38,7 +38,7 @@ bool IsOpen(Match& match, const Vec3& ball, float half_width, uint32_t man) {
     if (opponent > 21) continue;
     if (match.Apart(opponent) > kNearEnough) break;
     if (std::fabs(match.OffHeading(opponent)) > kBehindCone_deg) continue;
-    if (Square(match.Position(opponent), place) <= mine) return false;
+    if (!(Square(match.Position(opponent), place) > mine)) return false;
   }
   return true;
 }
