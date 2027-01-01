@@ -27,7 +27,7 @@ constexpr uint64_t kTeamDirection = 0x254, kTeamSwitch255 = 0x255, kTeamSwitchB8
 constexpr uint64_t kAnalysisLists = 0x228D4, kAnalysisHeadings = 0x16A8, kAnalysisAim = 0x2482C;
 constexpr uint64_t kStatePeriod = 0x1168, kStatePlay = 0x116C, kStateFrame = 0x119C, kStateTaker = 0x1558, kStateTakesPart = 0x1748;
 constexpr uint64_t kFieldBoxLine = 0x18;
-constexpr uint64_t kSettingsLongWorth = 0x50, kSettingsPuntWorth = 0x58, kSettingsPuntLeast = 0x5C, kSettingsPuntMost = 0x60,
+constexpr uint64_t kSettingsLongWorth = 0x50, kSettingsPuntWorth = 0x58, kSettingsPuntMost = 0x5C, kSettingsPuntLeast = 0x60,
                    kSettingsLongMost = 0x64, kSettingsLongLeast = 0x68, kSettingsThrowMost = 0x6C, kSettingsThrowLeast = 0x70;
 
 class Base {
