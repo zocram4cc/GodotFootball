@@ -213,6 +213,8 @@ if(_pes_frame_layer)
       src/pes/men_by_lines/pes_adapter.cpp
       src/pes/chance_run/pes_adapter.cpp
       src/pes/chance_main/rules.cpp
+      src/pes/spot_worth/rules.cpp
+      src/pes/spot_worth/pes_adapter.cpp
       src/pes/cover_code/rules.cpp
       src/pes/cover_code/pes_adapter.cpp
       src/pes/mate_through/rules.cpp
