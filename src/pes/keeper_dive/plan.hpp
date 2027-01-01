@@ -21,7 +21,7 @@ struct Plan {
   uint8_t under_way;     // a dive is planned
   uint8_t kind;          // OPEN: 1, 2, 3 or 5
   uint8_t hold_ticks;    // after an event: ticks before the plan is made anew
-  uint8_t unknown_37;
+  uint8_t unknown_37;    // OPEN: 1 when planned for a ball that gets round him, 0 when one passes him otherwise
   int32_t event_frame;   // of the ball's event the plan answers
 };
 static_assert(sizeof(Plan) == 0x3C && offsetof(Plan, where) == 0x10 && offsetof(Plan, motion) == 0x30 && offsetof(Plan, event_frame) == 0x38);

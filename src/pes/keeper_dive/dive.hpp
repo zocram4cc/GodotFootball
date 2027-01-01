@@ -39,6 +39,7 @@ template <typename He>
 void PlanForABallGettingRoundHim(He& he, Plan& plan, const Vec3& point, uint32_t tick, uint32_t rest, const Numbers& n = kPes) {
   constexpr int kFirstReach = 3, kSecondReach = 4;  // OPEN: the two kinds of reach PES asks about (0x1406B9270)
   constexpr int kMotion = 70;
+  plan.unknown_37 = 1;
   he.Point() = point;
 
   uint32_t needs = he.TicksToReach(kFirstReach, true) + rest;
