@@ -84,7 +84,7 @@ class Match {
   virtual uint8_t Record34(uint32_t man) = 0;
   virtual Vec3 Velocity(uint32_t man) = 0;                  // 0x140A6C6D0, metres a tick, still below 2.5 km/h
   virtual float RunsTo(uint32_t man) = 0;                   // 0x140458740: the direction, degrees
-  virtual bool FreeForCross(uint32_t man, float heading, float reach_m, float room_m) = 0;  // 0x140A4E3F0
+  virtual bool OtherAhead(uint32_t man, float heading, float half_deg, float length_m) = 0;  // 0x140A4E3F0
   virtual int CrowdAround(uint32_t man, float metres) = 0;  // 0x140A4E250
   virtual bool Near6E300(uint32_t man) = 0;                 // 0x140A6E300 of the byte at 0x140A48910(man) + 1, OPEN
   virtual bool OtherInCone(uint32_t man, float heading, float half_deg, float length_m, bool sixth, bool seventh) = 0;  // 0x140A4E720

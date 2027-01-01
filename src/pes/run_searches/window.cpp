@@ -1,4 +1,4 @@
-// 0x140643A30: a cross is on - the ball is far enough out and far enough up, and the man on it has the time for it.
+// 0x140643A30: a cross is on - the ball is far enough out and far enough up, and the lane from the ball is narrow, or the ball is far up and wide.
 #include "deg.hpp"
 
 namespace pes::run_searches {
@@ -59,11 +59,11 @@ bool IsCrossOn(Match& m, const Numbers& n, int side, uint32_t holder) {
     if (width > std::fabs(m.Ball().z)) return false;
   }
 
-  // The man on the ball: free, or with nobody near; then the lane from the ball.
-  bool unmarked = m.FreeForCross(on_ball, attack, n.holder_free_reach_m, n.holder_free_room_m);
-  if (!unmarked) unmarked = m.CrowdAround(on_ball, n.holder_near_m) != 0;
+  // The man on the ball: somebody of the other side before him or near him asks for a wider lane from the ball.
+  bool pressed = m.OtherAhead(on_ball, attack, n.holder_cone_half_deg, n.holder_cone_m);
+  if (!pressed) pressed = m.CrowdAround(on_ball, n.holder_near_m) != 0;
   const float lane = m.LaneWidth(n.lane_kind, n.lane_m);
-  const float wanted = unmarked ? n.lane_wanted_m : n.lane_wanted_unmarked_m;
+  const float wanted = pressed ? n.lane_wanted_pressed_m : n.lane_wanted_m;
   if (!(wanted >= lane)) return true;
 
   // No lane: still on, if the ball is up enough and wide, or at the goal line outside the posts.

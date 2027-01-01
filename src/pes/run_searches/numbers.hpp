@@ -10,11 +10,11 @@ struct Numbers {
   float ball_deep_for_any_width_m = 10.0f;   // this far up the pitch the ordered width has grown to nothing
   float width_grows_from_box_share = 0.6f;   // ...and it starts to shrink at this share of the box line
   float width_floor_m = 8.0f;                // the widest the ball must at least be, at ball_deep_for_any_width_m
-  float holder_free_reach_m = 80.0f, holder_free_room_m = 20.0f;  // handed to 0x140A4E3F0
+  float holder_cone_half_deg = 80.0f, holder_cone_m = 20.0f;  // of 0x140A4E3F0, along the attack's heading
   float holder_near_m = 3.5f;                // handed to 0x140A4E250: how near it counts the other side
   float lane_m = 6.0f;                       // the length handed to 0x140A72FB0
   uint8_t lane_kind = 12;
-  float lane_wanted_m = 1.0f, lane_wanted_unmarked_m = 0.8f;
+  float lane_wanted_pressed_m = 1.0f, lane_wanted_m = 0.8f;
   float short_of_box_m = 5.0f, short_of_box_by_concept_m = 15.0f;  // how far short of the box line the ball may be
   float beside_goal_area_m = 3.0f;
 

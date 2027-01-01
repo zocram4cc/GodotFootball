@@ -110,10 +110,10 @@ class PesMatch final : public pes::run_searches::Match {
     const float slowest = kSlowest_mPerS / TicksPerSecond();
     return Ask<float>(pes_fn_140458740, motion, slowest);
   }
-  bool FreeForCross(uint32_t man, float heading, float reach_m, float room_m) override {
+  bool OtherAhead(uint32_t man, float heading, float half_deg, float length_m) override {
     At<float>(Scratch(kScratchFloat)) = heading;
-    At<float>(Scratch(kScratchReach)) = reach_m;
-    return Ask<bool>(pes_fn_140A4E3F0, teams_, man, Scratch(kScratchFloat), Scratch(kScratchReach), room_m, uint8_t(0), uint8_t(1), 0.0f);
+    At<float>(Scratch(kScratchReach)) = half_deg;
+    return Ask<bool>(pes_fn_140A4E3F0, teams_, man, Scratch(kScratchFloat), Scratch(kScratchReach), length_m, uint8_t(0), uint8_t(1), 0.0f);
   }
   int CrowdAround(uint32_t man, float metres) override { return Ask<uint8_t>(pes_fn_140A4E250, teams_, man, metres, 0); }
   bool Near6E300(uint32_t man) override {
