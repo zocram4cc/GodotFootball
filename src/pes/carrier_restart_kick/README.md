@@ -7,8 +7,8 @@ kick-off.
 2. **Is he ready?** PES has two tests that hold him back (translated). Alone at the ball only the first counts; at a free kick of two he waits when both
    hold. There each moves at his own step, and a flag of his
    own lets him go at once. A caller in the match may still send him on.
-3. The kick of the restart's kind decides (each still translated); at a free kick also the second man's thought runs, at the others only the
-   taker's.
+3. The kick of the restart's kind decides ([restart_kicks](../restart_kicks/README.md)); at a free kick also the second man's thought runs,
+   at the others only the taker's.
 
 `restart_kick.hpp` is the rule, `pes_adapter.cpp` where PES asks and what it reads.
 
