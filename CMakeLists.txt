@@ -206,7 +206,7 @@ if(_pes_frame_layer)
       src/pes/guarded/scene_settings.cpp
       src/pes/guarded/stadium.cpp
       src/pes/line_places/heights.cpp
-      src/pes/line_places/pes_adapter.cpp src/pes/offered_places/pes_adapter.cpp
+      src/pes/line_places/pes_adapter.cpp
       src/pes/goes_back/pes_adapter.cpp
       src/pes/slow_ball/pes_adapter.cpp
       src/pes/box_ahead/pes_adapter.cpp
@@ -267,7 +267,7 @@ if(_pes_frame_layer)
       src/pes/carrier_away/pes_adapter.cpp
       src/pes/near_restart/pes_adapter.cpp
       src/pes/press_pick/pes_adapter.cpp
-      src/pes/line_places/pes_adapter.cpp
+      src/pes/offered_places/pes_adapter.cpp
       src/pes/goes_back/pes_adapter.cpp
       src/pes/slow_ball/pes_adapter.cpp
       src/pes/box_ahead/pes_adapter.cpp
