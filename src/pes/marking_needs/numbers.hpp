@@ -113,6 +113,12 @@ struct Numbers {
   // Degrees the man may be off. At goal: this. Elsewhere the base, plus `close_extra` for a man within 1 m of him, falling to nothing at 2 m.
   float off_at_goal = 10.0f, off_near = 30.0f, off_far = 60.0f, off_close_extra = 50.0f;
   float close_from_m = 1.0f, close_to_m = 2.0f;
+
+  // --- is an opponent left out of those who need a marker (0x140528070) ---
+  // Seconds a pass or shot motion may still have left (0x14259BDD8 and the like: 0.3).
+  float motion_left_s = 0.30000001192092896f;
+  // Their keeper is left unless he is this far (metres) past our line or the ball.
+  float keeper_past_m = 20.0f;
 };
 
 }  // namespace pes::marking_needs

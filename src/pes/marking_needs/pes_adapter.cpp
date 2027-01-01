@@ -8,6 +8,7 @@
 #include "at_restart.hpp"
 #include "goal_side.hpp"
 #include "left_alone.hpp"
+#include "left_out.hpp"
 #include "may_mark_there.hpp"
 #include "may_leave.hpp"
 #include "may_swap.hpp"
@@ -19,7 +20,7 @@
   X(14052EAB0) X(140A63950) X(140A48910) X(140529D30) X(140456EA0) X(141E532D0) X(141E532E0) X(14052A820) X(140A900E0) \
   X(140A627E0) X(140A62140) X(140A57800) X(140A57720) X(14052BDA0) X(14052A700) X(140481B00) X(140A71500) X(140A74EC0) X(140A6CF70) X(1415A1780) \
   X(140A6C6D0) X(14052C4E0) X(140507740) X(140A3C9B0) X(140A62180) X(1404567E0) X(140A79640) X(14052A350) X(14052F370) \
-  X(140529E50) X(14062ACF0) X(140529430) X(14124DAD0) X(140A55D40) X(140479470) X(1405293E0) X(140A63880) X(140A533A0) X(140A3E190) X(140A72E70) X(140A41CC0) X(140A92D40) X(140439E50) \
+  X(140529E50) X(14062ACF0) X(140529430) X(14124DAD0) X(140A55D40) X(140479470) X(1405293E0) X(140A63880) X(140A533A0) X(140A3E190) X(140A72E70) X(140A41CC0) X(140A92D40) X(140439E50) X(140A40FD0) X(140A53F90) \
   X(140A489F0) X(140A489D0) X(1408C50A0) X(14052E310) X(14052DD90) X(140A4C720) X(14052C2A0) X(140622490) X(140A4F210) X(140439F90) X(14043A0A0) X(140527140)
 #define DECLARE(va) void pes_fn_##va(PesState& s);
 PES_FUNCTIONS(DECLARE)
@@ -948,8 +949,92 @@ void GoalSideOff(PesState& s) {
   s.xmm[0][1] = 0;
 }
 
+constexpr uint64_t kAnalysisSecondBallMan = 0x2483C, kMatchTaker = 0x173C, kMatchSecondTaker = 0x1740, kBodyMotion = 0x1, kBodyFrames = 0x1A,
+                   kBodyMotionEnd = 0x22;
+
+// 0x140528070's questions, answered from PES.
+struct OutInPes : OutQuestions {
+  PesState& s;
+  const Marking& marking;
+  const Side& side;
+  const uint32_t him;
+  uint64_t team = 0, analysis = 0, match = 0;
+  float ahead_x = 0;
+
+  OutInPes(PesState& state, const Marking& m, const Side& sd, uint32_t him_) : s(state), marking(m), side(sd), him(him_) {
+    team = Team(side.side);
+    analysis = At<uint64_t>(side.teams + kTeamsAnalysis);
+  }
+
+  uint64_t Data() { return s.rd(kData, 8); }
+  uint64_t Team(uint32_t which) { return pes::CallFromPesFrame<uint64_t>(s, pes_fn_140A48A30, Data(), which); }
+  uint64_t Body() { return pes::CallFromPesFrame<uint64_t>(s, pes_fn_140A48910, Data(), him); }
+  float Fps() { return pes::CallFromPesFrame<float>(s, pes_fn_141E532D0); }
+  uint32_t Other() { return side.side == 0 ? 1u : 0u; }
+
+  bool IsTheirMan40FD0() override { return pes::CallFromPesFrame<uint32_t>(s, pes_fn_140A40FD0, team) == him; }
+  bool HasMarkerAlready() override { return marking.marked_by[him < 22 ? him % 11 : 0] < 11; }
+  bool OffThePitch() override {
+    match = At<uint64_t>(Data() + kDataMatch);
+    return him > 21 || At<uint8_t>(match + kMatchOnPitch + him) == 0;
+  }
+  bool InPlay() override { return At<int32_t>(match + kMatchPlay) == 1; }
+  bool TakesOrStandsAtRestart() override {
+    return pes::CallFromPesFrame<uint32_t>(s, pes_fn_140A627E0, side.teams, 0) == him || At<uint32_t>(analysis + kAnalysisSecondBallMan) == him ||
+           At<uint32_t>(match + kMatchTaker) == him || At<uint32_t>(match + kMatchSecondTaker) == him;
+  }
+  bool MotionStillRunning(float seconds) override {
+    const uint64_t body = Body();
+    const int motion = At<int8_t>(body + kBodyMotion);
+    if (motion != 17 && !(uint32_t(motion - 80) <= 7 && ((0x85u >> (motion - 80)) & 1))) return false;
+    const float frames = float(At<int16_t>(body + kBodyFrames));
+    const uint16_t end = At<uint16_t>(body + kBodyMotionEnd);
+    if (end == 0) return false;
+    const float left = float(uint64_t(int64_t(Fps() * seconds + 0.5f)));
+    return float(int32_t(end)) > left + frames;
+  }
+  void AheadOfHim() override {
+    const uint64_t player = pes::CallFromPesFrame<uint64_t>(s, pes_fn_140A48A10, Data(), him);
+    alignas(16) float run[4] = {};
+    const float fps = Fps();
+    pes::CallFromPesFrame(s, pes_fn_140A6C6D0, player, AddressOf(run), Numbers{}.pace_m_s / fps);
+    pes::CallFromPesFrame<uint64_t>(s, pes_fn_141E5D4C0, side.constants, kSettingsAsked);  // the answer is not used
+    const float frames = float(uint64_t(uint32_t(int64_t(Fps() * Numbers{}.restart_ahead_s + 0.5f))));
+    ahead_x = run[0] * frames + At<float>(player + kPlayerX);
+  }
+  bool IsKeeper() override {
+    const uint64_t shape = Team(Other()) + kTeamShape;
+    const uint32_t place = him < 22 ? him % 11 : 0;
+    return At<int32_t>(shape + (kTeamPlaceKinds - kTeamShape) + 4 * place) == 0;
+  }
+  uint8_t Asks53F90() override {
+    uint32_t nobody = 0xFF;
+    return pes::CallFromPesFrame<uint8_t>(s, pes_fn_140A53F90, side.teams, AddressOf(&nobody));
+  }
+  bool Motion65() override { return At<uint8_t>(Body() + kBodyMotion) == 65; }
+  bool FarPastOurLineOrBall(float metres) override {
+    const float way = float(At<int8_t>(team + kTeamForward)), at = way * ahead_x;
+    if (at > way * At<float>(analysis + kSideLineOfNew + kSideStride * Other()) + metres) return true;
+    return at > way * At<float>(At<uint64_t>(side.teams + kTeamsAnalysis) + kAnalysisBallX) + metres;
+  }
+};
+
+// (record, side, unused, opponent) -> whether he is left out
+void Out(PesState& s) {
+  constexpr uint64_t kBelow = 0x88;  // six registers and 0x58 bytes
+  const Marking& marking = At<const Marking>(s.gpr[RCX]);
+  const Side& side = At<const Side>(s.gpr[RDX]);
+  const uint32_t him = uint32_t(s.gpr[R9]);
+  s.gpr[RSP] -= kBelow;
+  OutInPes questions(s, marking, side, him);
+  const bool out = LeftOut(questions, Numbers{});
+  s.gpr[RSP] += kBelow;
+  s.gpr[RAX] = out;
+}
+
 }  // namespace
 
+PES_REPLACE_ANSWERS(140528070, Out, 1)
 PES_REPLACE_ANSWERS(140526430, GoalSideOff, pes::kAnswersAFloat)
 PES_REPLACE_ANSWERS(14052A190, SetRole, 1)
 PES_REPLACE_ANSWERS(14052A350, SetMen, 1)
