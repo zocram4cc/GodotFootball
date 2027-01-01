@@ -297,6 +297,8 @@ if(_pes_frame_layer)
       src/pes/place_weight/pes_adapter.cpp
       src/pes/ranking_merge/merge.cpp
       src/pes/ranking_merge/pes_adapter.cpp
+      src/pes/tagged_spot/record.cpp
+      src/pes/tagged_spot/pes_adapter.cpp
       src/pes/marking_needs/pes_adapter.cpp
       src/pes/mark_place/place.cpp
       src/pes/mark_place/choose.cpp
