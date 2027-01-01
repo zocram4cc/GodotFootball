@@ -171,6 +171,7 @@ if(_pes_frame_layer)
       src/pes/free_near_ball/pes_adapter.cpp
       src/pes/open_entry/pes_adapter.cpp
       src/pes/limb_point/pes_adapter.cpp
+      src/pes/director_tick/pes_adapter.cpp
       src/pes/carrier_safe_pass/pes_adapter.cpp
       src/pes/carrier_to_target/pes_adapter.cpp
       src/pes/carrier_asked_for/pes_adapter.cpp
