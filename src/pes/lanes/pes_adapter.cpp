@@ -14,6 +14,7 @@
 #include "pitch_parts.hpp"
 #include "rank_lists.hpp"
 #include "reaction_ticks.hpp"
+#include "run_ahead_of_ball.hpp"
 #include "up_with_the_ball.hpp"
 #include "wide_place.hpp"
 

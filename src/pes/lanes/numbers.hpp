@@ -109,6 +109,30 @@ struct Numbers {
   float margin_narrow_m = 3.0f;         // m across
   float margin_wide_m = 5.0f;           // m
   float span_start_m = 100000.0f;       // m: before any marked place
+
+  // A run past a mate (run_ahead_of_ball.hpp).
+  float run_across_m = 15.0f;           // m from the ball
+  float run_along_marked_m = 10.0f;     // m
+  float run_along_m = 14.0f;            // m
+  float ball_behind_end_m = -15.0f;     // m: the margin 0x140A4C720 takes
+  float run_from_ball_m2 = 169.0f;      // m2: 13 m
+  float clearly_behind_m = 4.5f;        // m: margin for 0x140A4C720
+  float barely_behind_m = 2.0f;         // m
+  float same_way_degrees = 110.0f;      // degrees
+  float between_degrees = 48.0f;        // degrees
+  float room_back_m = -7.0f;            // m: passed to 0x140A4C9A0
+  float held_cone_degrees = 140.0f;     // degrees
+  float held_reach_m = 10.0f;           // m
+  float beside_m = 1.0f;                // m along
+  float beside_cone_degrees = 80.0f;    // degrees
+  float beside_reach_m = 20.0f;         // m
+  float beside_across_m = 2.0f;         // m
+  float mate_least_km_h = 10.0f;        // km/h
+  float mate_turned_degrees = 70.0f;    // degrees
+  float listed_near = 36.0f;            // OPEN unit: the list's value
+  float listed_across_m = 3.0f;         // m
+  float listed_behind_m = -0.5f;        // m: margin for 0x140A4C720
+  float blocks_degrees = 25.0f;         // degrees
 };
 inline constexpr Numbers kNumbers{};
 
