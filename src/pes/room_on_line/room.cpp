@@ -25,11 +25,11 @@ void Weigh(Match& match, const Case& c, Record& record, Places& p) {
   const float s = t < 1.0f ? t : 1.0f;
   p.near = Vec3{(p.along.x - c.point.x) * s + c.point.x, 0.0f, (p.along.z - c.point.z) * s + c.point.z};
   float beside = 1.0f;
-  if (!(t <= 1.0f)) {
+  if (t > 1.0f) {
     // Past the end of the stretch: only how far aside of the heading he is counts.
     const float off = match.OffRecordHeading(match.Bearing(p.near, p.kept));
     beside = 0.0f;
-    if (kBesideFrom_deg < off) beside = off < kBesideAll_deg ? (off - kBesideFrom_deg) / kBesideFrom_deg : 1.0f;
+    if (!(kBesideFrom_deg >= off)) beside = off < kBesideAll_deg ? (off - kBesideFrom_deg) / kBesideFrom_deg : 1.0f;
   }
   float along = Flat(c.point, p.near);
   const float past = Flat(p.kept, p.near);
@@ -79,13 +79,13 @@ void Narrow(Match& match, const Case& c, const Opponent& him, Record& record, Pl
   }
 
   float t = 0.0f;
-  if (match.Foot(t, c.point, c.target, him.at) && !(t <= 0.0f) && !(1.0f < t)) {
+  if (match.Foot(t, c.point, c.target, him.at) && t > 0.0f && !(1.0f < t)) {
     // He stands beside the line: too near it, and where he is going takes the room away altogether.
-    const Vec3 foot{c.point.x + (him.at.x - c.point.x) * t, 0.0f, c.point.z + (him.at.z - c.point.z) * t};
+    const Vec3 foot{c.point.x + (c.target.x - c.point.x) * t, 0.0f, c.point.z + (c.target.z - c.point.z) * t};
     const float going = Flat(p.ahead, foot);
     const float from_point = match.Apart(c.point, p.ahead);
     const float width = him.action - kWiderFrom <= kWiderSpan ? kWiderWidth_m : kWidth_m;
-    if (!(from_point <= kOnLine_m) && !(width <= going)) {
+    if (from_point > kOnLine_m && width > going) {
       record.room = 0.0f;
       return;
     }
