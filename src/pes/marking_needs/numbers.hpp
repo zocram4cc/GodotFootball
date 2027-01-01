@@ -138,6 +138,12 @@ struct Numbers {
 
   // --- the ball is in or going into our area (0x140529F60) ---
   float area_front_m = 4.0f;  // metres past the field's +0x18 line
+
+  // --- the wide man of a restart (0x14062C400) ---
+  // The event's taker within this of the ball (400 m2), for so many seconds of the match's count at +0x119C.
+  float outlet_taker_m2 = 400.0f, outlet_seconds = 5.0f;
+  // He stands inside the box's width less 1 m when nobody is asked of 0x140A62850, and this far short of the +0x18 line at least.
+  float outlet_inside_m = 1.0f, outlet_short_m = 4.0f;
 };
 
 }  // namespace pes::marking_needs

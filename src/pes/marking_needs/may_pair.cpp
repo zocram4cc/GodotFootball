@@ -10,7 +10,7 @@ bool MayPair(PairQuestions& q, const Numbers& n, bool lone, bool urgent, int32_t
   if (q.Does6D()) return false;
   const int32_t kind = q.Kind();
   if (kind == 0) return false;
-  if (q.NobodyNeedsHim()) return true;
+  if (q.HeIsWideOutlet()) return true;
   const bool asked = q.Asks11();
   if (kind != 1 || urgent || q.StaysUp() || q.HeIsNamed()) return true;
 

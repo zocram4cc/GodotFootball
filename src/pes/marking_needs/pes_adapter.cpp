@@ -17,13 +17,14 @@
 #include "may_swap.hpp"
 #include "other_marker.hpp"
 #include "set_role.hpp"
+#include "wide_outlet.hpp"
 
 #define PES_FUNCTIONS(X) \
   X(14062C400) X(140A48A30) X(140A48A10) X(141E5D4C0) X(140510C10) X(140A40000) X(140533BC0) X(140528380) X(140529CF0) X(14052C440) X(14052A080) X(1405276C0) \
   X(14052EAB0) X(140A63950) X(140A48910) X(140529D30) X(140456EA0) X(141E532D0) X(141E532E0) X(14052A820) X(140A900E0) \
   X(140A627E0) X(140A62140) X(140A57800) X(140A57720) X(14052BDA0) X(14052A700) X(140481B00) X(140A71500) X(140A74EC0) X(140A6CF70) X(1415A1780) \
   X(140A6C6D0) X(14052C4E0) X(140507740) X(140A3C9B0) X(140A62180) X(1404567E0) X(140A79640) X(14052A350) X(14052F370) \
-  X(140529E50) X(14062ACF0) X(140529430) X(14124DAD0) X(140A55D40) X(140479470) X(1405293E0) X(140A63880) X(140A533A0) X(140A3E190) X(140A72E70) X(140A41CC0) X(140A92D40) X(140439E50) X(140A40FD0) X(140A53F90) X(1405296B0) \
+  X(140529E50) X(14062ACF0) X(140529430) X(14124DAD0) X(140A55D40) X(140479470) X(1405293E0) X(140A63880) X(140A533A0) X(140A3E190) X(140A72E70) X(140A41CC0) X(140A92D40) X(140439E50) X(140A40FD0) X(140A53F90) X(1405296B0) X(140A3E150) X(140A62EA0) X(140A6CC20) X(140A62850) \
   X(140A489F0) X(140A489D0) X(1408C50A0) X(14052E310) X(14052DD90) X(140A4C720) X(14052C2A0) X(140622490) X(140A4F210) X(140439F90) X(14043A0A0) X(140527140)
 #define DECLARE(va) void pes_fn_##va(PesState& s);
 PES_FUNCTIONS(DECLARE)
@@ -66,7 +67,7 @@ struct OtherMarkerInPes : Questions {
   uint64_t Team() { return pes::CallFromPesFrame<uint64_t>(s, pes_fn_140A48A30, Data(), side.side); }
   uint64_t Player(uint32_t number) { return pes::CallFromPesFrame<uint64_t>(s, pes_fn_140A48A10, Data(), number); }
 
-  bool NobodyNeedsHim() override { return pes::CallFromPesFrame<bool>(s, pes_fn_14062C400, side.teams, his); }
+  bool HeIsWideOutlet() override { return pes::CallFromPesFrame<bool>(s, pes_fn_14062C400, side.teams, his); }
   float SquaredFromManToHim() override {
     analysis = At<uint64_t>(side.teams + kTeamsAnalysis);
     data = Data();
@@ -704,7 +705,7 @@ struct ThereInPes : ThereQuestions {
   float Fps() { return pes::CallFromPesFrame<float>(s, pes_fn_141E532D0); }
   static Spot Where(uint64_t p) { return {Float(p + kPlayerX), Float(p + kPlayerY), Float(p + kPlayerZ)}; }
 
-  bool NobodyNeedsHim() override { return pes::CallFromPesFrame<bool>(s, pes_fn_14062C400, side.teams, him); }
+  bool HeIsWideOutlet() override { return pes::CallFromPesFrame<bool>(s, pes_fn_14062C400, side.teams, him); }
   void ReadTeam() override {
     settings = pes::CallFromPesFrame<uint64_t>(s, pes_fn_141E5D4C0, side.constants, kSettingsAsked);
     team = Team(side.side);
@@ -1091,7 +1092,7 @@ struct PairInPes : PairQuestions {
   bool Unfit() override { return pes::CallFromPesFrame<bool>(s, pes_fn_140A3C9B0, match, man); }
   bool Does6D() override { return At<int32_t>(given_team + kTeamActions + 4 * man_place) == 0x6D; }
   int32_t Kind() override { return At<int32_t>(team + kTeamPlaceKinds + 4 * man_place); }
-  bool NobodyNeedsHim() override { return pes::CallFromPesFrame<bool>(s, pes_fn_14062C400, side.teams, him); }
+  bool HeIsWideOutlet() override { return pes::CallFromPesFrame<bool>(s, pes_fn_14062C400, side.teams, him); }
   bool Asks11() override {
     Team();  // not used
     return pes::CallFromPesFrame<bool>(s, pes_fn_140A63950, side.teams, side.side, 11, 0xFF);
@@ -1201,8 +1202,62 @@ void Area(PesState& s) {
   s.gpr[RAX] = coming;
 }
 
+constexpr uint64_t kMatchTicksInPlay = 0x119C, kEventState = 0x18, kEventPosition = 0x1C, kEventPlayer = 0x20;
+
+// 0x14062C400's questions, answered from PES.
+struct OutletInPes : OutletQuestions {
+  PesState& s;
+  const uint64_t teams;
+  const uint32_t man;
+  uint64_t event = 0, player = 0;
+  OutletInPes(PesState& state, uint64_t t, uint32_t man_) : s(state), teams(t), man(man_) {}
+  uint64_t Data() { return s.rd(kData, 8); }
+  bool NoSuchEvent() override {
+    event = pes::CallFromPesFrame<uint64_t>(s, pes_fn_140A3E150, At<uint64_t>(teams + kTeamsEvents), 5);
+    return At<int32_t>(event) == 55 || At<int32_t>(event + kEventState) != 4;
+  }
+  bool TakerGone() override {
+    return pes::CallFromPesFrame<uint32_t>(s, pes_fn_140A62EA0, teams, At<uint64_t>(event + kEventPlayer)) > 21;
+  }
+  float TakerFromBall2() override {
+    alignas(16) float at[4] = {};
+    pes::CallFromPesFrame(s, pes_fn_140A6CC20, event + kEventPosition, AddressOf(at));
+    const uint64_t analysis = At<uint64_t>(teams + kTeamsAnalysis);
+    const float z = at[2] - At<float>(analysis + kAnalysisBallZ), x = at[0] - At<float>(analysis + kAnalysisBallX);
+    return z * z + x * x;
+  }
+  bool TooLongAgo(float seconds) override {
+    const uint32_t ticks = At<uint32_t>(At<uint64_t>(Data() + kDataMatch) + kMatchTicksInPlay);
+    const float fps = pes::CallFromPesFrame<float>(s, pes_fn_141E532D0);
+    return ticks > uint32_t(int64_t(fps * seconds + 0.5f));
+  }
+  void Read() override { player = pes::CallFromPesFrame<uint64_t>(s, pes_fn_140A48A10, Data(), man); }
+  bool Asks62850() override { return pes::CallFromPesFrame<uint32_t>(s, pes_fn_140A62850, teams, man) <= 21; }
+  float HisOff() override { return std::fabs(At<float>(player + kPlayerZ)); }
+  float BoxLine() override { return At<float>(At<uint64_t>(Data() + kDataField) + kFieldBoxLine); }
+  float BoxHalfWidth() override { return At<float>(At<uint64_t>(Data() + kDataField) + kFieldBoxHalfWidth); }
+  float HisOn() override {
+    const uint32_t own = int32_t(man) >= 11 && int32_t(man) < 22 ? 1 : 0;
+    const uint64_t team = pes::CallFromPesFrame<uint64_t>(s, pes_fn_140A48A30, Data(), own);
+    return float(At<int8_t>(team + kTeamForward)) * At<float>(player + kPlayerX);
+  }
+};
+
+// (both teams, man) -> whether he is the wide outlet
+void Outlet(PesState& s) {
+  constexpr uint64_t kBelow = 0x58;  // one register and 0x50 bytes
+  const uint64_t teams = s.gpr[RCX];
+  const uint32_t man = uint32_t(s.gpr[RDX]);
+  s.gpr[RSP] -= kBelow;
+  OutletInPes questions(s, teams, man);
+  const bool outlet = IsWideOutlet(questions, Numbers{});
+  s.gpr[RSP] += kBelow;
+  s.gpr[RAX] = outlet;
+}
+
 }  // namespace
 
+PES_REPLACE_ANSWERS(14062C400, Outlet, 1)
 PES_REPLACE_ANSWERS(14052C720, Alone, 1)
 PES_REPLACE_ANSWERS(140529F60, Area, 1)
 PES_REPLACE_ANSWERS(140527E10, Pair, 1)

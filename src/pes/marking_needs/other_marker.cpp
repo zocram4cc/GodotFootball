@@ -19,7 +19,7 @@ bool Judged(Questions& q, uint32_t other) {
 }  // namespace
 
 uint32_t OtherMarker(Questions& q, const Numbers& n, uint32_t man, uint32_t his, bool ask_zone) {
-  if (q.NobodyNeedsHim()) return kNobody;
+  if (q.HeIsWideOutlet()) return kNobody;
   const float mans = q.SquaredFromManToHim();
   const uint32_t his_place = Place(his), man_place = Place(man);
   const bool exclusions = q.ExcludedAreRead();

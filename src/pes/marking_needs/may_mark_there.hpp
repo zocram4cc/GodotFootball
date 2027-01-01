@@ -12,7 +12,7 @@ struct Spot {
 
 // "He" is the opponent, "man" ours. Restart kinds are PES's numbers.
 struct ThereQuestions {
-  virtual bool NobodyNeedsHim() = 0;  // 0x14062C400
+  virtual bool HeIsWideOutlet() = 0;  // 0x14062C400
   virtual uint32_t ManPlace() = 0;
   virtual uint32_t HisPlace() = 0;
   virtual int32_t Line() = 0;         // of the man: 0 INF the back line, 2 the forwards

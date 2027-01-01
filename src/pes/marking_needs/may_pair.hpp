@@ -11,7 +11,7 @@ struct PairQuestions {
   virtual bool Unfit() = 0;            // 0x140A3C9B0
   virtual bool Does6D() = 0;
   virtual int32_t Kind() = 0;          // of the man's place: 0 the keeper, 1 INF a defender
-  virtual bool NobodyNeedsHim() = 0;   // 0x14062C400
+  virtual bool HeIsWideOutlet() = 0;   // wide_outlet.hpp
   virtual bool Asks11() = 0;           // 0x140A63950 with 11
   virtual bool StaysUp() = 0;
   virtual bool HeIsNamed() = 0;        // +0xB8D0

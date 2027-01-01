@@ -274,6 +274,7 @@ if(_pes_frame_layer)
       src/pes/marking_needs/inside_ball.cpp
       src/pes/marking_needs/may_pair.cpp
       src/pes/marking_needs/by_the_spot.cpp
+      src/pes/marking_needs/wide_outlet.cpp
       src/pes/marking_needs/pes_adapter.cpp
       src/pes/mark_place/place.cpp
       src/pes/mark_place/choose.cpp

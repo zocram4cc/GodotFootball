@@ -40,7 +40,7 @@ float BallWide(ThereQuestions& q, const Numbers& n) {
 }  // namespace
 
 bool MayMarkThere(ThereQuestions& q, const Numbers& n, bool lone) {
-  if (q.NobodyNeedsHim()) return true;
+  if (q.HeIsWideOutlet()) return true;
   q.ReadTeam();
   const int32_t line = q.Line(), up = q.Up();
   const float reach_at_first = q.ZoneReach();

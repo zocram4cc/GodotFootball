@@ -16,7 +16,7 @@ struct Near {
 
 // What the rule asks of the match, in the order it asks. "He" is the opponent; men are 0 to 21, places 0 to 10 in their own team.
 struct Questions {
-  virtual bool NobodyNeedsHim() = 0;  // 0x14062C400 answers yes for him; OPEN what that says (the caller's restart code reads it as "who it goes to")
+  virtual bool HeIsWideOutlet() = 0;  // 0x14062C400 (wide_outlet.hpp)
   virtual float SquaredFromManToHim() = 0;
   virtual bool ExcludedAreRead() = 0;  // 0x140510C10; OPEN: when it says yes, the places in the team's bit set (+0x890C) are left out
   virtual Near Nearest(int rank) = 0;
