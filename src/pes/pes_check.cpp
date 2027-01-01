@@ -7,6 +7,7 @@
 #include <fstream>
 #include <map>
 #include <string>
+#include <unordered_map>
 #include <unordered_set>
 #include <utility>
 #include <vector>
@@ -78,6 +79,27 @@ bool IsLeftToPes(const char* name) {
     return names;
   }();
   return !left.empty() && left.contains(name);
+}
+
+struct Known {
+  Tally* tally;
+  bool is_left;
+};
+// By the name's own address: every place hands the same one in each time.
+Known& KnownBy(const char* name) {
+  static std::unordered_map<const char*, Known> known;
+  const auto it = known.find(name);
+  return it != known.end() ? it->second : known.emplace(name, Known{&g_tally[name], IsLeftToPes(name)}).first->second;
+}
+
+// PES_CHECK_FIRST=N, for a quick look: a function's first N calls are compared, then one in so many. A proof compares them all.
+constexpr uint64_t kThenOneIn = 16;
+uint64_t ComparedInFull() {
+  static const uint64_t first = [] {
+    const char* const told = std::getenv("PES_CHECK_FIRST");
+    return told ? std::strtoull(told, nullptr, 10) : 0;
+  }();
+  return first;
 }
 
 }  // namespace
@@ -162,10 +184,19 @@ uint64_t ReplacedDiffer() {
 
 void CheckReplaced(PesState& s, const char* name, void (*theirs)(PesState&), void (*ours)(PesState&), std::initializer_list<Written> written,
                    int answer_bytes) {
-  if (g_in_theirs || IsLeftToPes(name)) return theirs(s);  // called by PES's side of a check, or named in PES_LEAVE
-  g_in_theirs = true;
-  Tally& tally = g_tally[name];
+  if (g_in_theirs) return theirs(s);  // called by PES's side of a check
+  Known& known = KnownBy(name);
+  if (known.is_left) return theirs(s);
+  Tally& tally = *known.tally;
   ++tally.calls;
+  if (const uint64_t all = ComparedInFull(); all && tally.calls > all && tally.calls % kThenOneIn) {  // ours alone
+    if (g_named_below) g_named_below->insert(g_named_below->end(), written.begin(), written.end());
+    const char* const outer_name = std::exchange(g_ours_now, name);
+    ours(s);
+    g_ours_now = outer_name;
+    return;
+  }
+  g_in_theirs = true;
   bool differs = false;
   const auto differ = [&](const char* what, uint64_t at, uint64_t their_value, uint64_t our_value) {
     differs = true;
@@ -304,7 +335,7 @@ void CheckReplaced(PesState& s, const char* name, void (*theirs)(PesState&), voi
 
 void CheckNothing(PesState& s, void (*theirs)(PesState&), void (*ours)(PesState&), const char* name, std::initializer_list<Written> written) {
   if (!g_in_theirs && g_named_below) g_named_below->insert(g_named_below->end(), written.begin(), written.end());
-  if (g_in_theirs || IsLeftToPes(name)) return theirs(s);
+  if (g_in_theirs || KnownBy(name).is_left) return theirs(s);
   const char* const outer_name = std::exchange(g_ours_now, name);
   ours(s);
   g_ours_now = outer_name;
