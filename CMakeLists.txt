@@ -172,6 +172,7 @@ if(_pes_frame_layer)
       src/pes/cross_mate/pes_adapter.cpp
       src/pes/long_mate/pes_adapter.cpp
       src/pes/run_ways/pes_adapter.cpp
+      src/pes/corner_near/pes_adapter.cpp
       src/pes/carrier_early_cross/pes_adapter.cpp
       src/pes/carrier_change_sides/pes_adapter.cpp
       src/pes/carrier_one_two_pass/pes_adapter.cpp
