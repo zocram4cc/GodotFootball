@@ -36,5 +36,5 @@ every frame but the clock of the frame (1-1-27).
 
 ## Open
 
-What `0x142114940` (penalties), `0x14210AAD0` (preparing the dive), `0x140509D30` (whether the save answered), `0x140508600` (a shot in doubt) and
+[Preparing the dive](../keeper_dive/README.md) (`0x14210AAD0`) is written by hand, unproven. What `0x142114940` (penalties), `0x140509D30` (whether the save answered), `0x140508600` (a shot in doubt) and
 the team's flag that sends him out are.
