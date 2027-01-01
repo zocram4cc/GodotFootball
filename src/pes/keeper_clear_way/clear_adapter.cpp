@@ -105,7 +105,7 @@ class Keeper {
   }
   float Difference(float from, float to) { return Ask<float>(pes_fn_14043A0A0, from, to); }
   float Component(float deg, float length) { return Ask<float>(pes_fn_140A92C80, deg, length); }
-  bool MayPullToTheMiddle() {
+  bool IsInHisBox() {
     return Ask<bool>(pes_fn_140A4C7A0, teams_, motion_ + kMotionPosition, At<uint32_t>(Slot(kWhoSide)));
   }
 

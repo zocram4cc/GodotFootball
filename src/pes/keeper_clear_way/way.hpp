@@ -46,7 +46,7 @@ float ClearsTheHighBall(World& he, const ClearNumbers& n) {
     const float over = excess - pull;
     return way + (std::fabs(step) <= over ? step : he.Sign() * over);
   }
-  if (!he.MayPullToTheMiddle()) return way;
+  if (!he.IsInHisBox()) return way;
   return (0.0f <= off_team ? 1.0f : -1.0f) * pull + he.TeamHeading();
 }
 
