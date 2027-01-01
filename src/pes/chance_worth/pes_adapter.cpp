@@ -207,7 +207,7 @@ class BoxRunner {
       if (At<int32_t>(c_.team + kTeamStates + 4 * i) != kChanceState) continue;
       const uint64_t team = Ask<uint64_t>(pes_fn_140A48A30, Main(), c_.side);
       const uint32_t kind = At<uint32_t>(team + kTeamManKind + kTeamManStride * i);
-      if (kind == 14 || kind == 16 || kind == 20 || kind == 21) return false;  // such a run under way: nobody else goes (PES ends the whole search)
+      if (kind == 14 || kind == 16 || kind == 20 || kind == 21) return true;  // such a run under way: nobody else goes
       const uint64_t mate = Ask<uint64_t>(pes_fn_140A48A10, Main(), n) + kBodyX;
       const float ball_z = Z(ball_), his = Z(mate) - ball_z;
       if (!(pes::chance_worth::Side(his) == pes::chance_worth::Side(Z(mine_) - ball_z))) continue;
