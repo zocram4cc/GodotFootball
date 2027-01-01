@@ -7,6 +7,7 @@
 #include "air_target.hpp"
 #include "controller_slot.hpp"
 #include "cross_striker.hpp"
+#include "defender_out.hpp"
 #include "due.hpp"
 #include "goal_aim.hpp"
 #include "narrow_at_back.hpp"
@@ -36,7 +37,8 @@
   X(140A62FE0) X(140A3E190) X(140A60300) X(140A60530) X(140A6CBD0) X(140A62EA0) \
   X(1406405C0) X(140A63020) \
   X(140456EA0) X(140A60340) X(1405082D0) X(140A4F720) X(140A58310) \
-  X(140470D60) X(140439FE0)
+  X(140470D60) X(140439FE0) X(140A3AE30) \
+  X(140A3AC20) X(140A3F390) X(140520E50)
 #define DECLARE(va) void pes_fn_##va(PesState& s);
 PES_FUNCTIONS(DECLARE)
 #undef DECLARE
@@ -718,6 +720,32 @@ void TurningTheOtherWay(PesState& s) {
   s.gpr[RSP] = entry;
 }
 
+// (the asker: +8 its side, +0x20 the ones already chosen): the place of the defender, or 255
+void WhichDefenderToGiveUp(PesState& s) {
+  const uint64_t asker = s.gpr[RCX];
+  constexpr uint64_t kSide = 8, kTaken = 0x20, kTeamRoles = 0x4C00, kMainSheets = 0x180;
+  constexpr int kWhatToRate = 13;
+  const Frame frame(s, 0xC8);
+  const uint64_t match = At<uint64_t>(Main() + kMainMatch);
+  const uint64_t team = CallFromPesFrame<uint64_t>(s, pes_fn_140A48A30, Main(), At<uint32_t>(asker + kSide));
+  const uint64_t squad = CallFromPesFrame<uint64_t>(s, pes_fn_140A489D0, Main(), At<uint32_t>(asker + kSide));
+  const uint64_t sheets = At<uint64_t>(Main() + kMainSheets);
+  const int64_t side = At<int32_t>(asker + kSide);
+  const auto slot = [&](int in_team) { return CallFromPesFrame<uint64_t>(s, pes_fn_140A3AE30, squad, in_team); };
+  s.gpr[RAX] = uint32_t(place::DefenderToGiveUp(
+      [&](int in_team) {
+        const uint64_t man = uint64_t(side * kTeamSize + in_team);
+        return man <= 21 && At<uint8_t>(match + kMatchOnPitch + man) != 0;
+      },
+      [&](int in_team) { return At<pes::Role>(team + kTeamRoles + 4 * in_team); },
+      [&](int in_team) {
+        const uint64_t of = slot(in_team);
+        if (!CallFromPesFrame<bool>(s, pes_fn_140A3AC20, squad, in_team, of, sheets)) return false;
+        return !CallFromPesFrame<bool>(s, pes_fn_140A3F390, asker + kTaken, slot(in_team));
+      },
+      [&](int in_team) { return uint8_t(CallFromPesFrame<uint64_t>(s, pes_fn_140520E50, asker, in_team, kWhatToRate, 0)); }));
+}
+
 }  // namespace
 
 PES_REPLACE_ANSWERS_A_FLOAT(140A716C0, ReadMap)
@@ -743,3 +771,4 @@ PES_REPLACE_ANSWERS(140587920, IsThePointFree, 1, {s.gpr[RCX], 1})
 PES_REPLACE_ANSWERS(140699750, ThingIsDue, 1)
 PES_REPLACE(140679D00, TurningTheOtherWay, {s.gpr[R9], 1}, {At<uint64_t>(s.gpr[RSP] + 0x28), 1}, {At<uint64_t>(s.gpr[RSP] + 0x30), 4},
             {At<uint64_t>(s.gpr[RSP] + 0x38), 4})
+PES_REPLACE_ANSWERS(140521BB0, WhichDefenderToGiveUp, 4)
