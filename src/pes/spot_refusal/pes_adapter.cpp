@@ -22,7 +22,7 @@ using pes::CallFromPesFrame;
 enum { RAX = 0, RCX = 1, RDX = 2, RSP = 4, R8 = 8, R9 = 9 };
 constexpr uint64_t kFrame = 0xD8;  // PES's stack below its caller's: what it calls runs there
 constexpr uint64_t kRecordTeams = 0x18, kAnalysisTarget = 0x2482C, kAnalysisOrderFar = 0x22CBC, kAnalysisOrderNear = 0x22D84;
-constexpr uint64_t kTeamAheadDeg = 0x250, kTeamDirection = 0x254, kTeamLines = 0x4B54, kEachLine = 12;
+constexpr uint64_t kTeamAheadDeg = 0x250, kTeamDirection = 0x254, kTeamSpotAcross = 0x4B54, kEachSpot = 12;
 constexpr uint64_t kMotionAt = 0x55C, kMatchFlags = 0x1748, kFieldWidth = 0x1C;
 
 class He {
@@ -32,9 +32,9 @@ class He {
         target_(At<uint64_t>(record + kRecordTeams) + kAnalysisTarget), place_(place) {}
 
   int Number() const { return man_; }
-  float TargetUp() const { return At<Vec3>(target_).z; }
-  float PlaceUp() const { return At<Vec3>(place_).z; }
-  float HisUp() const { return At<Vec3>(motion_ + kMotionAt).z; }
+  float TargetAcross() const { return At<Vec3>(target_).z; }
+  float PlaceAcross() const { return At<Vec3>(place_).z; }
+  float HisAcross() const { return At<Vec3>(motion_ + kMotionAt).z; }
   float WidthAt1C() const { return At<float>(At<uint64_t>(Main() + kMainField) + kFieldWidth); }
   float BearingToPlace() {
     ahead_deg_ = At<float>(Team() + kTeamAheadDeg);
@@ -52,9 +52,9 @@ class He {
     direction_ = At<uint8_t>(Team() + kTeamDirection);
     return Ask<bool>(pes_fn_140A4C720, At<Vec3>(target_).x, At<Vec3>(motion_ + kMotionAt).x, uint32_t(direction_), margin);
   }
-  float SidesLineForHim() {
+  float SidesSpotForHimAcross() {
     const uint64_t nth = uint32_t(man_) <= uint32_t(kPlayers - 1) ? uint32_t(man_) % kTeamSize : 0;
-    return At<float>(Team() + kTeamLines + nth * kEachLine);
+    return At<float>(Team() + kTeamSpotAcross + nth * kEachSpot);
   }
   int FirstMateWhoCould(float margin, float least, float most) {
     const uint64_t order = At<uint64_t>(record_ + kRecordTeams) + (At<Vec3>(target_).z > 0 ? kAnalysisOrderFar : kAnalysisOrderNear);
