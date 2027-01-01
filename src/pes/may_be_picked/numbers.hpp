@@ -12,6 +12,7 @@ struct Numbers {
   float sector_deg = 90, sector_m = 20;
   float runs_off_deg = 65;
   float fast = 17;                     // handed to 0x1404C8DC0 (a speed in PES's unit of it)
+  float slowest_mps = 0.6944444179534912f;  // 2.5 km/h, PES's last bit (2.5f / 3.6f is one step above it)
   int word_7 = 7;
   float wide_of_box_m = 4.5f, inside_for_word_m = 1.5f, past_box_m = 1.5f, short_of_box_m = 19.5f;
 };
