@@ -274,6 +274,7 @@ if(_pes_frame_layer)
       src/pes/turn_too_far/pes_adapter.cpp
       src/pes/wide_way/pes_adapter.cpp
       src/pes/forced_change/pes_adapter.cpp
+      src/pes/fill_record/pes_adapter.cpp
       src/pes/mark_place/place.cpp
       src/pes/mark_place/choose.cpp
       src/pes/mark_place/pes_adapter.cpp
