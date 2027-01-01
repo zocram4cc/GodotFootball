@@ -77,7 +77,9 @@ void RateAtAFreeKick(PesState& s, const Side& side, uint32_t man, uint32_t targe
   const float place = At<float>(team + kTeamPlaces + 12 * uint64_t(IsPlayer(man) ? man % kTeamSize : 0));
   float beyond = 0;
   if (place * f > depth) beyond = Ramp(std::fabs(x - place), 0.0f, n.rate_place_beyond);
-  rate = std::max(rate, std::max(near, beyond) * n.rate_percent);
+  // PES's two maxima: of two that cannot be ordered the second is kept (std::max keeps the first).
+  const float of_100 = (near > beyond ? near : beyond) * n.rate_percent;
+  rate = rate > of_100 ? rate : of_100;
 }
 
 // 0x140621550: at a throw-in near our goal line, a man close to the throw is followed.
