@@ -189,6 +189,7 @@ if(_pes_frame_layer)
       src/pes/challenger/pes_adapter.cpp
       src/pes/touch_worth/pes_adapter.cpp
       src/pes/ball_goalward/pes_adapter.cpp
+      src/pes/ball_nearest/pes_adapter.cpp
       src/pes/carrier_keeper_clear/pes_adapter.cpp
       src/pes/carrier_keeper_short/pes_adapter.cpp
       src/pes/carrier_keeper_pass/pes_adapter.cpp
