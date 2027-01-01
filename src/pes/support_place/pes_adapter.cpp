@@ -16,6 +16,7 @@
 #include "numbers.hpp"
 #include "support_place.hpp"
 #include "touch_history.hpp"
+#include "wait_length.hpp"
 #include "way_forward.hpp"
 
 // PES's functions these call.
@@ -32,7 +33,7 @@
   X(140A3B320) X(14043B870) X(141084130) \
   X(140A62FE0) X(140A3E190) X(140A60300) X(140A60530) X(140A6CBD0) X(140A62EA0) \
   X(1406405C0) X(140A63020) \
-  X(140456EA0)
+  X(140456EA0) X(140A60340)
 #define DECLARE(va) void pes_fn_##va(PesState& s);
 PES_FUNCTIONS(DECLARE)
 #undef DECLARE
@@ -625,6 +626,20 @@ void RoomAhead(PesState& s) {
   answer(true);
 }
 
+// (the record, a kind): frames
+void HowLongToWait(PesState& s) {
+  const uint64_t record = s.gpr[RCX];
+  const int kind = int32_t(s.gpr[RDX]);
+  constexpr uint64_t kOff = 0x78, kNumber = 0x60, kTableTwoAndFive = 0x142BEF098, kTableThree = 0x142BEF0B8;
+  const Frame frame(s, 0x38);
+  uint32_t sixtieths = 0;
+  if (At<int32_t>(record + kOff) == 0 && (kind == 2 || kind == 5 || kind == 3)) {
+    const int step = place::WaitStep(CallFromPesFrame<int32_t>(s, pes_fn_140A60340, record + kNumber));
+    sixtieths = uint32_t(int64_t(At<float>((kind == 3 ? kTableThree : kTableTwoAndFive) + 4 * step)));
+  }
+  s.gpr[RAX] = place::WaitFrames(sixtieths, CallFromPesFrame<uint32_t>(s, pes_fn_141E532E0));
+}
+
 }  // namespace
 
 PES_REPLACE_ANSWERS_A_FLOAT(140A716C0, ReadMap)
@@ -645,3 +660,4 @@ PES_REPLACE_ANSWERS(140A3AC20, SlotMayBeTaken, 1)
 PES_REPLACE_ANSWERS(14050D8C0, NeitherShotNorBackPass, 1)
 PES_REPLACE(140631420, NarrowHisPlace, {s.gpr[R8] + 8, 4})
 PES_REPLACE_ANSWERS(1405A5670, RoomAhead, 1)
+PES_REPLACE_ANSWERS(142110700, HowLongToWait, 4)
