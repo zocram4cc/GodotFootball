@@ -271,6 +271,8 @@ if(_pes_frame_layer)
       src/pes/run_searches/room.cpp
       src/pes/run_searches/may_go.cpp
       src/pes/run_searches/pes_adapter.cpp
+      src/pes/ball_to_play/to_play.cpp
+      src/pes/ball_to_play/pes_adapter.cpp
       src/pes/seen_ahead/pes_adapter.cpp
       src/pes/cross_men/air.cpp
       src/pes/cross_men/going_in.cpp
