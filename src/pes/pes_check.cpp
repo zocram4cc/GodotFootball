@@ -29,13 +29,13 @@ constexpr int kKeptGpr[] = {3, kRsp, 5, 6, 7, 12, 13, 14, 15};  // rbx rsp rbp r
 constexpr int kKeptXmmFrom = 6;                                 // and xmm6 to xmm15
 constexpr uint64_t kStackBytes = 1 << 20;                       // no function of the match goes deeper below its caller
 constexpr uint64_t kHomeBytes = 0x28;                           // the return address and the callee's own four slots above it
-constexpr int kReportsMax = 20;
+constexpr int kReportsEach = 3;                                  // differences printed of each function
 
 struct Tally {
   uint64_t calls = 0, differ = 0, by_itself = 0;
+  int reported = 0;
 };
 std::map<std::string, Tally> g_tally;
-int g_reports = 0;
 using Stores = std::vector<std::pair<uint64_t, uint8_t>>;  // (address, byte) of every store of one side, in its order
 
 struct Block {
@@ -200,7 +200,7 @@ void CheckReplaced(PesState& s, const char* name, void (*theirs)(PesState&), voi
   bool differs = false;
   const auto differ = [&](const char* what, uint64_t at, uint64_t their_value, uint64_t our_value) {
     differs = true;
-    if (g_reports++ < kReportsMax)
+    if (tally.reported++ < kReportsEach)
       std::fprintf(stderr, "check %s, call %llu: %s %#llx: PES %#llx, ours %#llx\n", name, static_cast<unsigned long long>(tally.calls), what,
                    static_cast<unsigned long long>(at), static_cast<unsigned long long>(their_value), static_cast<unsigned long long>(our_value));
   };
