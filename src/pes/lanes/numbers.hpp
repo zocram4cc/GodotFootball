@@ -32,6 +32,14 @@ struct Numbers {
   // Which parts of the pitch a place lies in (pitch_parts.hpp).
   float channel_depth_m = 8.0f;         // m before the penalty area's front line: where the deep part of a flank begins
   float flank_from_m = 12.0f;           // m from the halfway line: where the flank short of that begins
+
+  // Who is up with the ball (up_with_the_ball.hpp). "Behind" and "ahead" are along the given direction of play.
+  float back_man_behind_m = 1.5f;       // m behind the ball: as far back as this, the first listed man marks the line
+  float line_most_behind_m = 7.0f;      // m: the line is taken no further behind the ball than this
+  float near_ball_behind_m = 5.0f;      // m behind the ball: nearer than this a man counts
+  float ahead_of_line_m = 12.0f;        // m ahead of the line: this far ahead of it he counts too
+  float never_behind_m = 12.0f;         // m behind the ball: further back a man never counts
+  float most_across_m = 52.0f;          // m across from the ball
 };
 inline constexpr Numbers kNumbers{};
 
