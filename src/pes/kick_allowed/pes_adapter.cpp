@@ -27,7 +27,7 @@ using pes::CallFromPesFrame;
 enum Register { RAX = 0, RCX = 1, RDX = 2, RSP = 4, R8 = 8, R9 = 9 };
 
 constexpr float kTurn = 6.2831854820251465f, kDegreesPerRadian = 57.2957763671875f;
-constexpr uint32_t kStrings = 0xFF0000FF;  // handed to 0x14211FAF0
+constexpr uint32_t kDebugColour = 0xFF0000FF;  // INF: a colour, handed to 0x14211FAF0
 
 template <typename T>
 uint64_t AddressOf(T& object) {
@@ -141,7 +141,7 @@ bool MayKick(PesState& s, uint64_t record, uint64_t context, uint64_t from, uint
     float room[2];
     const uint64_t angle = CallFromPesFrame<uint64_t>(s, pes_fn_140474C40, from, AddressOf(room), to);
     CallFromPesFrame(s, pes_fn_140A8F7C0, AddressOf(third), angle, length);
-    return CallFromPesFrame<bool>(s, pes_fn_14211FAF0, context, from, AddressOf(third), man, At<uint8_t>(record + 0x3D), kStrings);
+    return CallFromPesFrame<bool>(s, pes_fn_14211FAF0, context, from, AddressOf(third), man, At<uint8_t>(record + 0x3D), kDebugColour);
   };
   const auto ball_from_him = [&] {
     const uint64_t him = At<uint64_t>(context);
