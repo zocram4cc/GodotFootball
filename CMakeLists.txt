@@ -155,6 +155,8 @@ if(_pes_frame_layer)
       src/pes/forward_at_spot/pes_adapter.cpp
       src/pes/ball_side_wide/pes_adapter.cpp
       src/pes/end_of_line/pes_adapter.cpp
+      src/pes/line_marks/marks.cpp
+      src/pes/line_marks/pes_adapter.cpp
       src/pes/footwork/style.cpp
       src/pes/player_skills/pes_adapter.cpp
       src/pes/cutscenes/pes_adapter.cpp
