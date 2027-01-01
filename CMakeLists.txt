@@ -270,6 +270,7 @@ if(_pes_frame_layer)
       src/pes/across_from_ball/pes_adapter.cpp
       src/pes/curve_points/pes_adapter.cpp
       src/pes/slide_loose_ball/pes_adapter.cpp
+      src/pes/com_tactics/pes_adapter.cpp
       src/pes/mark_place/place.cpp
       src/pes/mark_place/choose.cpp
       src/pes/mark_place/pes_adapter.cpp
