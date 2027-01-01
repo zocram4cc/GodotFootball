@@ -53,7 +53,7 @@ bool HasArrived(World& he, const Numbers& n = {}) {
   const float far = he.DistanceToPoint();
   if (reach > far) return Reached(he, far, n);
 
-  if (he.Speed() <= n.hundred_m / (he.TicksPerSecond() * n.walking_s) * n.moving_share) return false;
+  if (!(he.Speed() > n.hundred_m / (he.TicksPerSecond() * n.walking_s) * n.moving_share)) return false;
   if (he.Count() <= 2 || he.Count() - 1 == he.Index()) return false;
   const float incoming = he.SegmentInto();
   const float outgoing = he.SegmentOutOf();
