@@ -223,7 +223,7 @@ float FormationDepth(PesState& s, const Side& side, uint64_t team, uint64_t man_
       const float deep_line = At<float>(shape + kShapeDeepLine);
       pes::CallFromPesFrame(s, pes_fn_1405A4830, teams, marked, 0, 1);  // asked, the answer not read
       float low = deep_line - back;
-      if (low > before_the_ball) {
+      if (low > line_depth) {  // lower than where he stands now
         const float box = -At<float>(At<uint64_t>(Main() + kMainField) + kBoxLine) - back;
         const float far = BackLineNow(s, side) * f + n.depth_ball_far + back;
         const float near = BackLineNow(s, side) * f + n.depth_ball_near + back;
