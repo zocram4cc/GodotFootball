@@ -20,6 +20,7 @@ using pes::CallFromPesFrame;
 
 enum Register { RCX = 1, RDX = 2, RSP = 4, R8 = 8, R9 = 9 };
 constexpr float kLimitHanded = 0.6944444179534912f;  // over the frame rate, to 0x140A6C6D0; OPEN
+constexpr uint64_t kMotionFacing = 0x554;
 
 // (a, b, c, d, fifth, sixth, who, eighth)
 void Hand(PesState& s) {
