@@ -62,7 +62,9 @@ bool IsRuledOut(Man& he) {
   if (!he.FindsTheMate()) return true;
   if (!IsStandingRight(he)) return true;
   if (!DoesTheMateAllowIt(he)) return true;
-  if (he.MeasureEventAge() > uint32_t(int64_t(he.TicksPerSecond() * kNumbers.event_age_s + kNumbers.rounding)) && !he.SeesRoom()) return true;
+  const uint32_t age = he.MeasureEventAge();
+  const float limit = he.TicksPerSecond() * kNumbers.event_age_s + kNumbers.rounding;
+  if (age > uint32_t(int64_t(limit)) && !he.SeesRoom()) return true;
   if (he.IsLate() && !IsLateRunAllowed(he)) return true;
   if (!he.Asks14A4E250(kNumbers.ask_within)) return false;
   const float reach = he.FromThePoint() + kNumbers.reach_margin;
