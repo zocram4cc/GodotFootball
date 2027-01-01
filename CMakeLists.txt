@@ -256,6 +256,7 @@ if(_pes_frame_layer)
       src/pes/man_record/record.cpp
       src/pes/ring_man/nearest.cpp
       src/pes/ring_man/pes_adapter.cpp
+      src/pes/head_reach/pes_adapter.cpp
       src/pes/stop_list/ahead.cpp
       src/pes/stop_list/another.cpp
       src/pes/stop_list/cross.cpp
