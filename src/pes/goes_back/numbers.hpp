@@ -14,6 +14,11 @@ struct Numbers {
   float ball_short_of_box = 3;     // the ball no further up than this short of the box line
   float ahead_of_ball = 6;         // m he is from the ball along the pitch
   int instruction = 7;             // OPEN
+
+  // 0x140676210, the man of roles 7 and 9.
+  float wide_seconds = 4;          // what began for him is at most this old
+  float wide_ahead_of_ball = 3;    // m, of 0x140A4C720
+  float wide_against_our_way = 125;
 };
 
 inline constexpr Numbers kPes{};
