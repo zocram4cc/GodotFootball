@@ -40,3 +40,6 @@ manager calls them as PES does.
   the pitch or steered by hand, missing selectors; both sides compared, everything put back: 0 differ in all three matches.
 - Whole matches in every byte of every frame, `pes_match` with these functions (and the tree's others) against the binary of `be51d8a55`: 711-701
   seed 5 (35772 frames) and 701-702 seed 3 (62397 frames). Only the frame's computing time (`+0x2115c`) and the commit in `MatchDebug` differ.
+
+`priorities.hpp`, `priorities_adapter.cpp`: the men's priorities by skills and styles (`0x140601110`) and the extra chance run (`0x140A63680`).
+UNPROVEN: not built, not compared.
