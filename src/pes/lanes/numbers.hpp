@@ -161,6 +161,17 @@ struct Numbers {
   float line_ramp_m = 5.0f;             // m before the area's line: the push grows with the ball from here
   float line_drop_m = 5.0f;             // m
   float deep_share = 0.5f;              // of the push, for a line already as deep as the area's
+
+  // A man's place relative to the ball (stretched_man.hpp). "Out" is across the pitch, positive towards the ball's touch line.
+  float out_from_m = -35.0f;            // m
+  float out_full_from_m = -30.0f;       // m
+  float out_full_to_m = -3.0f;          // m
+  float out_to_m = 3.0f;                // m
+  float wide_from_m = 10.0f;            // m: the ball across from the middle
+  float wide_full_m = 20.0f;            // m
+  float close_full_m = 30.0f;           // m from the ball
+  float close_none_m = 40.0f;           // m
+  uint32_t count_asked = 5;             // OPEN: what 0x140A62180 is asked
 };
 inline constexpr Numbers kNumbers{};
 
