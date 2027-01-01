@@ -120,7 +120,7 @@ void PassesItOn(PesState& s) {
 
 }  // namespace
 
-PES_REPLACE_ANSWERS(14069A430, Empty, 0, {s.gpr[RCX], 0x10B0})
+PES_REPLACE(14069A430, Empty, {s.gpr[RCX], 0x10B0})
 PES_REPLACE_ANSWERS(1406B0250, ReadsTheByte, 4, {s.gpr[RCX], 0x10})
 PES_REPLACE_ORDERS(1406B0ED0, MakesItOnce, {kSingle, 8})
 PES_REPLACE_ANSWERS(1406B3C50, EmptiesTheAnswer, 8, {s.gpr[RCX], 0x68})
