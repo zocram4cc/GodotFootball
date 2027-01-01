@@ -33,7 +33,7 @@ constexpr int kReportsEach = 3;                                  // differences 
 
 struct Tally {
   uint64_t calls = 0, differ = 0, by_itself = 0;
-  uint64_t unset = 0;  // calls that differ only in what PES itself leaves unset (IsUnsetByPes)
+  uint64_t unset = 0;  // calls that differ only in what PES itself leaves unset (are_unset_by_pes)
   int reported = 0;
 };
 std::map<std::string, Tally> g_tally;
@@ -67,6 +67,8 @@ HeapUse* g_heap_use = nullptr;  // of the call that is watched
 // ours may store it straight through At<T>(), which no log sees.
 std::vector<Written>* g_named_below = nullptr;
 bool g_in_theirs = false;       // PES's side of a check runs
+bool g_soils_the_stack = false;  // and for the second time, to see which bytes it never sets (are_unset_by_pes)
+constexpr uint8_t kPattern = 0xA5;
 uint64_t g_differences = 0;
 const char* g_ours_now = nullptr;  // the function of ours that runs
 
@@ -191,9 +193,21 @@ uint64_t ReplacedDiffer() {
   return n;
 }
 
+// A function called by PES's side of a check. What lies below the stack pointer at a call and after it belongs to nobody, so the pattern goes there again:
+// a byte an earlier call left, which a later one hands on without setting it, comes out as the pattern.
+void RunWithinTheirs(PesState& s, void (*theirs)(PesState&)) {
+  constexpr uint64_t kBelow = 1 << 14;
+  const auto soil = [&] {
+    if (g_soils_the_stack) std::memset(&Byte(s.gpr[kRsp] - kBelow), kPattern, kBelow);
+  };
+  soil();
+  theirs(s);
+  soil();
+}
+
 void CheckReplaced(PesState& s, const char* name, void (*theirs)(PesState&), void (*ours)(PesState&), std::initializer_list<Written> written,
                    int answer_bytes) {
-  if (g_in_theirs) return theirs(s);  // called by PES's side of a check
+  if (g_in_theirs) return RunWithinTheirs(s, theirs);
   if (g_before_call) g_before_call(s, name);
   Known& known = KnownBy(name);
   if (known.is_left) return theirs(s);
@@ -349,11 +363,10 @@ void CheckReplaced(PesState& s, const char* name, void (*theirs)(PesState&), voi
     ++k;
   }
   // Some of PES's functions hand on bytes they never set: what an earlier call left on the stack. Ours leaves other things there. To tell those from mistakes,
-  // PES's side runs once more on a stack full of another pattern: a byte that comes out differently then was never set.
+  // PES's side runs once more on a stack full of another pattern, laid anew at every call it makes: a byte that comes out differently then was never set.
   const auto are_unset_by_pes = [&] {
     if (!is_only_bytes || !their_heap.blocks.empty() || !their_heap.older.empty() || !our_heap.blocks.empty() || !our_heap.older.empty()) return false;
     constexpr uint64_t kBelow = 1 << 16;  // as far as the pattern goes
-    constexpr uint8_t kPattern = 0xA5;
     const Registers ours_after = RegistersOf(s);
     const auto our_memory_after = Copy(written);
     std::vector<uint8_t> our_bytes;
@@ -381,9 +394,9 @@ void CheckReplaced(PesState& s, const char* name, void (*theirs)(PesState&), voi
       }
     }
     Stores again;
-    g_in_theirs = true;
+    g_in_theirs = g_soils_the_stack = true;
     const HeapUse heap_again = watched(theirs, again);
-    g_in_theirs = false;
+    g_in_theirs = g_soils_the_stack = false;
     bool all = first.size() == differing_bytes.size() && heap_again.blocks.empty() && heap_again.older.empty();
     for (size_t i = 0; i < first.size() && all; ++i) all = Byte(differing_bytes[i]) != first[i];
     // What the second run wrote elsewhere, on the strength of another unset byte, would stay: then it is no matter of bytes alone.
@@ -410,7 +423,8 @@ void CheckReplaced(PesState& s, const char* name, void (*theirs)(PesState&), voi
 
 void CheckNothing(PesState& s, void (*theirs)(PesState&), void (*ours)(PesState&), const char* name, std::initializer_list<Written> written) {
   if (!g_in_theirs && g_named_below) g_named_below->insert(g_named_below->end(), written.begin(), written.end());
-  if (g_in_theirs || KnownBy(name).is_left) return theirs(s);
+  if (g_in_theirs) return RunWithinTheirs(s, theirs);
+  if (KnownBy(name).is_left) return theirs(s);
   const char* const outer_name = std::exchange(g_ours_now, name);
   ours(s);
   g_ours_now = outer_name;
