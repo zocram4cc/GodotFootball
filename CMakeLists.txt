@@ -212,6 +212,7 @@ if(_pes_frame_layer)
       src/pes/line_width/width.cpp
       src/pes/men_by_lines/pes_adapter.cpp
       src/pes/chance_run/pes_adapter.cpp
+      src/pes/chance_worth/pes_adapter.cpp
       src/pes/chance_who/pes_adapter.cpp
       src/pes/counter_named/pes_adapter.cpp
       src/pes/counter_run/pes_adapter.cpp
