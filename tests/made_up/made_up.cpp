@@ -31,10 +31,9 @@ std::vector<Listed>& Cases() {
 }
 std::string g_only = std::getenv("PES_MADE_UP_ONLY") ? std::getenv("PES_MADE_UP_ONLY") : "";
 int g_frame = 0;
-bool g_in_copy = false;
 
 [[noreturn]] void RunInCopy(const Listed& one, PesState& s) {
-  g_in_copy = true;
+  g_is_a_copy = true;
   std::signal(SIGALRM, SIG_DFL);
   alarm(kLimit_s);
   s.mem.wlog = nullptr, s.mem.wold = nullptr;
@@ -70,7 +69,7 @@ void Try(const Listed& one, PesState& s) {
 
 // In ours and in no check's PES side: a function is called.
 void OnCall(PesState& s, const char* name) {
-  if (g_in_copy) return;
+  if (g_is_a_copy) return;
   bool waits = false;
   for (Listed& one : Cases()) {
     if (!one.waits) continue;

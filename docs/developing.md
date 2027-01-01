@@ -60,7 +60,9 @@ definition wins when the program is linked. `src/pes/ball_flight` (gravity, drag
      `--pes-program "$PWD/build/apps/pes_match_check"`; the call counts come when the match is closed.
 
    A function that gives orders (starts a film, sends a message, writes the next step) cannot be run twice on the same match: use
-   `PES_REPLACE_ORDERS`, which compares nothing, and write into the module's README how it was proven.
+   `PES_REPLACE_ORDERS`. `pes_match_check` forks at its calls and compares both sides in the copy, which is thrown away (200 calls of each function;
+   `PES_CHECK_ORDERS=N` for another number). It does not see the answer in rax, nor what goes to other threads or out of the program: write into the
+   module's README how that was proven.
 
    "PES also writes" means PES's function changes memory you did not name in `PES_REPLACE`: name it, or your function leaves something out. Memory
    it takes from the heap and gives back itself does not count.
