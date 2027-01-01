@@ -1,6 +1,7 @@
 // 0x1409F20C0: (record, who, source). Builds the command for a man from where he is (record +0x624) and hands it on. The command itself is
 // PES's (0x1409F1F20 builds it, 0x141794410 takes it down); what is decided here is two of its flags: whether the record's +0xC718 byte
 // says 11, and whether he has to turn more than 60 degrees to something within 16 m.
+#include <bit>
 #include <cmath>
 #include <cstdint>
 
@@ -39,16 +40,27 @@ constexpr uint64_t kWhoMan = 0x4, kSourceInt = 0x10EC, kSourceFloat = 0x1964, kS
 constexpr uint64_t kAnalysisPlaces = 0x24710, kAnalysisSlots = 0x247BE, kSinkObject = 0x1434A2D50, kSinkMethod = 0xF0;
 constexpr float kNear_m = 16.0f, kHalfTurn = 180.0f, kTurn = 360.0f, kSharpTurn_deg = 60.0f;
 
+// PES holds this number in xmm6 while it hands the command on, and a callee reads it from there: 1, or the full turn taken off the angle.
+void Hold(PesState& s, int xmm, float value) {
+  std::memset(s.xmm[xmm], 0, sizeof(s.xmm[xmm]));
+  s.xmm[xmm][0] = std::bit_cast<uint32_t>(value);
+}
+
 bool Turns(PesState& s, uint64_t record, uint64_t command, int32_t man, uint64_t analysis) {
   float square = 0.0f;
   if (uint32_t(man) <= 21) {
     const uint32_t slot = At<uint8_t>(analysis + kAnalysisSlots + man) + (man >= 11 ? 11 : 0);
     square = At<float>(analysis + kAnalysisPlaces + uint64_t(slot) * 8);
   }
+  Hold(s, 6, 1.0f);
   if (std::sqrt(square) > kNear_m) return true;
   const uint64_t word = CallFromPesFrame<uint64_t>(s, pes_fn_140439E50, s.gpr[RSP] + kTmpAt, record + kAt, command + kAim);
   float off = At<float>(word) - At<float>(record + kHeading);
-  if (!(std::fabs(off) <= kHalfTurn)) off -= (0.0f > off ? -1.0f : 1.0f) * kTurn;
+  if (std::fabs(off) > kHalfTurn) {
+    const float turn = (0.0f > off ? -1.0f : 1.0f) * kTurn;
+    Hold(s, 6, turn);
+    off -= turn;
+  }
   return std::fabs(off) > kSharpTurn_deg;
 }
 
@@ -66,6 +78,7 @@ void Send(PesState& s, uint64_t record, uint64_t who, uint64_t source) {
                      At<uint8_t>(record + kFlag95C));
     At<uint32_t>(command + kWord87C) = At<uint32_t>(source + kSourceInt);
     At<uint8_t>(command + kByte38) = At<uint8_t>(record + kKind) == 11;
+    Hold(s, 7, 0.0f);
     At<uint8_t>(command + kTurns) = Turns(s, record, command, At<int32_t>(who + kWhoMan), analysis);
     At<uint32_t>(record + kOut6A8) = At<uint32_t>(command + kWord04);
     At<uint32_t>(record + kOut6B0) = At<uint32_t>(command + kWord5E4);
@@ -92,9 +105,12 @@ void Send(PesState& s, uint64_t record, uint64_t who, uint64_t source) {
 
 void SendCommand(PesState& s) {
   const uint64_t record = s.gpr[RCX], who = s.gpr[RDX], source = s.gpr[R8];
+  uint32_t kept[2][4];  // xmm6 and xmm7 are the caller's
+  std::memcpy(kept, s.xmm[6], sizeof(kept));
   s.gpr[RSP] -= kBelow;
   Send(s, record, who, source);
   s.gpr[RSP] += kBelow;
+  std::memcpy(s.xmm[6], kept, sizeof(kept));
 }
 
 }  // namespace
