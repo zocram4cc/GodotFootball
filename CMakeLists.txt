@@ -168,6 +168,7 @@ if(_pes_frame_layer)
       src/pes/dribble_ways/pes_adapter.cpp
       src/pes/carrier_rounds/pes_adapter.cpp
       src/pes/ball_to_come/pes_adapter.cpp
+      src/pes/free_near_ball/pes_adapter.cpp
       src/pes/carrier_safe_pass/pes_adapter.cpp
       src/pes/carrier_to_target/pes_adapter.cpp
       src/pes/carrier_asked_for/pes_adapter.cpp
