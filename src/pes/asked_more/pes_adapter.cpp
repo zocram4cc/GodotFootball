@@ -21,9 +21,9 @@ PES_FUNCTIONS(DECLARE)
 
 namespace {
 
-using pes::StackRoom;
 using pes::At;
 using pes::CallFromPesFrame;
+using pes::StackRoom;
 using namespace pes::touch;
 namespace bearings = pes::bearings;
 
@@ -248,6 +248,7 @@ void FramesToAPlace(PesState& s) {
   const uint64_t first = s.gpr[RCX], place = s.gpr[R8], fourth = s.gpr[R9];
   const uint32_t man = uint32_t(s.gpr[RDX]);
   const uint8_t with = At<uint8_t>(s.gpr[RSP] + kFifth);
+  const StackRoom room(s, 0x58);
   const uint64_t motion = MotionOfMan(s, man);
   Place moved{}, stops{};
   const Place v = At<Place>(CallFromPesFrame<uint64_t>(s, pes_fn_140A6C6D0, motion, AddressOf(moved), kStandsBelow_mPerS / Fps(s)));
@@ -367,20 +368,11 @@ void MarkingDistances(PesState& s) {
   copy(0x8, both ? 0x44 : 0x40);
   if (both) copy(0xC, 0x1C);
 }
-// At a set piece, or when told to, the marks are looked at again; with PES's switch 40 off, every sure mark is dropped. (the side's part, team, told)
+// At a set piece, or when told to, the marks are looked at again. PES asks a switch first (40, 0x140CA1A50), which is always on. (the side's part, team, told)
 void RefreshMarks(PesState& s) {
   const StackRoom room(s, 0x38);
-  constexpr int kSwitch = 40;
-  constexpr uint64_t kSure = 0x224, kMarked = 0x558;
-  constexpr uint32_t kNobody = 255;
   const uint64_t side = s.gpr[RCX], team = s.gpr[RDX], ai = At<uint64_t>(side);
   const bool told = uint8_t(s.gpr[R8]) != 0;
-  if (!CallFromPesFrame<bool>(s, pes_fn_140CA1A50, kSwitch)) {
-    for (int number = 0; number < int(kTeamSize); ++number)
-      if (At<uint32_t>(team + kMarked + 4 * number) <= kLastPlayer && At<float>(team + kSure + 4 * number) == 1.0f)
-        CallFromPesFrame(s, pes_fn_140A428C0, team, number, kNobody);
-    return;
-  }
   if (CallFromPesFrame<bool>(s, pes_fn_140A533A0, ai, uint8_t{0}) || told) CallFromPesFrame(s, pes_fn_140535190, side, team);
 }
 // Thinks one of his thoughts anew and hands it over if it is old enough to act on. (his brain, which, what he knows, room for the answer)

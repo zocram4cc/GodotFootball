@@ -18,9 +18,9 @@ PES_FUNCTIONS(DECLARE)
 
 namespace {
 
-using pes::StackRoom;
 using pes::At;
 using pes::CallFromPesFrame;
+using pes::StackRoom;
 using namespace pes::touch;
 
 enum { RAX = 0, RCX = 1, RDX = 2, RSP = 4, R8 = 8, R9 = 9 };
@@ -251,12 +251,14 @@ void BearingOfWay(PesState& s) {
 void MenInCone(PesState& s) {
   const uint64_t a = s.gpr[RCX], b = s.gpr[RDX], c = s.gpr[R8], in = s.gpr[RSP];
   const float bearing = Into0To360(s.x_f32(3)), cone = Into0To360(At<float>(in + kFifth)), reach = At<float>(in + kSixth);
+  const StackRoom room(s, 0x48);
   CallFromPesFrame(s, pes_fn_140A4EEF0, a, b, c, AddressOf(bearing), AddressOf(cone), 0.0f, reach);
 }
 void NearestInCone(PesState& s) {
   const uint64_t a = s.gpr[RCX], b = s.gpr[RDX], c = s.gpr[R8], in = s.gpr[RSP];
   const float bearing = Into0To360(s.x_f32(3)), cone = At<float>(in + kFifth), far = At<float>(in + kSixth), near = At<float>(in + kSeventh);
   const uint8_t is_switched = At<uint8_t>(in + kEighth);
+  const StackRoom room(s, 0x58);
   CallFromPesFrame(s, pes_fn_140A4FBC0, a, b, c, AddressOf(bearing), AddressOf(cone), far, near, is_switched, 0);
 }
 
@@ -334,13 +336,14 @@ void CloseStep(PesState& s) {
   }
   At<uint8_t>(out + 0x62) = At<uint8_t>(him + 0xACD0);
 }
-// (his choice, a kind, bearing wanted, room)
+// (his choice, a kind, where he is to go, whether by another way): which man or ball he goes for while he moves so
 void ChooseMotion(PesState& s) {
   constexpr uint32_t kStanding = 17;
-  const uint64_t choice = s.gpr[RCX], out = s.gpr[R9];
-  const uint32_t kind = uint32_t(s.gpr[RDX]), wanted = uint32_t(s.gpr[R8]);
+  const uint64_t choice = s.gpr[RCX], place = s.gpr[R8], other_way = s.gpr[R9];
+  const uint32_t kind = uint32_t(s.gpr[RDX]);
+  const StackRoom room(s, 0x38);
   const uint16_t motion = CallFromPesFrame<uint16_t>(s, pes_fn_1406B3D60, At<uint64_t>(choice + 0x40), kind, kind == 11 || kind == 13 ? 0u : ~0u);
-  CallFromPesFrame(s, pes_fn_1405BEBD0, At<uint64_t>(choice + 0x38), At<uint32_t>(choice + 4), motion ? uint32_t(motion) : kStanding, wanted, uint8_t{1}, out);
+  CallFromPesFrame(s, pes_fn_1405BEBD0, At<uint64_t>(choice + 0x38), At<uint32_t>(choice + 4), motion ? uint32_t(motion) : kStanding, place, uint8_t{1}, other_way);
 }
 // Ten metres or more from the end of his way, and the way is long enough. (his choice, his way)
 void IsFarFromTheEnd(PesState& s) {
@@ -360,8 +363,10 @@ void TakePlaceOfScene(PesState& s) {
   At<Place>(him + kKept) = At<Place>(CallFromPesFrame<uint64_t>(s, pes_fn_140A00B70, him + kScene, AddressOf(room)));
 }
 void KeepInPart(PesState& s) {
-  const uint32_t value = uint32_t(s.gpr[R9]);
-  CallFromPesFrame(s, pes_fn_1405140E0, s.gpr[RCX] + 106128, s.gpr[RDX], s.gpr[R8], AddressOf(value));
+  const uint64_t him = s.gpr[RCX], what = s.gpr[RDX], where = s.gpr[R8], value_at = s.gpr[RSP] + 0x20;  // its own slot on the stack, as in PES
+  s.wr(value_at, uint32_t(s.gpr[R9]), 4);
+  const StackRoom room(s, 0x28);
+  CallFromPesFrame(s, pes_fn_1405140E0, him + 106128, what, where, value_at);
 }
 // (him: +4 the man, +0x28 what happens)
 void MayBeDisturbed(PesState& s) {  // INF
@@ -379,12 +384,12 @@ void MayBeDisturbed(PesState& s) {  // INF
 PES_REPLACE_ANSWERS(140A401C0, EarlierOrder, 8)
 PES_REPLACE(140A40200, NoteOrder, {s.gpr[RCX], 52})
 PES_REPLACE(140A42940, SetOrder, {s.gpr[RCX] + 0xA2A0, 44})
-PES_REPLACE(140A429A0, SetOrderWithDetail, {s.gpr[RCX] + 0xA2A0, 44})
-PES_REPLACE(140A40820, TakeOrderBack, {s.gpr[RCX] + 0xA2A0, 44})
-PES_REPLACE(140A42A40, SetTarget, {s.gpr[RCX] + 0x26C, 704})
-PES_REPLACE(140A42B50, SetFacing, {s.gpr[RCX] + 0x26C, 704})
-PES_REPLACE(140A42B80, SetSpeed, {s.gpr[RCX] + 0x26C, 704})
-PES_REPLACE(140A42A30, SetSure, {s.gpr[RCX] + 0x26C, 704})
+PES_REPLACE(140A429A0, SetOrderWithDetail, {s.gpr[RCX] + 0xA2A0, 44}, {TargetOf(s.gpr[RCX], int32_t(s.gpr[RDX])), kTargetBytes})
+PES_REPLACE(140A40820, TakeOrderBack, {s.gpr[RCX] + 0xA2A0, 44}, {TargetOf(s.gpr[RCX], int32_t(s.gpr[RDX])), kTargetBytes})
+PES_REPLACE(140A42A40, SetTarget, {TargetOf(s.gpr[RCX], int32_t(s.gpr[RDX])), kTargetBytes})
+PES_REPLACE(140A42B50, SetFacing, {TargetOf(s.gpr[RCX], int32_t(s.gpr[RDX])), kTargetBytes})
+PES_REPLACE(140A42B80, SetSpeed, {TargetOf(s.gpr[RCX], int32_t(s.gpr[RDX])), kTargetBytes})
+PES_REPLACE(140A42A30, SetSure, {TargetOf(s.gpr[RCX], int32_t(s.gpr[RDX])), kTargetBytes})
 PES_REPLACE_ANSWERS(140A41B30, IsInAGroup, 1)
 PES_REPLACE_ANSWERS(140A41B80, IsThereAGroupOf, 1)
 PES_REPLACE_ANSWERS(140A41190, WhichOfTheFour, 4)
@@ -407,7 +412,7 @@ PES_REPLACE_ANSWERS(140A4DD60, DistanceToPlace<false>, pes::kAnswersAFloat)
 PES_REPLACE_ANSWERS(140A4EE60, NthNearestTo, 4)
 PES_REPLACE_ANSWERS(140A4F1E0, ThirdOfThePitch, 4)
 PES_REPLACE_ANSWERS(140A4F210, BearingOfWay, 8, {s.gpr[RCX], 4})
-PES_REPLACE_ANSWERS(140A4F160, MenInCone, 4)
+PES_REPLACE_ANSWERS(140A4F160, MenInCone, 4, {s.gpr[RSP] + kFifth, 4, true})
 PES_REPLACE_ANSWERS(140A4FEA0, NearestInCone, 4)
 PES_REPLACE_ANSWERS(140A4C680, IsCounting<0x24FE4>, 1)
 PES_REPLACE_ANSWERS(140A4C6B0, IsCounting<0x24FE0>, 1)
@@ -417,8 +422,8 @@ PES_REPLACE(140926890, StepByList)
 PES_REPLACE(140926940, StepInTheMatch)
 PES_REPLACE(1409269C0, (StepInAScene<0x310, pes_fn_140A6A660>))
 PES_REPLACE(140926A60, (StepInAScene<0x3B0, pes_fn_140A43190>))
-PES_REPLACE(14092F320, CloseStep)
-PES_REPLACE_ANSWERS(14096F930, ChooseMotion, 4)
+PES_REPLACE(14092F320, CloseStep, {s.gpr[RDX] + 0x62, 1}, {s.gpr[RDX] + 0x1400, 1}, {At<uint64_t>(s.gpr[RCX] + kBody) + 0x2460, 4})
+PES_REPLACE(14096F930, ChooseMotion, {s.gpr[R8], sizeof(Place)}, {s.gpr[R9], 1})
 PES_REPLACE_ANSWERS(1409F4CA0, IsFarFromTheEnd, 1)
 PES_REPLACE(1409F4D40, TakePlaceOfScene, {s.gpr[RCX] + 0x6C0, 12})
 PES_REPLACE_ANSWERS(1409F5240, KeepInPart, 4)
