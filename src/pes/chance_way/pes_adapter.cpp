@@ -10,7 +10,7 @@
 #define PES_FUNCTIONS(X)                                                                                                                             \
   X(140A627E0) X(140A48A10) X(140A48A30) X(140A489D0) X(140A4C720) X(140439EF0) X(14043A0A0) X(14043C430) X(140A71560) X(140A71990)                \
   X(141E532D0) X(140458740) X(140A6C6D0) X(140A92D40) X(140A64030) X(14069CD40) X(140A90FD0) X(1405A3080) X(1405A0EC0) X(1405A1310)                \
-  X(14066F200) X(1406613F0) X(140A4FEA0) X(140A53DA0) X(140A4F720) X(14066E900) X(14066DAD0)
+  X(14066F200) X(1406613F0) X(140A4F1E0) X(140A4E720) X(140A8F7C0) X(140A714E0) X(140A90D80) X(140A92950) X(140A50250) X(140A4FEA0) X(140A53DA0) X(140A4F720) X(14066E900) X(14066DAD0)
 #define DECLARE(va) void pes_fn_##va(PesState& s);
 PES_FUNCTIONS(DECLARE)
 #undef DECLARE
@@ -31,9 +31,9 @@ using pes::shape::Vec3;
 enum { RAX = 0, RCX = 1, RDX = 2, RSP = 4, R8 = 8 };
 
 constexpr uint64_t kAnalysisOfMatchAi = 0x18, kAnalysisDepthLines = 0x44, kDepthLineBytes = 0x14, kAnalysisBall = 0x2482C;
-constexpr uint64_t kBodyPlace = 0x55C, kBodyVelocity = 0x574;
-constexpr uint64_t kTeamWayFaced = 0x250, kTeamForward = 0x254, kTeamLaneValues = 0xBAB4, kTeamLaneRuns = 0x4C00;
-constexpr uint64_t kPitch = 0x2AA8, kPitchHalfLength_probe = 0x4, kPitchBoxHalfWidth = 0x14, kPitchHalfLength = 0x18, kPitchWideBeyond = 0x1C;
+constexpr uint64_t kBodyHeading = 0x554, kBodyPlace = 0x55C, kBodyVelocity = 0x574;
+constexpr uint64_t kTeamWayFaced = 0x250, kTeamForward = 0x254, kTeamLaneValues = 0xBAB4, kTeamPositions = 0x4C00;  // 0: the goalkeeper (INF)
+constexpr uint64_t kPitch = 0x2AA8, kPitchFarEnd = 0x0, kPitchHalfLength_probe = 0x4, kPitchBoxHalfWidth = 0x14, kPitchHalfLength = 0x18, kPitchWideBeyond = 0x1C;
 constexpr uint64_t kMatchOfMain = 0x270, kMatchManIsIn = 0x1748;
 constexpr float kDegrees = 57.2957763671875f, kTurn = 6.2831854820251465f;
 
@@ -77,13 +77,13 @@ class Search {
     return Ask<bool>(pes_fn_140A64030, player_, role, roles, team);
   }
 
-  // Calls f(opponent) for each opponent on the pitch whose lane value (OPEN what it is) is not 0, until f answers true.
+  // Calls f(opponent) for each opponent on the pitch whose position is not the goalkeeper's, until f answers true.
   template <typename F>
   bool AnyOpponent(uint64_t match, F f) {
     for (int i = 0; i < kTeamSize; ++i) {
       const uint32_t other = Opponents() * kTeamSize + i;
       if (other >= uint32_t(kPlayers) || !At<uint8_t>(match + kMatchManIsIn + other)) continue;
-      if (At<int32_t>(Team(Opponents()) + kTeamLaneRuns + 4 * i) == 0) continue;
+      if (At<int32_t>(Team(Opponents()) + kTeamPositions + 4 * i) == 0) continue;
       if (f(other)) return true;
     }
     return false;
@@ -128,8 +128,8 @@ class Search {
     }
   }
 
-  bool OwnSideRefuses(const Vec3& place) {
-    if (Ask<bool>(pes_fn_1405A3080, match_ai_, player_, AddressOf(place), 0, uint8_t(1))) return true;
+  bool OwnSideRefuses(const Vec3& place, int kind = 0) {
+    if (Ask<bool>(pes_fn_1405A3080, match_ai_, player_, AddressOf(place), kind, uint8_t(1))) return true;
     if (Ask<bool>(pes_fn_1405A0EC0, match_ai_, AddressOf(place))) return true;
     if (Ask<bool>(pes_fn_1405A1310, match_ai_, player_, AddressOf(place), 0.0f)) return true;
     if (!Ask<bool>(pes_fn_14066F200, match_ai_, player_, AddressOf(place))) return true;
@@ -265,6 +265,178 @@ class AlongTheLine : Search {
   }
 };
 
+// The search beside a defender: of the opponents by their line, the nearest to the ball on each side; the place is on the line just off the one of
+// the two who is nearer the man, provided the holder could still play the ball to where the man's way meets it.
+class BesideTheDefender : Search {
+ public:
+  using Search::Search;
+  static constexpr uint64_t kFrameBytes = 0x1C8;  // of PES's 0x140673AD0
+
+  bool Find(uint64_t out) {
+    const uint64_t match = At<uint64_t>(Main() + kMatchOfMain);
+    ball_ = At<Vec3>(Analysis() + kAnalysisBall);
+    my_place_ = Body(player_) + kBodyPlace;
+    const Vec3& me = At<Vec3>(my_place_);
+    forward_ = At<uint8_t>(Team(side_) + kTeamForward);
+    if (!NotBeyond(ball_.x, me.x, kNumbers.gap_ball_ahead_margin_m)) return false;
+    if (kNumbers.gap_ball_across_min_m > std::fabs(me.z - ball_.z)) return false;
+    if (Ask<int32_t>(pes_fn_140A4F1E0, my_place_, forward_) != 0 &&
+        kNumbers.gap_marked_ball_near_m2 > pes::chance_way::DistanceSquared(me.x, me.z, ball_.x, ball_.z))
+      return false;
+    const uint32_t holder = Holder();
+    if (holder >= uint32_t(kPlayers)) return false;
+    LeadTheBall(holder);
+    line_ = DefendersLine();
+    if (!NotBeyond(line_, me.x, kNumbers.line_ahead_margin_m)) return false;
+    if (!NotBeyond(line_, me.x, kNumbers.line_near_margin_m)) {
+      const float wide = Pitch(kPitchWideBeyond);
+      const uint64_t team = Team(side_);
+      if (!(std::fabs(me.z) <= wide) &&
+          !Ask<bool>(pes_fn_140A4E720, match_ai_, player_, At<float>(team + kTeamWayFaced), kNumbers.wide_man_angle_deg, kNumbers.wide_man_reach,
+                     uint8_t(0), uint8_t(1), 0.0f))
+        return false;
+    }
+    Vec3 defender;
+    if (!Defender(match, defender)) return false;
+    return Lanes(match, holder, defender, out);
+  }
+
+ private:
+  bool NotBeyond(float x, float than, float margin) { return Ask<bool>(pes_fn_140A4C720, x, than, forward_, margin); }
+
+  void LeadTheBall(uint32_t holder) {
+    const uint64_t body = Body(holder);
+    const float speed_tick = kNumbers.heading_speed / TicksPerSecond();
+    Vec3 unused{};
+    const Vec3& v = At<Vec3>(Ask<uint64_t>(pes_fn_140A6C6D0, body, AddressOf(unused), speed_tick));
+    const float speed = std::sqrt(v.y * v.y + v.x * v.x + v.z * v.z);
+    if (!(speed > 100.0f / (TicksPerSecond() * kNumbers.holder_moving_kmh_of))) return;
+    const uint64_t moving = Body(holder);
+    float heading = Ask<float>(pes_fn_140458740, moving, kNumbers.heading_speed / TicksPerSecond());
+    heading = WrapDegrees(heading);
+    Ask(pes_fn_140A8F7C0, AddressOf(ball_), AddressOf(heading), kNumbers.holder_lead_m);
+  }
+
+  static float WrapDegrees(float angle) {
+    if (0.0f > angle) return angle + 360.0f;
+    return angle < 360.0f ? angle : angle + -360.0f;
+  }
+
+  // The nearer to the man of the two opponents beside the ball; false: there is no such pair, or he will not do.
+  bool Defender(uint64_t match, Vec3& chosen) {
+    const Vec3& me = At<Vec3>(my_place_);
+    Vec3 above{}, below{};  // by z against the ball
+    float above_off = 1000.0f, below_off = 1000.0f;
+    for (int i = 0; i < kTeamSize; ++i) {
+      const uint32_t other = Opponents() * kTeamSize + i;
+      if (other >= uint32_t(kPlayers) || !At<uint8_t>(match + kMatchManIsIn + other)) continue;
+      uint64_t last = Ask<uint64_t>(pes_fn_140A714E0, Analysis(), forward_);  // by side, one man to leave out (INF: their last)
+      if (int32_t(Opponents()) < 2) last += int64_t(Opponents()) * 88;
+      if (At<uint32_t>(last) == other) continue;
+      const Vec3& at = At<Vec3>(Body(other) + kBodyPlace);
+      if (!NotBeyond(line_, at.x, kNumbers.defender_by_line_margin_m) || !NotBeyond(ball_.x, at.x, 0.0f)) continue;
+      const float off = at.z - ball_.z;
+      if (!(0.0f > off)) {
+        if (above_off > std::fabs(off)) above = at, above_off = std::fabs(off);
+      } else if (below_off > std::fabs(off)) {
+        below = at, below_off = std::fabs(off);
+      }
+    }
+    if (!(above_off < kNumbers.defender_across_max_m) || !(below_off < kNumbers.defender_across_max_m)) return false;
+    if (kNumbers.defenders_apart_min_m > std::fabs(above.z - below.z)) return false;
+    if (above.z > me.z && me.z > below.z) return false;
+    chosen = std::fabs(me.z - below.z) <= std::fabs(me.z - above.z) ? below : above;
+    return !(pes::chance_way::DistanceSquared(me.x, me.z, chosen.x, chosen.z) > kNumbers.defender_to_man_max_m2);
+  }
+
+  bool Lanes(uint64_t match, uint32_t holder, const Vec3& defender, uint64_t out) {
+    const Vec3& me = At<Vec3>(my_place_);
+    Vec3 high = me.z > defender.z ? me : defender, low = me.z > defender.z ? defender : me;
+    for (int i = 0; i < kTeamSize; ++i) {  // nobody else of theirs between the two
+      const uint32_t other = Opponents() * kTeamSize + i;
+      if (other >= uint32_t(kPlayers) || !At<uint8_t>(match + kMatchManIsIn + other)) continue;
+      const Vec3& at = At<Vec3>(Body(other) + kBodyPlace);
+      if (kNumbers.between_across_min_m > std::fabs(defender.z - at.z)) continue;
+      if (!NotBeyond(me.x, at.x, 0.0f)) continue;
+      if (!(at.z > high.z) && low.z <= at.z) return false;
+    }
+    const float length = Pitch(kPitchHalfLength_probe);
+    if (!(std::fabs(high.z) < length) || !(std::fabs(low.z) < length)) return false;
+    uint8_t lane = Ask<uint8_t>(pes_fn_140A71560, length, AddressOf(high));
+    const uint8_t last = Ask<uint8_t>(pes_fn_140A71560, length, AddressOf(low));
+    if (int32_t(std::fabs(float(int32_t(last) - int32_t(lane)))) <= 0) return false;
+
+    way_faced_ = At<float>(Team(side_) + kTeamWayFaced);
+    float to_defender = 0.0f;
+    if (!(defender.z == ball_.z && defender.x == ball_.x)) {
+      to_defender = Ask<float>(pes_fn_140A92D40, defender.x - ball_.x, defender.z - ball_.z);
+      if (0.0f > to_defender) to_defender += kTurn;
+      to_defender *= kDegrees;
+    }
+    const float sweep_limit = AngleBetween(way_faced_, to_defender) - kNumbers.sweep_stops_short_deg;
+    const float holder_heading = At<float>(Body(holder) + kBodyHeading);
+    const float goal_line = Pitch(kPitchFarEnd);
+
+    bool found = false;
+    float best = 10000.0f;
+    for (; lane <= last; ++lane) {
+      const Vec3 place{line_, 0.0f, Ask<float>(pes_fn_140A71990, length, lane)};
+      const float off = std::fabs(defender.z - place.z);
+      if (kNumbers.lane_off_defender_min_m > off || off > kNumbers.lane_off_defender_max_m) continue;
+      float way = 0.0f;
+      if (!(place.z == me.z && line_ == me.x)) {
+        way = Ask<float>(pes_fn_140A92D40, line_ - me.x, place.z - me.z);
+        if (0.0f > way) way += kTurn;
+        way *= kDegrees;
+      }
+      if (AngleBetween(way_faced_, way) < kNumbers.gap_turn_away_min_deg) continue;
+      if (OwnSideRefuses(place, 1)) continue;
+      Vec3 on_my_way = me;
+      float along = WrapDegrees(way);
+      Ask(pes_fn_140A8F7C0, AddressOf(on_my_way), AddressOf(along), kNumbers.pass_along_m);
+
+      // The ball's direction, swept from the way the team faces toward the defender, until one meets the man's way at a good spot.
+      float direction = way_faced_;
+      if (!(AngleBetween(way_faced_, direction) < sweep_limit)) continue;
+      do {
+        if (!(AngleBetween(holder_heading, direction) > kNumbers.sweep_heading_max_deg) && GoodMeeting(match, direction, on_my_way, goal_line)) {
+          const float distance = pes::chance_way::DistanceSquared(me.x, me.z, place.x, place.z);
+          if (best > distance) {
+            At<Vec3>(out) = place;
+            best = distance;
+            found = true;
+          }
+          break;
+        }
+        direction = Ask<float>(pes_fn_140A92950, direction, to_defender, kNumbers.sweep_step_deg);
+      } while (AngleBetween(way_faced_, direction) < sweep_limit);
+    }
+    return found;
+  }
+
+  bool GoodMeeting(uint64_t match, float direction, const Vec3& on_my_way, float goal_line) {
+    Vec3 along_ball{};
+    float angle = WrapDegrees(direction);
+    Ask(pes_fn_140A8F7C0, AddressOf(along_ball), AddressOf(angle), kNumbers.pass_along_m);
+    Vec3 meet{};
+    if (!Ask<bool>(pes_fn_140A90D80, AddressOf(meet), AddressOf(ball_), AddressOf(along_ball), my_place_, AddressOf(on_my_way))) return false;
+    if (NotBeyond(line_, meet.x, kNumbers.meet_past_line_m)) return false;
+    if (NotBeyond(float(int8_t(forward_)) * goal_line, meet.x, kNumbers.meet_by_goal_line_m)) return false;
+    if (!(Ask<int32_t>(pes_fn_140A50250, match_ai_, side_, 1) > 0) &&
+        !(pes::chance_way::DistanceSquared(ball_.x, ball_.z, meet.x, meet.z) <= kNumbers.meet_to_ball_max_m2))
+      return false;
+    return !AnyOpponent(match, [&](uint32_t other) {
+      const uint64_t body = Body(other);
+      float at_speed = kNumbers.opponent_speed_far_mps;
+      return 0.0f <= Ask<float>(pes_fn_14069CD40, AddressOf(ball_), AddressOf(meet), my_place_, body + kBodyPlace, AddressOf(at_speed), uint8_t(0));
+    });
+  }
+
+  Vec3 ball_{};
+  uint8_t forward_ = 0;
+  float line_ = 0.0f;
+};
+
 // (the match's AI, the man, the place to fill) -> true: there is one
 void ChanceWayAlongTheLine(PesState& s) {
   const uint64_t match_ai = s.gpr[RCX], out = s.gpr[R8];
@@ -273,6 +445,15 @@ void ChanceWayAlongTheLine(PesState& s) {
   s.gpr[RAX] = AlongTheLine(s, match_ai, player).Find(out);
 }
 
+// (the match's AI, what the manager handed out, the man, the place to fill) -> true: there is one
+void ChanceWayBesideTheDefender(PesState& s) {
+  const uint64_t match_ai = s.gpr[RCX], out = s.gpr[9];
+  const uint32_t player = uint32_t(s.gpr[R8]);
+  const PesFrame frame(s, BesideTheDefender::kFrameBytes);
+  s.gpr[RAX] = BesideTheDefender(s, match_ai, player).Find(out);
+}
+
 }  // namespace
 
 PES_REPLACE_ANSWERS(1406718F0, ChanceWayAlongTheLine, 1, {s.gpr[R8], sizeof(Vec3)})
+PES_REPLACE_ANSWERS(140673AD0, ChanceWayBesideTheDefender, 1, {s.gpr[9], sizeof(Vec3)})

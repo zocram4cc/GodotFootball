@@ -30,6 +30,32 @@ struct Numbers {
   float free_place_m = 7.5f;                   // its radius, and that of 0x140A4F720
   float nearest_slack_m = 2.0f;                // no opponent nearer the place than the man's distance less this
   float clear_line_m2 = 12.25f;                // an opponent 3.5 m off the ball's way: a clear line above it
+
+  // The search beside a defender (0x140673AD0).
+  float gap_ball_ahead_margin_m = 2.0f;        // of PES's test of the ball against the man (0x140A4C720)
+  float gap_ball_across_min_m = 8.0f;          // from the man to the ball, across
+  float gap_marked_ball_near_m2 = 144.0f;      // 12 m, when 0x140A4F1E0 says yes (OPEN what it asks)
+  float holder_moving_kmh_of = 32.7f;          // 100 over this many ticks' worth: the holder counts as moving (INF)
+  float holder_lead_m = 2.5f;                  // a moving holder's ball is taken this far along his heading
+  float line_ahead_margin_m = -10.0f;          // the defenders' line against the man: the search starts at all
+  float line_near_margin_m = -6.0f;            // and: close enough that a man out wide needs no further test
+  float wide_man_angle_deg = 70.0f;            // 0x140A4E720 for a man out wide
+  float wide_man_reach = 30.0f;                // the same (OPEN)
+  float defender_by_line_margin_m = -5.0f;     // an opponent counts only this near the defenders' line
+  float defender_across_max_m = 500.0f;        // from the ball: one on each side must exist
+  float defenders_apart_min_m = 6.0f;          // the two beside the ball, across
+  float defender_to_man_max_m2 = 49.0f;        // 7 m from the man to the nearer of the two
+  float between_across_min_m = 1.0f;           // a third opponent this far off him, between him and the man, ends the search
+  float lane_off_defender_min_m = 1.0f;        // lanes tried: this far to this far across from the defender
+  float lane_off_defender_max_m = 3.0f;
+  float gap_turn_away_min_deg = 42.0f;         // the way to the place off the way the team faces
+  float pass_along_m = 100.0f;                 // how far the lines of the man's way and the ball's are drawn
+  float sweep_heading_max_deg = 65.0f;         // a ball direction off the holder's heading
+  float sweep_step_deg = 3.0f;                 // from the team's way toward the defender
+  float sweep_stops_short_deg = 1.0f;
+  float meet_past_line_m = 12.0f;              // of the ball's meeting with the man's way, against the defenders' line
+  float meet_by_goal_line_m = -3.0f;           // and against the goal line
+  float meet_to_ball_max_m2 = 196.0f;          // 14 m, unless 0x140A50250 answers above 0 (OPEN)
 };
 inline constexpr Numbers kNumbers{};
 
