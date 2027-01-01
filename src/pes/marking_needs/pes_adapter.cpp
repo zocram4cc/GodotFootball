@@ -6,6 +6,7 @@
 #include "../pes_replace.hpp"
 #include "among_set_men.hpp"
 #include "at_restart.hpp"
+#include "goal_side.hpp"
 #include "left_alone.hpp"
 #include "may_mark_there.hpp"
 #include "may_leave.hpp"
@@ -18,7 +19,7 @@
   X(14052EAB0) X(140A63950) X(140A48910) X(140529D30) X(140456EA0) X(141E532D0) X(141E532E0) X(14052A820) X(140A900E0) \
   X(140A627E0) X(140A62140) X(140A57800) X(140A57720) X(14052BDA0) X(14052A700) X(140481B00) X(140A71500) X(140A74EC0) X(140A6CF70) X(1415A1780) \
   X(140A6C6D0) X(14052C4E0) X(140507740) X(140A3C9B0) X(140A62180) X(1404567E0) X(140A79640) X(14052A350) X(14052F370) \
-  X(140529E50) X(14062ACF0) X(140529430) X(14124DAD0) X(140A55D40) X(140479470) X(1405293E0) X(140A63880) X(140A533A0) X(140A3E190) X(140A72E70) X(140A41CC0) \
+  X(140529E50) X(14062ACF0) X(140529430) X(14124DAD0) X(140A55D40) X(140479470) X(1405293E0) X(140A63880) X(140A533A0) X(140A3E190) X(140A72E70) X(140A41CC0) X(140A92D40) X(140439E50) \
   X(140A489F0) X(140A489D0) X(1408C50A0) X(14052E310) X(14052DD90) X(140A4C720) X(14052C2A0) X(140622490) X(140A4F210) X(140439F90) X(14043A0A0) X(140527140)
 #define DECLARE(va) void pes_fn_##va(PesState& s);
 PES_FUNCTIONS(DECLARE)
@@ -908,8 +909,48 @@ void SetRole(PesState& s) {
   s.gpr[RAX] = has;
 }
 
+constexpr uint64_t kMatchRestartSeen = 0x11D4;
+
+// 0x140526430's questions, answered from PES.
+struct GoalSideInPes : GoalSideQuestions {
+  PesState& s;
+  const uint64_t him_at;
+  const float goal_x;
+  GoalSideInPes(PesState& state, uint64_t him, float goal) : s(state), him_at(him), goal_x(goal) {}
+  float HeadingRadians(float dx, float dz) override { return pes::CallFromPesFrame<float>(s, pes_fn_140A92D40, dx, dz); }
+  float DegreesToGoal() override {
+    alignas(16) float goal[4] = {goal_x, 0.0f, 0.0f, 0.0f};
+    float out = 0.0f;
+    pes::CallFromPesFrame(s, pes_fn_140439E50, AddressOf(&out), him_at, AddressOf(goal));
+    return out;
+  }
+  float Apart(float a, float b) override { return pes::CallFromPesFrame<float>(s, pes_fn_14043A0A0, a, b); }
+};
+
+// (side, our man's position, his position, the way the side plays, straight) -> degrees, in xmm0
+void GoalSideOff(PesState& s) {
+  constexpr uint64_t kBelow = 0xA8;  // one register and 0xA0 bytes
+  const uint64_t man_at = s.gpr[RDX], him_at = s.gpr[R8];
+  const int8_t forward = int8_t(s.gpr[R9]);
+  const bool straight = uint8_t(s.rd(s.gpr[RSP] + kFifth, 1)) != 0;
+  const uint64_t data = s.rd(kData, 8), match = At<uint64_t>(data + kDataMatch);
+  const int32_t play = At<int32_t>(match + kMatchPlay), restart = At<int32_t>(match + kMatchRestart);
+  float off = 0.0f;
+  if (!(play == 2 && restart != 2 && At<int32_t>(match + kMatchRestartSeen) == 0) && !(play == 3 && restart == 5)) {
+    const Point man{At<float>(man_at), At<float>(man_at + 8)}, him{At<float>(him_at), At<float>(him_at + 8)};
+    const float goal = float(-int64_t(forward)) * At<float>(At<uint64_t>(data + kDataField) + kFieldHalfLength);
+    s.gpr[RSP] -= kBelow;
+    GoalSideInPes questions(s, him_at, goal);
+    off = OffTheGoalSide(questions, Numbers{}, man, him, goal, straight);
+    s.gpr[RSP] += kBelow;
+  }
+  s.xmm[0][0] = std::bit_cast<uint32_t>(off);
+  s.xmm[0][1] = 0;
+}
+
 }  // namespace
 
+PES_REPLACE_ANSWERS(140526430, GoalSideOff, pes::kAnswersAFloat)
 PES_REPLACE_ANSWERS(14052A190, SetRole, 1)
 PES_REPLACE_ANSWERS(14052A350, SetMen, 1)
 PES_REPLACE_ANSWERS(140528380, MayThere, 1, {s.gpr[RCX], sizeof(Marking)})

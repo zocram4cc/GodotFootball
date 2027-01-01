@@ -106,6 +106,13 @@ struct Numbers {
   float depth_past_marked_m = 5.0f, depth_past_m = 7.0f;
   // Metres beyond the outermost set man across the pitch: marked last time, or not.
   float width_past_marked_m = 3.0f, width_past_m = 5.0f;
+
+  // --- how far a man is from the goal side of an opponent (0x140526430) ---
+  // Squared metres of the opponent from our goal's middle: inside the first, and inside the second.
+  float at_goal_m2 = 225.0f, near_goal_m2 = 1225.0f;
+  // Degrees the man may be off. At goal: this. Elsewhere the base, plus `close_extra` for a man within 1 m of him, falling to nothing at 2 m.
+  float off_at_goal = 10.0f, off_near = 30.0f, off_far = 60.0f, off_close_extra = 50.0f;
+  float close_from_m = 1.0f, close_to_m = 2.0f;
 };
 
 }  // namespace pes::marking_needs
