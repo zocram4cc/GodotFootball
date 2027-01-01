@@ -19,4 +19,4 @@ PES's `0x142125AB0`, asked by the thought of a cross (`carrier_cross`), with `0x
 
 ## Proof
 
-See `HANDOVER.md`.
+UNPROVEN: not built, not compared.

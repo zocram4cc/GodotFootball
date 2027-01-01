@@ -51,4 +51,4 @@ Otherwise yes, when any of:
 
 ## Proof
 
-See `HANDOVER.md`.
+UNPROVEN: not built, not compared.
