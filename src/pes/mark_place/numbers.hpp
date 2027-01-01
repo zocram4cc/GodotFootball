@@ -60,7 +60,7 @@ struct Numbers {
 
   // The place against the ball: room goal side of him.
   float room_upfield = 6, room_less_near_goal = 4;    // m: 6 upfield down to 2 near our goal
-  float near_goal_from = 20;                          // m from halfway toward their goal where the room starts to shrink, to our box line
+  float near_goal_from = 20;                          // m: the room shrinks from so far past halfway to so far in front of our box line
   float press_from = 4, press_full = 10;              // s of the team's press timer over which pressing shrinks it (INF)
   int just_changed = 4;                               // s since the ball's last event
   float last_man_room = 0.8f;                         // m for our last man on the line
