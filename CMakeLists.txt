@@ -273,6 +273,7 @@ if(_pes_frame_layer)
       src/pes/goal_arc/pes_adapter.cpp
       src/pes/way_through_line/pes_adapter.cpp
       src/pes/opponent_at_point/pes_adapter.cpp
+      src/pes/ranked_men/pes_adapter.cpp
       src/pes/marking/pes_adapter.cpp
       src/pes/defender_cover/when.cpp
       src/pes/defender_cover/places.cpp
