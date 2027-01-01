@@ -163,6 +163,7 @@ if(_pes_frame_layer)
       src/pes/keeper_penalty/pes_adapter.cpp
       src/pes/keeper_penalty/let_go_adapter.cpp
       src/pes/pass_checks/pes_adapter.cpp
+      src/pes/line_circle/pes_adapter.cpp
       src/pes/carrier_keeper_pass/pes_adapter.cpp
       src/pes/carrier_keeper_carry/pes_adapter.cpp
       src/pes/carrier_cross/pes_adapter.cpp
