@@ -16,6 +16,9 @@
 #include <unistd.h>
 
 extern "C" const char __executable_start;
+#ifdef PES_COUNTS_LINES
+extern "C" void __gcov_dump();
+#endif
 
 #include "pes_replace.hpp"
 
@@ -139,7 +142,7 @@ void Report() {
                  t.by_itself ? ", by itself" : "", t.unset ? (", " + std::to_string(t.unset) + " more only in what PES leaves unset").c_str() : "");
 }
 // The match's reader ends it by closing the pipe.
-const bool g_reports_at_end = (std::signal(SIGPIPE, [](int) { Report(); std::_Exit(0); }), std::atexit(Report) == 0);
+const bool g_reports_at_end = (std::signal(SIGPIPE, [](int) { ReportReplaced(); std::_Exit(0); }), std::atexit(Report) == 0);
 
 std::vector<std::vector<uint8_t>> Copy(std::initializer_list<Written> written) {
   std::vector<std::vector<uint8_t>> out;
@@ -175,7 +178,15 @@ void HeapGivenBack(uint64_t at) {
   g_heap_use->older.push_back(at);
 }
 
-void ReportReplaced() { Report(); }
+void ReportReplaced() {
+  Report();
+  KeepLineCounts();
+}
+void KeepLineCounts() {  // the match and its copies end without the C library's own end
+#ifdef PES_COUNTS_LINES
+  __gcov_dump();
+#endif
+}
 
 void StartTallyAnew() {
   for (auto& [name, t] : g_tally) t = {};
