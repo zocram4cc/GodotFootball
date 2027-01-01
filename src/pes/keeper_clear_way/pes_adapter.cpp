@@ -1,6 +1,7 @@
 // Between PES's match and rank.hpp (0x1421334D0).
 #include <cstdint>
 
+#include "../pes_call.hpp"
 #include "../pes_replace.hpp"
 #include "rank.hpp"
 
