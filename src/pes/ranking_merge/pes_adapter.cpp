@@ -15,7 +15,7 @@ Entry* EntryAt(uint64_t address) { return &At<Entry>(address); }
 // (first, its end, second, its end, out, second already in place) -> end
 void Ask(PesState& s) {
   const uint64_t out = s.rd(s.gpr[RSP] + 0x28, 8);
-  const bool in_place = uint8_t(s.rd(s.gpr[RSP] + 0x30, 1)) != 0;
+  const bool in_place = uint8_t(s.rd(s.gpr[RSP] + 0x38, 1)) != 0;
   Entry* const end = Merge(EntryAt(s.gpr[RCX]), EntryAt(s.gpr[RDX]), EntryAt(s.gpr[R8]), EntryAt(s.gpr[R9]), EntryAt(out), in_place);
   s.gpr[RAX] = out + uint64_t(end - EntryAt(out)) * sizeof(Entry);
 }
