@@ -87,6 +87,9 @@ struct Numbers {
   int set_tracked = 3;
   float set_going = 75, set_past_ball = 35, set_cone = 40, set_reach = 8;
 
+  // The side he runs to (0x1406962C0).
+  float side_wide = 4, side_deep = 10;  // the man on the ball so wide and within this of the box line
+
   // When it stops.
   float lasts = 0.2f;              // not before
 };

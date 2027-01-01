@@ -15,7 +15,7 @@
   X(141E532D0) X(141E5D4C0) X(140A401C0) X(140A63020) X(140599D90) X(140A714E0) X(140A40000) X(140A40050) X(140A4E120) X(1405A7FE0)   \
   X(1406966A0) X(140A580A0) X(1405A4830) X(140593BD0) X(140A58320) X(140A6C6D0) X(1404C8DC0) X(140A62850) X(140A4C9A0)   \
   X(140596C30) X(14059A1F0) X(140A92D40) X(140A4E720) X(140615AC0) X(140A79640) X(140A6C780) X(14046F230) X(140A6CF70) X(14042D470) X(1404AB8E0)   \
-  X(140A6E340) X(14124DAD0) X(140A53460) X(14050F560) X(140A76240) X(140439FE0) X(140A4C720) X(14043C430) X(140696E70) X(140A489D0) X(140A64030) X(1406171C0) X(140696BA0) X(1405C0F00) X(140A57450) X(140439F90) X(140A8F7C0) X(140439E50) X(140A6E6B0) X(140A760E0) X(140439EF0) X(140617480) X(140612FC0) X(140458740) X(1406962C0) X(140695D60) X(1405A3080) X(140612D70) X(1404C8EA0) X(140A63950)
+  X(140A6E340) X(14124DAD0) X(140A53460) X(14050F560) X(140A76240) X(140439FE0) X(140A4C720) X(14043C430) X(140696E70) X(140A489D0) X(140A64030) X(1406171C0) X(140696BA0) X(1405C0F00) X(140A57450) X(140439F90) X(140A8F7C0) X(140439E50) X(140A6E6B0) X(140A760E0) X(140439EF0) X(140617480) X(140612FC0) X(140458740) X(140A71260) X(140695310) X(140695550) X(140695D60) X(1405A3080) X(140612D70) X(1404C8EA0) X(140A63950)
 #define DECLARE(va) void pes_fn_##va(PesState& s);
 PES_FUNCTIONS(DECLARE)
 #undef DECLARE
@@ -39,6 +39,7 @@ constexpr uint64_t kMainMatch = 0x270, kMainPitch = 0x2AA8, kMainBall = 0x40, kA
 constexpr uint64_t kTeamRoles = 0x4C00, kTeamRoleGate = 0xC48, kTeamManForTheBall = 0x78, kTeamMustRun = 0xB6E0, kTeamHoldsBack = 0x8C1F;
 constexpr uint64_t kAnalysisCrowd = 0x2470C, kTeamSheetAcross = 0x48FC, kGiftStrongFoot = 0x34;
 constexpr uint64_t kTeamNotes = 0x288, kTeamNoteBytes = 0x40;
+constexpr uint64_t kAnalysisManOnTheBall = 0x2483C, kAnalysisNearest = 0x22E4C, kAnalysisNearestBytes = 0xC8;
 constexpr uint64_t kBodyFacing = 0x554, kMotionCode = 0x01, kMotionFlags = 0x08, kAnalysisTheirLine = 0x44, kStylesRuns = 0x5D8, kTeamOwnMan = 0x4B40, kTeamJobs = 0xB748;
 constexpr int kRunSwitch = 0x1F, kRunSettings = 0xBD;
 constexpr float kVelocity = 0.6944444444444444f;
@@ -150,6 +151,30 @@ class PesMatch : public Match {
   bool OpponentInConeClose(uint32_t of, float bearing, float cone, float reach) override {
     return Call<bool>(s_, pes_fn_140A4E720, c_.match_ai, of, bearing, cone, reach, uint8_t(0), uint8_t(1), 0.0f);
   }
+  Vec3 PlaceHeRunsTo(uint32_t player, float side) override {
+    Vec3 out{};
+    Call(s_, pes_fn_140695D60, AddressOf(out), c_.match_ai, settings_first_, player, Body(player) + kBodyX, side);
+    return out;
+  }
+  uint32_t ManByTheAnalysis() override { return At<uint32_t>(Analysis() + kAnalysisManOnTheBall); }
+  uint32_t MateInHisList(uint32_t player, int nth) override {
+    const uint64_t list = Analysis() + kAnalysisNearest +
+                          (int32_t(player) < int(kPlayers) ? kAnalysisNearestBytes * uint64_t(int64_t(int32_t(player))) : 0);
+    return At<uint32_t>(list + 8 * uint64_t(c_.side * int(kTeamSize) + nth));
+  }
+  bool MayTakePart(uint32_t player, int a, int b) override { return Call<bool>(s_, pes_fn_1405A4830, c_.match_ai, player, a, b); }
+  bool ByItsMotion(uint32_t player) override { return Call<uint8_t>(s_, pes_fn_140A6E6B0, Body(player)) > 1; }
+  float BearingOffTheMan(uint32_t on_ball) override {
+    return Call<float>(s_, pes_fn_140439F90, Analysis(), int(At<int8_t>(Ours() + pes::defence::kTeamForward)), on_ball);
+  }
+  float BearingTable(uint32_t on_ball) override {
+    const uint64_t table = Call<uint64_t>(s_, pes_fn_140A71260, Analysis(), int(At<int8_t>(Ours() + pes::defence::kTeamForward)));
+    return At<float>(table + 4 * uint64_t(on_ball));
+  }
+  void AdjustSide(uint32_t player, float& side) override {
+    Call(s_, pes_fn_140695310, c_.match_ai, player, AddressOf(side));
+    Call(s_, pes_fn_140695550, c_.match_ai, player, AddressOf(side));
+  }
   float PerTick(float kmh) override { return Call<float>(s_, pes_fn_1404C8DC0, kmh); }
   uint32_t MarkerOf(uint32_t player) override { return Call<uint32_t>(s_, pes_fn_140A62850, c_.match_ai, player); }
   bool HasTimeOnTheBall(uint32_t player) override { return Call<bool>(s_, pes_fn_140A4C9A0, c_.match_ai, player, 0.0f); }
@@ -233,12 +258,6 @@ class PesMatch : public Match {
   }
   bool IsShutOut(uint32_t player) override { return Call<bool>(s_, pes_fn_140617480, AddressOf(c_), player); }
   bool HasTheLine(uint32_t player) override { return Call<bool>(s_, pes_fn_140612FC0, AddressOf(c_), player); }
-  Vec3 PlaceHeRunsTo(uint32_t player) override {
-    const float far = Call<float>(s_, pes_fn_1406962C0, c_.match_ai, settings_first_, player);
-    Vec3 out{};
-    Call(s_, pes_fn_140695D60, AddressOf(out), c_.match_ai, settings_first_, player, Body(player) + kBodyX, far);
-    return out;
-  }
   bool IsTakenAlready(uint32_t player, const Vec3& place) override {
     return Call<bool>(s_, pes_fn_1405A3080, c_.match_ai, player, AddressOf(place), 0, uint8_t(1));
   }
@@ -384,6 +403,19 @@ void DiagonalSetElsewhere(PesState& s) {
   s.gpr[RAX] = IsSetElsewhere(m, player, Numbers{});
 }
 
+// (the match's AI, PES's settings of the run, the man) -> the side he runs to
+void DiagonalRunSide(PesState& s) {
+  const uint64_t ai = s.gpr[RCX];
+  const Settings& settings = At<Settings>(s.gpr[RDX]);
+  const uint32_t player = uint32_t(s.gpr[R8]);
+  Context c{};
+  c.match_ai = ai;
+  c.side = int32_t(player) >= int(kTeamSize) && int32_t(player) < int(kPlayers);
+  c.team = Call<uint64_t>(s, pes_fn_140A48A30, Main(), c.side);
+  PesMatch m(s, c, c.team);
+  s.set_x_f32(0, RunSide(m, player, settings, Numbers{}));
+}
+
 // (what the manager handed out) -> the man the run is made off
 void DiagonalManOnTheBall(PesState& s) {
   const Context& c = At<Context>(s.gpr[RCX]);
@@ -434,6 +466,7 @@ PES_REPLACE_ANSWERS(1406138B0, DiagonalManOnTheBall, 4)
 PES_REPLACE_ANSWERS_A_FLOAT(140613910, DiagonalWorth, {s.gpr[RCX] + kRunHow, kTeamSize})
 PES_REPLACE_ANSWERS(140613620, DiagonalHasTheLane, 1)
 PES_REPLACE_ANSWERS(140615380, DiagonalSetElsewhere, 1)
+PES_REPLACE_ANSWERS_A_FLOAT(1406962C0, DiagonalRunSide)
 PES_REPLACE_ANSWERS(140615180, DiagonalFitToBreakAway, 1)
 PES_REPLACE_ANSWERS(140615770, DiagonalAtAPoint, 1)
 PES_REPLACE_ANSWERS(1406134C0, DiagonalNoBallInFront, 1)

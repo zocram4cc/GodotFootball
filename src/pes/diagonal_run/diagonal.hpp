@@ -31,7 +31,9 @@ struct Chosen {
 
 // PES's settings 0xBD of the run, as they lie (OPEN what each is called).
 struct Settings {
-  uint8_t unknown_00[0x24];
+  uint8_t unknown_00[0x14];
+  float across_of_him;        // +0x14: metres
+  uint8_t unknown_18[0x0C];
   float ahead_most;           // +0x24
   float ahead_most_told;      // +0x28
   uint8_t unknown_2c[4];
@@ -68,7 +70,14 @@ class Match {
   virtual float AngleFromPlace(float course, float turn, uint32_t player) = 0;  // 0x140A8F7C0 then 0x140439E50
   virtual bool IsShutOut(uint32_t player) = 0;        // 0x140617480 (OPEN)
   virtual bool HasTheLine(uint32_t player) = 0;       // 0x140612FC0 (OPEN)
-  virtual Vec3 PlaceHeRunsTo(uint32_t player) = 0;    // 0x1406962C0 then 0x140695D60
+  virtual Vec3 PlaceHeRunsTo(uint32_t player, float side) = 0;  // 0x140695D60
+  virtual uint32_t ManByTheAnalysis() = 0;            // its man on the ball
+  virtual uint32_t MateInHisList(uint32_t player, int nth) = 0;  // our men by the analysis' list of him
+  virtual bool MayTakePart(uint32_t player, int a, int b) = 0;   // 0x1405A4830
+  virtual bool ByItsMotion(uint32_t player) = 0;      // 0x140A6E6B0 above 1 (OPEN)
+  virtual float BearingOffTheMan(uint32_t on_ball) = 0;  // 0x140439F90
+  virtual float BearingTable(uint32_t on_ball) = 0;   // 0x140A71260's entry for him (OPEN)
+  virtual void AdjustSide(uint32_t player, float& side) = 0;  // 0x140695310 then 0x140695550
   virtual bool IsTakenAlready(uint32_t player, const Vec3& place) = 0;  // 0x1405A3080 (OPEN)
   virtual bool BallInConeTo(uint32_t player, float cone, float reach) = 0;  // 0x140A53DA0 at the ball
   virtual bool PasserHasRoom(float cone, float reach) = 0;  // 0x140A4E720 of the man on the ball
@@ -173,6 +182,8 @@ bool HasNoBallInFront(Match& m, uint32_t player, const Numbers& n);
 bool HasTheLane(Match& m, const Numbers& n);
 // His run takes him somewhere else already: sprinting up the pitch, back past the man on the ball, or to a spot with an opponent in the way.
 bool IsSetElsewhere(Match& m, uint32_t player, const Numbers& n);
+// Which side he runs to, 1 or -1 (the two last steps, 0x140695310 and 0x140695550, may change it).
+float RunSide(Match& m, uint32_t player, const Settings& s, const Numbers& n);
 // The worth of a man's run: his distance short of the other side's line, or 0. `how` is what the run keeps about him.
 float Worth(Match& m, uint32_t player, uint8_t& how, const Numbers& n);
 // The run is over: too far from the ball, off his place, past the lines, turned away from, or no longer running at it.

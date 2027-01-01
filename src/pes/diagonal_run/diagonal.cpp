@@ -194,6 +194,44 @@ bool IsSetElsewhere(Match& m, uint32_t player, const Numbers& n) {
   return !m.OpponentInConeClose(player, going, n.set_cone, n.set_reach);
 }
 
+float RunSide(Match& m, uint32_t player, const Settings& s, const Numbers& n) {
+  const float forward = m.Forward();
+  uint32_t on_ball = m.Carrier();
+  if (on_ball >= kPlayers) on_ball = m.ManByTheAnalysis();
+  if (on_ball >= kPlayers) on_ball = m.TeamsManForTheBall();
+  if (on_ball >= kPlayers) return 0.0f;
+  if (m.MustRunRegardless()) {
+    const float z = m.Across(player);
+    if (std::fabs(z) > m.PitchGoalAreaHalfWidth()) return 0.0f > z ? -forward : forward;
+    for (int nth = 0; nth < int(kTeamSize); ++nth) {
+      const uint32_t mate = m.MateInHisList(player, nth);
+      if (mate >= kPlayers || !m.MayTakePart(mate, 1, 1)) continue;
+      return 0.0f <= m.Across(player) - m.Across(mate) ? -forward : forward;
+    }
+    const float apart = m.Across(player) - m.Across(on_ball);
+    if (std::fabs(apart) > s.across_of_him * 0.5f) return 0.0f <= apart ? -forward : forward;
+    return 0.0f <= apart ? forward : -forward;
+  }
+  const Vec3 him = m.Place(on_ball), going = m.GoingTo(on_ball);
+  float bearing = m.BearingFrom(him, going);
+  const float box = m.PitchBoxLine();
+  bool deep_and_wide = false;
+  if (m.IsUrgedOn() && std::fabs(m.Across(on_ball)) > n.side_wide)
+    deep_and_wide = forward * m.Place(on_ball).x > box - n.side_deep;
+  if (deep_and_wide) {
+    bearing = m.BearingOffTheMan(on_ball);
+  } else if (m.ByItsMotion(on_ball) && m.Carrier() < kPlayers) {
+    bearing = m.BearingFrom(m.Place(on_ball), going);
+  } else {
+    bearing = m.BearingTable(on_ball) + 180.0f;
+    if (0.0f > bearing) bearing += 360.0f;
+    else if (!(bearing < 360.0f)) bearing += -360.0f;
+  }
+  float side = (0.0f > m.Turn(m.AttackHeading(), bearing) ? -1.0f : 1.0f) * -1.0f;
+  m.AdjustSide(player, side);
+  return side;
+}
+
 float Worth(Match& m, uint32_t player, uint8_t& how, const Numbers& n) {
   if (player >= kPlayers || !m.IsOnThePitch(player) || m.IsTheReference(player) || m.IsDown(player) || !MayRunDiagonally(m, player, n))
     return 0.0f;
@@ -234,7 +272,7 @@ float Worth(Match& m, uint32_t player, uint8_t& how, const Numbers& n) {
   if (!fit && !HasNoBallInFront(m, player, n)) return 0.0f;
   if (m.AskBeforeSheet(player, n.asked) && std::fabs(m.SheetAcross(number) - him.z) > n.carrier_sheet) return 0.0f;
   if (!m.HasTheLine(player) || !HasTheLane(m, n)) return 0.0f;
-  const Vec3 to = m.PlaceHeRunsTo(player);
+  const Vec3 to = m.PlaceHeRunsTo(player, RunSide(m, player, first, n));
   if (m.IsTakenAlready(player, to)) return 0.0f;
   if (n.close_to_ball > distance2) {
     const float ball_z = m.BallPlace().z;
