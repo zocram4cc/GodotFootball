@@ -11,8 +11,8 @@ template <typename He>
 bool IsOneForHim(He& he, int32_t tick, const Numbers& n = kPes) {
   he.Look();
   const float wide = std::abs(he.PointZ());
-  if (!(he.GoalHalfWidth() - n.inside_post_m <= wide)) {  // before the goal
-    if (!(float(he.Direction()) * he.PointX() <= he.HalfLength() - n.before_line_m)) return true;
+  if (he.GoalHalfWidth() - n.inside_post_m > wide) {  // before the goal
+    if (float(he.Direction()) * he.PointX() > he.HalfLength() - n.before_line_m) return true;
   }
   if (wide > he.GoalHalfWidth()) return false;
   const float direction = float(he.Direction());
@@ -20,7 +20,7 @@ bool IsOneForHim(He& he, int32_t tick, const Numbers& n = kPes) {
   const float way = he.BallsWay();
   const float off = std::abs(he.OffHisSidesWay(way));
   const float his_x = he.HisX();
-  if (!(off <= n.back_way_deg) && direction * he.PointX() >= direction * his_x) return true;
+  if (off > n.back_way_deg && direction * he.PointX() >= direction * his_x) return true;
   const int at = tick > n.last_tick ? n.last_tick : (tick < 0 ? 0 : tick);
   const float speed = he.BallSpeedAt(at);
   const float rate = he.TicksPerSecondAsNumber() * n.seconds_in_an_hour;
