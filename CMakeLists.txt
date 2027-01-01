@@ -279,6 +279,8 @@ if(_pes_frame_layer)
       src/pes/tackle_moment/pes_adapter.cpp
       src/pes/line_limits/limits.cpp
       src/pes/line_limits/pes_adapter.cpp
+      src/pes/cover_point/point.cpp
+      src/pes/cover_point/pes_adapter.cpp
       src/pes/keeper_rush/rush.cpp
       src/pes/keeper_rush/pes_adapter.cpp
       src/pes/defender_press/press.cpp
