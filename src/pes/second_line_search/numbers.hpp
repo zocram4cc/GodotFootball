@@ -56,6 +56,40 @@ struct Numbers {
   int beyond_least_role = 3;
   int beyond_roles_that_stay[2] = {5, 8};
   int beyond_most_refused = 3;                 // after this many men 0x14060D960 found no spot for, the search ends
+
+  // The third-man search (0x14060FE20). First a man ahead whom the passer can reach.
+  float third_highest_ball_m = 1.0f;
+  float third_ball_short_of_end_m = 17.0f;     // the ball in their half, at least this short of the goal line
+  float third_passer_flag_s = 2.0f;            // handed to 0x140A4E250, which must answer no
+  float third_wide_margin_m = 4.0f;            // |z| of the target at most pitch +0x14 and this
+  float third_target_off_heading_deg = 50.0f;  // seen from the ball, off the side's heading at most
+  float third_target_ahead_slack_m = 10.0f;    // of the test against the ball; the first man nearer the goal who fails ends the looking
+  float third_target_off_facing_deg = 60.0f;   // off the passer's facing at most
+  float third_not_slack_m = 0.0f;              // 0x140A4C9A0 must answer no with this ...
+  float third_yet_slack_m = -6.5f;             // ... and yes with this
+  float third_lane_cone_deg = 110.0f;          // 0x140A4E720 for the passer, toward the target: must answer no
+  float third_lane_length_m = 5.0f;
+  float third_opponent_near_m2 = 625.0f;       // opponents this near the target are asked whether they cut the pass
+  float third_opponent_off_line_deg = 90.0f;
+  float third_pass_speed = 22.22222328186035f; // handed to 0x14069CD40 (80 km/h in m/s); an answer from 0 up means he cuts it
+  // Then the third man, near the target.
+  float third_man_across_when_inside_m = 1.5f; // nearer the ball across than the target: at most this far from the target across
+  float third_man_across_m = 15.0f;
+  float third_man_behind_slack_m = -8.0f;      // of the test against the target
+  float third_man_along_m = 22.0f;
+  float third_man_off_heading_deg = 42.0f;     // seen from him to the target (0x140439FE0)
+  float third_man_apart_m2 = 900.0f;           // 0x14044E020
+  int third_man_least_role = 4, third_man_most_role = 6;
+  // And his spot, among those the analysis holds.
+  int third_spot_rating = 3;                   // 0x140A510F0 of the other side must give this
+  int third_spot_rating_kind = 5;
+  float third_spot_across_m = 10.0f;
+  float third_spot_ahead_slack_m = 6.0f;
+  float third_spot_off_heading_deg = 38.0f;
+  float third_spot_apart_m2 = 289.0f;
+  float third_way_cone_deg = 50.0f;            // 0x140A4E720 for him along the heading: must answer no
+  float third_way_length_m = 15.0f;
+  float third_way_extra = 2.5f;
 };
 
 }  // namespace pes::second_line_search
