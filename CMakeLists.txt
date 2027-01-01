@@ -229,6 +229,8 @@ if(_pes_frame_layer)
       src/pes/second_line_search/ready_adapter.cpp
       src/pes/second_line_search/crossing.cpp
       src/pes/second_line_search/crossing_adapter.cpp
+      src/pes/second_line_search/wide_spot.cpp
+      src/pes/second_line_search/wide_spot_adapter.cpp
       src/pes/second_line_search/set_up.cpp
       src/pes/second_line_search/wide.cpp
       src/pes/second_line_search/pes_adapter.cpp
