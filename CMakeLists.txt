@@ -254,6 +254,8 @@ if(_pes_frame_layer)
       src/pes/men_by_distance/pes_adapter.cpp
       src/pes/keeper_claim/claim.cpp
       src/pes/keeper_claim/pes_adapter.cpp
+      src/pes/point_race/race.cpp
+      src/pes/point_race/pes_adapter.cpp
       src/pes/keeper_rush/rush.cpp
       src/pes/keeper_rush/pes_adapter.cpp
       src/pes/defender_press/press.cpp
