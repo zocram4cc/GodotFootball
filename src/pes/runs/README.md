@@ -2,7 +2,7 @@
 
 Every other logic frame, for each team in turn, PES's run manager (`0x140525530`, called by the team's tick) stops the runs that are over and lets
 each kind of run pick its men. This module is that manager and the limits it builds (`0x140600E40`), written by hand. The kinds of run themselves
-(overlap, the space runs, line break, diagonal run, ...) are still translated: each is an object in the manager with a table of functions, and the
+(overlap, post play, diagonal run, ...) are still translated: each is an object in the manager with a table of functions, and the
 manager calls them as PES does.
 
 ## The rules
@@ -22,6 +22,8 @@ manager calls them as PES does.
   who has pulled away.
 - **Stopping**: each kind, for the men doing it: off the pitch or steered by hand, he stops; else the kind's own test (`+0x18`) says whether he goes
   on. A man whose role keeps him (`+0xB774` = `0x22`) is left alone.
+- **Line break and pulling away never happen.** Their objects answer "who may" with `0x140421F40` (nobody) and nothing else puts a man on `0x20` or
+  `0x2F` ([the proof](../../../docs/atlas/selectorVision.md#why-two-of-them-do-nothing)). Their limits are built like the others and used by nobody.
 - **Picking**: each kind in the order PES registers them (overlap, chance, counter, second line, line break, diagonal, ...), with its limit; who
   comes first has the first choice.
 
