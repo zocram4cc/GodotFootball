@@ -149,6 +149,9 @@ if(_pes_frame_layer)
       src/pes/asked/pes_adapter.cpp
       src/pes/asked_more/pes_adapter.cpp
       src/pes/asked_rest/pes_adapter.cpp
+      src/pes/asked_of_men/pes_adapter.cpp
+      src/pes/event_records/pes_adapter.cpp
+      src/pes/order_traits/pes_adapter.cpp
       src/pes/small_records/pes_adapter.cpp
       src/pes/dribble_target/pes_adapter.cpp
       src/pes/kept_thoughts/pes_adapter.cpp

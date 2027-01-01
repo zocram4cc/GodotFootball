@@ -114,11 +114,11 @@ void SpeedClassOfClipAt(PesState& s) {
   const float speed = ClipAt(clips, uint8_t(s.gpr[RDX])).speed;
   s.gpr[RAX] = speed > kRuns ? 4 : speed > kJogs ? 3 : speed > kWalks ? 2 : speed > kStands ? 1 : 0;
 }
-// (the clips, a motion's info)
+// (the clips, the order he carries out)
 void SetKindOfClip(PesState& s) {
-  const uint64_t clips = s.gpr[RCX], info = s.gpr[RDX];
+  const uint64_t clips = s.gpr[RCX], order = s.gpr[RDX];
   const int now = At<uint8_t>(clips + kClipNow);
-  const int kind = CallFromPesFrame<bool>(s, pes_fn_140A6E150, info) ? 0 : CallFromPesFrame<bool>(s, pes_fn_140A6E540, info) ? 2 : 1;
+  const int kind = CallFromPesFrame<bool>(s, pes_fn_140A6E150, order) ? 0 : CallFromPesFrame<bool>(s, pes_fn_140A6E540, order) ? 2 : 1;
   ClipAt(clips, now).kind = kind;
 }
 // (the clips, -, a speed)
