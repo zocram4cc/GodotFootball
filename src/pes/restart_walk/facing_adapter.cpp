@@ -28,7 +28,7 @@ constexpr int kHalted = 7;
 constexpr float kMost_deg = 80.0f;  // what 0x1408BC8B0 holds the kick-off taker's look to
 
 void Facing(PesState& s, uint64_t out, uint64_t man_at, uint64_t direction_at, uint64_t stands) {
-  const uint64_t kick = s.gpr[RSP] + 0x28;  // the fifth argument: a pointer to the kick's bearing
+  const uint64_t kick = s.gpr[RSP] + 0x30;  // the sixth argument: a pointer to the kick's bearing
   s.gpr[RSP] -= 0x38;
   const uint64_t tmp = s.gpr[RSP] + 0x40, point = s.gpr[RSP] + 0x20;
   At<uint32_t>(out) = 0;
