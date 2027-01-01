@@ -50,10 +50,12 @@ class PesFrame {
 
 // One search for one man: what it looks at first, and the questions both searches ask about each lane.
 class Search {
- protected:
+ public:
   Search(PesState& s, uint64_t match_ai, uint32_t player)
       : s_(s), match_ai_(match_ai), player_(player), side_(int32_t(player) > 10 && int32_t(player) < kPlayers),
         slot_(player < uint32_t(kPlayers) ? player % kTeamSize : 0) {}
+
+ protected:
 
   template <typename R = void, typename... A>
   R Ask(void (*f)(PesState&), A... a) {
