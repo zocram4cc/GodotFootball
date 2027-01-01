@@ -1,5 +1,6 @@
 // 0x140A78700: a library merge, no decision of a player: two runs of pairs, each ascending by the float in the second half, into a
 // list; of equals the first run's goes first.
+#include <cstddef>
 #include <cstdint>
 
 #include "../carrier_memory.hpp"
@@ -41,6 +42,10 @@ void Rest(PesState& s, Appender& to, uint64_t first, uint64_t last) {
   if (result.buffer != 0) CallFromPesFrame(s, pes_fn_140227930, result.buffer);
 }
 
+// For the check: the list appended to, and how much both runs together are (all that can be appended to it).
+uint64_t ListOf(PesState& s) { return At<uint64_t>(s.rd(s.gpr[4] + 0x30, 8) + offsetof(Appender, list)); }
+uint64_t BothRuns(PesState& s) { return (s.gpr[8] - s.gpr[2]) + (s.rd(s.gpr[4] + 0x28, 8) - s.gpr[9]); }
+
 // (out, first, last, second first, second last, appender, ., whether the second run's rest is left out) -> out
 void Merge(PesState& s) {
   enum Register { RAX = 0, RCX = 1, RDX = 2, RSP = 4, R8 = 8, R9 = 9 };
@@ -69,4 +74,4 @@ void Merge(PesState& s) {
 
 }  // namespace
 
-PES_REPLACE_ANSWERS(140A78700, Merge, 8, {s.gpr[1], 40})
+PES_REPLACE_ANSWERS(140A78700, Merge, 8, {s.gpr[1], sizeof(Appender)}, {ListOf(s) + kListEnd, 16}, {At<uint64_t>(ListOf(s) + kListEnd), BothRuns(s)})
