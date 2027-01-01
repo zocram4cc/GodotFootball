@@ -318,6 +318,7 @@ if(_pes_frame_layer)
        src/pes/trap_target/target.cpp src/pes/trap_target/pes_adapter.cpp
        src/pes/ball_at_action_end/pes_adapter.cpp
        src/pes/blank_record/pes_adapter.cpp
+       src/pes/first_touch_turn/pes_adapter.cpp
        src/pes/ball_owner/owner.cpp src/pes/ball_owner/pes_adapter.cpp
        src/pes/trap_permission/permission.cpp src/pes/trap_permission/pes_adapter.cpp)
   set_source_files_properties(${_pes_by_hand} ${_pes_by_hand_unproven} PROPERTIES COMPILE_OPTIONS -ffp-contract=off)
