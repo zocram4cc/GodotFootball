@@ -44,6 +44,7 @@ constexpr uint64_t kTeamManPlace = 0x26C, kTeamManKind = 0x28C, kTeamManStride =
 constexpr uint64_t kTeamNotedMan = 0xB8D4, kTeamNotedAcross = 0xB8E4, kTeamNoted = 0xB8E8;  // OPEN what is noted
 constexpr uint64_t kAnalysisOfMatchAi = 0x18, kAnalysisLanes = 0x25378, kAnalysisUnknown24D20 = 0x24D20;  // OPEN the second
 constexpr uint64_t kMatchAiEvents = 0xE0;
+constexpr uint64_t kTeamManStates = 0x4C00;  // a second state a man (OPEN), not the one of what he is doing
 constexpr int32_t kChanceState = 30;
 constexpr uint32_t kAreaBox = 0x800;  // INF: bit 11 of the field's areas at a place, for a side's way of play
 constexpr int kTeam = 11, kMen = 22;
@@ -123,7 +124,7 @@ class BoxRunner {
       : s_(s), c_(c), player_(player), analysis_(At<uint64_t>(c.match_ai + kAnalysisOfMatchAi)) {}
 
   bool Goes() {
-    if (At<int32_t>(c_.team + kTeamStates + 4 * uint64_t(NumberInTeam(player_) < uint32_t(kTeam) ? NumberInTeam(player_) : 0)) < kNumbers.state_at_least)
+    if (At<int32_t>(c_.team + kTeamManStates + 4 * uint64_t(NumberInTeam(player_))) < kNumbers.state_at_least)
       return false;
     const uint64_t orders = Ask<uint64_t>(pes_fn_140A489D0, Main(), c_.side);
     if (Ask<bool>(pes_fn_140A64030, player_, 13, orders, c_.team)) return false;
