@@ -247,6 +247,8 @@ if(_pes_frame_layer)
       src/pes/two_deepest/two.cpp
       src/pes/object_tick/pes_adapter.cpp
       src/pes/object_tick/tick.cpp
+      src/pes/ball_man/ball_man.cpp
+      src/pes/ball_man/pes_adapter.cpp
       src/pes/stop_list/ahead.cpp
       src/pes/stop_list/another.cpp
       src/pes/stop_list/cross.cpp
