@@ -281,6 +281,8 @@ if(_pes_frame_layer)
       src/pes/run_point/pes_adapter.cpp
       src/pes/kick_order/order.cpp
       src/pes/kick_order/pes_adapter.cpp
+      src/pes/area_ball/ball.cpp
+      src/pes/area_ball/pes_adapter.cpp
       src/pes/marking_needs/pes_adapter.cpp
       src/pes/mark_place/place.cpp
       src/pes/mark_place/choose.cpp
