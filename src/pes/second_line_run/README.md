@@ -1,7 +1,7 @@
 # The second-line run
 
 PES's late run by a midfielder coming from behind the front men (action `0x1D`), one of the runs the [manager](../runs/README.md) offers. Written by hand
-but for the searches it asks: four particular cases, the set-up whose whole side runs, and where a man can get to.
+but for where a man can get to (`0x1405A3080`); the searches it asks for particular cases are [second_line_search](../second_line_search/README.md).
 
 ## Who may make one (`0x14060EBF0`)
 

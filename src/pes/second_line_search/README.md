@@ -1,0 +1,4 @@
+# The second-line run's searches, and whether a spot is free
+
+UNPROVEN: not built, not compared. `0x14060F9F0` `set_up`, `0x140611140` `beyond`, `0x14060FE20` `third_man`, `0x140610A30` `across`, `0x1406121E0` `wide`, `0x1405A3080` `room`.
+Asked by the [second-line run](../second_line_run/README.md); the numbers are in `numbers.hpp` and `room_numbers.hpp`.
