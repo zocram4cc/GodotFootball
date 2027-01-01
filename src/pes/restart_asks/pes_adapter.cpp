@@ -44,7 +44,7 @@ bool Answers(PesState& s, uint64_t asker) {
   if (stage == 4) {
     const int32_t sort = At<int32_t>(game + 0x1554);
     if (sort == 2) return Sign(At<float>(game + 0x1564)) == Sign(At<float>(body + 0x564));
-    if (sort == 5 || sort == 6) return Sign(At<float>(game + 0x155C)) == Sign(At<float>(body + 0x55C));
+    if (sort == 3 || sort == 4) return Sign(At<float>(game + 0x155C)) == Sign(At<float>(body + 0x55C));
     return false;
   }
   if (stage == 5) return asked(At<int32_t>(game + 0x1588) == 1);
