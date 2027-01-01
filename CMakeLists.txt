@@ -173,6 +173,7 @@ if(_pes_frame_layer)
       src/pes/get_rid_of_it/pes_adapter.cpp
       src/pes/throw_in_mate/pes_adapter.cpp
       src/pes/cross_run_how/pes_adapter.cpp
+      src/pes/in_the_carriers_mind/pes_adapter.cpp
       src/pes/carrier_keeper_pass/pes_adapter.cpp
       src/pes/carrier_keeper_carry/pes_adapter.cpp
       src/pes/carrier_cross/pes_adapter.cpp
