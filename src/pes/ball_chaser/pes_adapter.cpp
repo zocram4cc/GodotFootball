@@ -21,7 +21,7 @@ constexpr uint64_t kRanking = 149260, kChaserSets = 38129 * 4, kManSets = 0x253C
 
 struct ChaserInPes : Questions {
   PesState& s;
-  const uint64_t teams;
+  const uint64_t teams;  // the caller's object: the analysis is at +0x18 of what its first pointer leads to
   const int32_t side;
   uint64_t match = 0, team = 0;
   ChaserInPes(PesState& state, uint64_t t, int32_t sd) : s(state), teams(t), side(sd) {
@@ -29,7 +29,7 @@ struct ChaserInPes : Questions {
     team = pes::CallFromPesFrame<uint64_t>(s, pes_fn_140A48A30, Data(), side);
   }
   uint64_t Data() { return s.rd(kData, 8); }
-  uint64_t Analysis() { return At<uint64_t>(teams + kTeamsAnalysis); }
+  uint64_t Analysis() { return At<uint64_t>(At<uint64_t>(teams) + kTeamsAnalysis); }
   static uint32_t SideOf(uint32_t man) { return int32_t(man) >= 11 ? 1u : 0u; }
   uint32_t TeamChaser() override { return At<uint32_t>(team + kTeamChaser); }
   bool ChaserInSet(int set, uint32_t man) override {
