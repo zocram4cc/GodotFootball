@@ -167,6 +167,7 @@ if(_pes_frame_layer)
       src/pes/zone_ahead_of_man/pes_adapter.cpp
       src/pes/may_go_there/pes_adapter.cpp
       src/pes/open_lanes/pes_adapter.cpp
+      src/pes/way_to_target/pes_adapter.cpp
       src/pes/carrier_keeper_clear/pes_adapter.cpp
       src/pes/carrier_keeper_short/pes_adapter.cpp
       src/pes/carrier_keeper_pass/pes_adapter.cpp
