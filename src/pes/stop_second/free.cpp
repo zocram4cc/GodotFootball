@@ -26,9 +26,8 @@ bool ManOnTheBallIsFree(Match& match, const Vec3& place) {
   const uint32_t carrier = match.SidesManOnTheBall(side);
   if (carrier >= kPlayers) return false;
   const float body = match.Facing(carrier);
-  if (AngleBetween(body, match.BearingFromBall(place)) > kNumbers.free_most_turned_deg) return false;
-  // man is one of the 22 here: PES's answer for a number past them is yes
-  return man >= kPlayers || match.ForwardRank(man) <= kNumbers.free_last_forward_rank;
+  if (Apart(body, match.BearingFromBall(place)) > kNumbers.free_most_turned_deg) return false;
+  return match.ForwardRank(man) <= kNumbers.free_last_forward_rank;
 }
 
 }  // namespace pes::stop_second

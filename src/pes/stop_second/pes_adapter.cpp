@@ -55,7 +55,8 @@ class Asked : public pes::stop_second::Match {
   }
   float BoxLine() override { return At<float>(At<uint64_t>(pes::touch::Main() + pes::touch::kMainField) + kFieldBoxLine); }
   uint8_t ForwardRank(uint32_t player) override {
-    return At<uint8_t>(Ask<uint64_t>(pes_fn_140A714E0, analysis_, ForwardByte()) + kForwardRanks + player);
+    const uint64_t ranking = Ask<uint64_t>(pes_fn_140A714E0, analysis_, ForwardByte());
+    return player < pes::stop_second::kPlayers ? At<uint8_t>(ranking + kForwardRanks + player) : 0;
   }
   float BearingBetween(uint32_t from, uint32_t to) override { return Ask<float>(pes_fn_140439FE0, analysis_, from, to); }
   float Atan2(float along_x, float along_z) override { return Ask<float>(pes_fn_140A92D40, along_x, along_z); }
@@ -76,6 +77,19 @@ class Asked : public pes::stop_second::Match {
   }
   bool OpponentInCone(uint32_t of, float bearing, float cone_deg, float reach_m, uint8_t flag) override {
     return Ask<bool>(pes_fn_140A4E720, teams_, of, bearing, cone_deg, reach_m, uint8_t{0}, flag, 0.0f);
+  }
+  Vec3 Place() override {
+    Ask<void>(pes_fn_140596C30, Slot(kPlaceAt), teams_, man_);
+    return At<Vec3>(Slot(kPlaceAt));
+  }
+  float SquaredDistance(uint32_t from, uint32_t to) override {
+    const pes::touch::Ranking& nearest =
+        At<pes::touch::Ranking>(analysis_ + pes::touch::kAnalysisDistances + (from < pes::stop_second::kPlayers ? from * pes::touch::kDistancesBytes : 0));
+    return (&nearest.men[0][0])[nearest.place[to] + (to < pes::stop_second::kTeamSize ? 0 : pes::stop_second::kTeamSize)].value;
+  }
+  float BearingOfMen(uint32_t from, uint32_t to) override {
+    const uint64_t a = AddressOf(Body(from).at);
+    return Ask<float>(pes_fn_140439EF0, a, AddressOf(Body(to).at));
   }
   Vec3 AdjustedPlace() override {
     Ask<void>(pes_fn_140596C30, Slot(kPlaceAt), teams_, man_);
@@ -128,3 +142,4 @@ PES_REPLACE_ANSWERS(140694D10, Run<pes::stop_second::RunningBesideTheBall>, 1)
 PES_REPLACE_ANSWERS(14068DBA0, Run<pes::stop_second::BallTurnedAwayBehindHim>, 1)
 PES_REPLACE_ANSWERS(14068E300, Run<pes::stop_second::ManOnTheBallTurnsBack>, 1)
 PES_REPLACE_ANSWERS(1405A4F40, RunAt<pes::stop_second::ManOnTheBallIsFree>, 1)
+PES_REPLACE_ANSWERS(14068DE30, Run<pes::stop_second::TheyGoDifferentWays>, 1)

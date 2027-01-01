@@ -41,6 +41,14 @@ struct Numbers {
   float free_most_place2_m2 = 1764.0f;    // squared: the ball to the place
   float free_most_turned_deg = 155.0f;    // the man on the ball's body off the place
   int free_last_forward_rank = 3;         // one of the four furthest forward
+
+  // They go different ways (0x14068DE30).
+  float ways_least_away2_m2 = 144.0f;     // squared: the two men
+  float ways_most_off_side_deg = 65.0f;   // his place off straight across, and the other's course and kick off the other way
+  float ways_past_m = 3.0f;               // he is this far past the man on the ball along the pitch
+  float ways_offside_m = -4.0f;
+  float ways_least_him_off_deg = 85.0f;   // the bearing to him off the other way
+  float ways_not_facing_deg = 95.0f;      // the man on the ball's body off the place
 };
 
 inline constexpr Numbers kNumbers{};

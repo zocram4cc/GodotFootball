@@ -14,7 +14,7 @@ bool RunningBesideTheBall(Match& match) {
   const Vec3 him = match.Position(man), other = match.Position(carrier);
   if (std::abs(him.x - other.x) > kNumbers.beside_most_ahead_m) return false;
   const float heading = match.Heading();
-  const float off = AngleBetween(heading, match.BearingBetween(carrier, man));
+  const float off = Apart(heading, match.BearingBetween(carrier, man));
   if (kNumbers.beside_least_deg > off || off > kNumbers.beside_most_deg) return false;
   const float towards_his_side = him.z <= other.z ? 180.0f : 0.0f;
   if (match.OpponentInCone(carrier, towards_his_side, kNumbers.beside_cone_deg, kNumbers.beside_cone_m)) return false;

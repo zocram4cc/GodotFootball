@@ -2,6 +2,8 @@
 #pragma once
 #include <cstdint>
 
+#include <cmath>
+
 #include "../angles.hpp"
 #include "../ball_flight/pes_memory.hpp"
 #include "../vectors.hpp"
@@ -11,6 +13,13 @@ namespace pes::stop_second {
 using ball_flight::Vec3;
 
 inline constexpr uint32_t kPlayers = 22, kTeamSize = 11;  // a man's number from 22 on: nobody
+
+// Degrees between two bearings, either way (0x14043A0A0 with its sign dropped).
+inline float Apart(float a, float b) { return std::abs(TurnFromTo(a, b)); }
+
+// The bearing from one place to another as PES works it out from its arctangent, [0, 360); 0 when they are the same.
+class Match;
+float TurnedBearing(Match& match, const Vec3& from, const Vec3& to);
 
 class Match {
  public:
@@ -42,6 +51,9 @@ class Match {
   virtual float BoxLine() = 0;                  // from halfway
   virtual float BearingFromBall(const Vec3& to) = 0;
   virtual uint8_t ForwardRank(uint32_t player) = 0;  // his place among the men ordered by how far forward they are
+  virtual Vec3 Place() = 0;                     // where PES puts him for the ball, 0x140596C30
+  virtual float SquaredDistance(uint32_t from, uint32_t to) = 0;  // as from's list by distance has it
+  virtual float BearingOfMen(uint32_t from, uint32_t to) = 0;     // from where the one stands to the other
   virtual Vec3 AdjustedPlace() = 0;             // finds his place, then PES's adjustment of it
 };
 

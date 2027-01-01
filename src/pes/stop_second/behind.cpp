@@ -17,12 +17,12 @@ bool BallTurnedAwayBehindHim(Match& match) {
   const float body = match.Facing(carrier);
   const float heading = match.Heading();
   const float to_him = match.BearingFromBall(match.Position(man));
-  const float kick_off = AngleBetween(kick, to_him), body_off = AngleBetween(body, to_him);
+  const float kick_off = Apart(kick, to_him), body_off = Apart(body, to_him);
   const float turned = kick_off < body_off ? kick_off : body_off;
   if (!(kNumbers.behind_gone_deg > turned)) return true;
   const bool plays_forward =
-      kNumbers.behind_forward_deg > AngleBetween(kick, heading) || kNumbers.behind_forward_deg > AngleBetween(body, heading);
-  if (plays_forward && kNumbers.behind_ahead_of_ball_deg > AngleBetween(to_him, heading)) return false;
+      kNumbers.behind_forward_deg > Apart(kick, heading) || kNumbers.behind_forward_deg > Apart(body, heading);
+  if (plays_forward && kNumbers.behind_ahead_of_ball_deg > Apart(to_him, heading)) return false;
   return !(kNumbers.behind_turned_deg > turned);
 }
 

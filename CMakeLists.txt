@@ -229,7 +229,9 @@ if(_pes_frame_layer)
       src/pes/stop_second/behind.cpp
       src/pes/stop_second/beside.cpp
       src/pes/stop_second/pes_adapter.cpp
+      src/pes/stop_second/turned_bearing.cpp
       src/pes/stop_second/turns_back.cpp
+      src/pes/stop_second/ways.cpp
       src/pes/stop_list/ahead.cpp
       src/pes/stop_list/another.cpp
       src/pes/stop_list/cross.cpp
