@@ -265,6 +265,8 @@ if(_pes_frame_layer)
       src/pes/open_spot/pes_adapter.cpp
       src/pes/on_their_line/run.cpp
       src/pes/on_their_line/pes_adapter.cpp
+      src/pes/dangerous_middle/middle.cpp
+      src/pes/dangerous_middle/pes_adapter.cpp
       src/pes/keeper_rush/rush.cpp
       src/pes/keeper_rush/pes_adapter.cpp
       src/pes/defender_press/press.cpp
