@@ -218,6 +218,7 @@ if(_pes_frame_layer)
       src/pes/goal_line_reach/pes_adapter.cpp
       src/pes/box_arrival/pes_adapter.cpp
       src/pes/pass_scores/pes_adapter.cpp
+      src/pes/level_lean/pes_adapter.cpp
       src/pes/chance_who/pes_adapter.cpp
       src/pes/counter_named/pes_adapter.cpp
       src/pes/counter_run/pes_adapter.cpp
