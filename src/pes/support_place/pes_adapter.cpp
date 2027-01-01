@@ -5,6 +5,7 @@
 #include "../team_shape.hpp"
 #include "air_target.hpp"
 #include "cross_striker.hpp"
+#include "over_his_reach.hpp"
 #include "numbers.hpp"
 #include "support_place.hpp"
 
@@ -13,7 +14,8 @@
   X(140A48910) X(140A48A10) X(140A48A30) X(141E532D0) X(140A6C6D0) X(140A92D40) X(140A627E0) X(140A50250) X(140439E50) X(14063C910) X(140474C40) X(14043A0A0) \
   X(1405DFC70) X(1405DFE40) X(140A489D0) \
   X(140A64030) X(140A61E00) \
-  X(140A900E0)
+  X(140A900E0) X(140A489F0) X(14124DAD0) X(140A6CF70) \
+  X(141E532E0)
 #define DECLARE(va) void pes_fn_##va(PesState& s);
 PES_FUNCTIONS(DECLARE)
 #undef DECLARE
@@ -235,6 +237,23 @@ void MarkingLinesCross(PesState& s) {
   s.gpr[RAX] = (s.gpr[RAX] & ~uint64_t{0xFF}) | uint64_t(cross);
 }
 
+// (the asker, +4 his number): al. keeper_rush asks it of itself before trusting the opponent's time.
+void BallOverHim(PesState& s) {
+  const uint32_t man = At<uint32_t>(s.gpr[RCX] + 4);
+  constexpr uint64_t kMainBallObject = 0x40, kHeightByte = 0x31;
+  const Frame frame(s, 0x48);
+  const uint64_t main = Main();
+  const uint64_t ball = At<uint64_t>(main + kMainBallObject);
+  const uint64_t info = CallFromPesFrame<uint64_t>(s, pes_fn_140A489F0, main, man);
+  const uint64_t self = CallFromPesFrame<uint64_t>(s, pes_fn_14124DAD0, info);
+  const float reach = place::ReachHeightMetres(At<uint8_t>(self + kHeightByte));
+  CallFromPesFrame<float>(s, pes_fn_141E532D0);  // dropped
+  const bool over = place::BallGoesOver(
+      reach, [&](uint8_t ahead) { return At<float>(CallFromPesFrame<uint64_t>(s, pes_fn_140A6CF70, ball, uint32_t{ahead}) + 4); },
+      [&] { return CallFromPesFrame<uint32_t>(s, pes_fn_141E532E0) / 6; }, [&] { return CallFromPesFrame<float>(s, pes_fn_141E532D0); });
+  s.gpr[RAX] = (s.gpr[RAX] & ~uint64_t{0xFF}) | uint64_t(over);
+}
+
 }  // namespace
 
 PES_REPLACE_ANSWERS_A_FLOAT(140A716C0, ReadMap)
@@ -245,3 +264,4 @@ PES_REPLACE_ANSWERS(140698950, InZone, 1)
 PES_REPLACE_ANSWERS(1405A5FF0, StrikerForTheCross, 1)
 PES_REPLACE_ANSWERS(14061B590, AirTarget, 1)
 PES_REPLACE_ANSWERS(14052A080, MarkingLinesCross, 1)
+PES_REPLACE_ANSWERS(1405082D0, BallOverHim, 1)
