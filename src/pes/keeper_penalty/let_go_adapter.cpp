@@ -89,11 +89,11 @@ class Keeper {
     return CallFromPesFrame<float>(s_, pes_fn_14042D470, a_frame);
   }
   float Atan2(float x, float z) { return CallFromPesFrame<float>(s_, pes_fn_140A92D40, x, z); }
-  uint8_t Ability() {
+  uint8_t Height() {
     const uint64_t record = CallFromPesFrame<uint64_t>(s_, pes_fn_140A489F0, Main(), me_);
     return At<uint8_t>(CallFromPesFrame<uint64_t>(s_, pes_fn_14124DAD0, record) + 0x31);
   }
-  float Scaled(float ability) { return CallFromPesFrame<float>(s_, pes_fn_140A6D400, 11, ability); }
+  float Scaled(float tallness) { return CallFromPesFrame<float>(s_, pes_fn_140A6D400, 11, tallness); }
   float AngleOffTheGoal() {
     const float into = CallFromPesFrame<float>(s_, pes_fn_140A71540, analysis_, uint32_t(uint8_t(0 - end_)));
     const uint64_t flight = CallFromPesFrame<uint64_t>(s_, pes_fn_140A57710, Ball());

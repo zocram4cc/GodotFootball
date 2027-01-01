@@ -13,7 +13,7 @@ inline constexpr uint32_t kTeam = 11, kEveryone = 22;
 
 // --- the mate of a long ball (0x142128A20) ---
 // Of those who pass PES's tests: the first, then whoever is more than 10 m higher up than the choice, or about as high and
-// clearly better in one attribute.
+// clearly taller.
 template <class He>
 uint32_t LongBallMate(He& he, const LongBallNumbers& n, bool also_the_second_test) {
   uint32_t best = kNobody;

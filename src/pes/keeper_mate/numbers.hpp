@@ -37,9 +37,9 @@ struct LongNumbers {
   float across = 0.25f;            // of twice the field's size at +4: how far across from him the mate may be
   float wide_slack = 3.f;          // m beyond the field's width at +0x14 from which he counts as out wide
   float higher = 5.f;              // m further up: a later mate replaces the choice
-  float level = 10.f;              // m: nearer than this in depth, the better attribute decides
-  int attribute = 49;              // of the player's list (OPEN its name)
-  int attribute_better = 5;        // and by more than so many points
+  float level = 10.f;              // m: nearer than this in depth, the height decides
+  int attribute = 49;              // of the player's list: his height in cm
+  int attribute_better = 5;        // taller by more than so many cm
 };
 
 }  // namespace pes::keeper_mate

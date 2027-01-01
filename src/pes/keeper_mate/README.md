@@ -14,11 +14,11 @@ has an open line to his feet. A mate with playing style 8 is taken at once, wher
 every later mate with the first and keeps the first whatever comes out: "the best option" does not exist.
 
 **Long pass.** Only mates 35 m or more away, within 80 degrees of the attack, with a clear lane. The first one is the choice;
-a later one replaces him by being more than 5 m higher up, or, within 10 m, by having more than 5 points more of one
-attribute. The team's named man (`+0x4B44`) is taken at once. No ball goes from one wing to the other. An urgent pass drops
+a later one replaces him by being more than 5 m higher up, or, within 10 m, by being more than 5 cm taller.
+The team's named man (`+0x4B44`) is taken at once. No ball goes from one wing to the other. An urgent pass drops
 the checks of where the mate stands. PES also asks for "more than 10 m higher" after "more than 5 m higher": never true.
 
-Open: the name of playing style 8, of attribute 49, of tactic toggle 2 and of the team's named man.
+Open: the name of playing style 8, of tactic toggle 2 and of the team's named man.
 
 ## Proof
 

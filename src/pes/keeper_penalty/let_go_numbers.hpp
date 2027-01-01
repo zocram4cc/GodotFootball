@@ -27,8 +27,8 @@ struct LetGoNumbers {
   float close_m = 2.85f;             // m: it passes close
   float close_later_s = 0.37f;       // s; from then on
   float close_later_m = 3.3f;        // m counts as close
-  float near_him_m = 2.5f;           // m: near enough that his ability decides
-  float clear_of_him = 1.55f;        // m of sideways room for each unit of the scaled ability
+  float near_him_m = 2.5f;           // m: near enough that his height decides
+  float clear_of_him = 1.55f;        // m of sideways room for 180 cm of his height
   float over_the_bar_m = 0.2f;       // m above the bar
   float across_from_deg = 60.f;      // a flight this far off straight out of his end widens the round for opponents
   float across_full_deg = 90.f;

@@ -112,7 +112,7 @@ bool IsOpenFromOutWide(He& he, const LongNumbers& n, uint32_t mate) {
 }
 
 // The first who passes every test, then whoever is more than 5 m higher up than the choice, or about as high and clearly
-// better in one attribute. The team's named man is taken at once. An urgent pass asks nothing about where he stands.
+// taller. The team's named man is taken at once. An urgent pass asks nothing about where he stands.
 template <class He>
 uint32_t LongPassMate(He& he, const LongNumbers& n, bool urgent) {
   he.NoteTheThought();

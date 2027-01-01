@@ -87,9 +87,9 @@ bool LetsItGo(He& he, const LetGoNumbers& n, bool late, uint8_t frames) {
       if (!(i < he.Seconds(n.close_later_s)) && n.close_later_m > apart) close = true;
       // A ball that passes near him below the bar: he has to be clear of it, sideways and in height.
       if (n.near_him_m > apart && margin + he.BarHeight() > ball.y) {
-        const float ability = float(he.Ability()) * 0.01f * 100.f / 180.f;
-        const float height = he.Scaled(ability);
-        if (!(apart > ability * n.clear_of_him)) return false;
+        const float tallness = float(he.Height()) * 0.01f * 100.f / 180.f;
+        const float height = he.Scaled(tallness);
+        if (!(apart > tallness * n.clear_of_him)) return false;
         if (!(ball.y > height)) return false;
       }
     }

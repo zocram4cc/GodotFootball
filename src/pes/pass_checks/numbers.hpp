@@ -7,9 +7,9 @@ namespace pes::pass_checks {
 
 struct LongBallNumbers {
   float higher = 10.f;       // m further up: a later mate replaces the choice
-  float level = 10.f;        // m: nearer than this in depth, the better attribute decides
-  int attribute = 49;        // of the player's list (OPEN its name)
-  int attribute_better = 5;  // and by more than so many points
+  float level = 10.f;        // m: nearer than this in depth, the height decides
+  int attribute = 49;        // of the player's list: his height in cm
+  int attribute_better = 5;  // taller by more than so many cm
 };
 
 struct HowNumbers {
