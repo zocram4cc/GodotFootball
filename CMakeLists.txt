@@ -149,6 +149,8 @@ if(_pes_frame_layer)
       src/pes/run_for_place/pes_adapter.cpp
       src/pes/gap_pass/gap.cpp
       src/pes/gap_pass/pes_adapter.cpp
+      src/pes/back_to_goal/support.cpp
+      src/pes/back_to_goal/pes_adapter.cpp
       src/pes/footwork/style.cpp
       src/pes/player_skills/pes_adapter.cpp
       src/pes/cutscenes/pes_adapter.cpp
