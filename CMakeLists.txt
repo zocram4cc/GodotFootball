@@ -238,6 +238,7 @@ if(_pes_frame_layer)
       src/pes/line_depth/pes_adapter.cpp
       src/pes/sorted_merge/pes_adapter.cpp
       src/pes/small_tests/pes_adapter.cpp
+      src/pes/listed_id/pes_adapter.cpp
       src/pes/goal_get/pes_adapter.cpp
       src/pes/centering_get_stop/pes_adapter.cpp
       src/pes/centering_get_choose/pes_adapter.cpp
