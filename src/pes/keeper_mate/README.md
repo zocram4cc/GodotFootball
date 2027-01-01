@@ -22,4 +22,4 @@ Open: the name of playing style 8, of attribute 49, of tactic toggle 2 and of th
 
 ## Proof
 
-Not proven yet: see HANDOVER.md.
+UNPROVEN: not built, not compared.

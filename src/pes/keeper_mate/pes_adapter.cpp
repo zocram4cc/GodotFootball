@@ -20,6 +20,9 @@ namespace {
 using namespace pes::carrier;
 using pes::At;
 using pes::CallFromPesFrame;
+using pes::kick::kBearingLists;
+using pes::kick::kNearLists;
+using pes::kick::NearTo;
 
 enum { RAX = 0, RCX = 1, RDX = 2, RSP = 4, R8 = 8 };
 constexpr uint64_t kShortFrame = 0x308, kLongFrame = 0x1A8;  // PES's stack below its caller's: what it calls runs there
@@ -137,7 +140,7 @@ class LongKeeper : public Keeper {
     const int other = side_ < 2 ? int(side_ ^ 1) : 0;
     return At<float>(analysis_ + kAnalysisLines + (other + kAnalysisFirstLine) * kAnalysisLineBytes);
   }
-  const Vec3& At(uint32_t) const { return pes::At<Vec3>(motion_ + kMotionAt); }
+  const Vec3& Where(uint32_t) const { return pes::At<Vec3>(motion_ + kMotionAt); }
   const Vec3& Place() const { return pes::At<Vec3>(mine_ + kMotionAt); }
   float FieldSize4() const { return FieldAt(0x04); }  // OPEN which size
   float Wide() const { return FieldAt(0x14); }        // OPEN which line

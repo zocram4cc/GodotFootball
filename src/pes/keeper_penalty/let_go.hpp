@@ -117,14 +117,14 @@ bool LetsItGo(He& he, const LetGoNumbers& n, bool late, uint8_t frames) {
     if (std::fabs(he.ActionTurn()) > n.action_turn_deg) return false;
 
     if (back) {
-      const float his = he.HisReading();
-      if (he.PostAcross() - n.ball_across >= wide && he.BarHeight() - n.ball_across >= high && speed > n.back_fast_kmh && his > n.back_reading)
+      const float his = he.HisSpeed();
+      if (he.PostAcross() - n.ball_across >= wide && he.BarHeight() - n.ball_across >= high && speed > n.back_fast_kmh && his > n.back_running_kmh)
         return true;
       const float outside = he.PostAcross() + n.ball_across;
       if (!(wide >= outside)) return false;
       if (!(std::fabs(he.Place().z) >= outside)) return false;
       if (!(n.back_near_m > std::fabs(he.Place().z - crossing.z))) return false;
-      return his > n.back_reading;
+      return his > n.back_running_kmh;
     }
 
     // Just past the post, fast, and out to the side of him near his line: left at once.

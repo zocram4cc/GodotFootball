@@ -90,14 +90,14 @@ inline int SideOfTheField(float z) { return 0.f > z ? -1 : 1; }
 template <class He>
 bool IsWhereTheTacticWantsHim(He& he, const LongNumbers& n, uint32_t mate) {
   const float forward = he.Forward();
-  if (he.LineOfTheOthers() * forward > forward * he.At(mate).x) return false;
-  return !(std::fabs(he.Place().z - he.At(mate).z) > (he.FieldSize4() + he.FieldSize4()) * n.across);
+  if (he.LineOfTheOthers() * forward > forward * he.Where(mate).x) return false;
+  return !(std::fabs(he.Place().z - he.Where(mate).z) > (he.FieldSize4() + he.FieldSize4()) * n.across);
 }
 
 // Two wide men have to be on the same side of the pitch: no long ball from wing to wing.
 template <class He>
 bool IsNotWingToWing(He& he, uint32_t mate) {
-  const float mine = he.Place().z, his = he.At(mate).z;
+  const float mine = he.Place().z, his = he.Where(mate).z;
   if (std::fabs(mine) <= he.Wide() || std::fabs(his) <= he.Wide()) return true;
   return SideOfTheField(mine) == SideOfTheField(his);
 }
@@ -105,10 +105,10 @@ bool IsNotWingToWing(He& he, uint32_t mate) {
 // From far out wide he plays to the same wing, or to a mate inside who is in the other half.
 template <class He>
 bool IsOpenFromOutWide(He& he, const LongNumbers& n, uint32_t mate) {
-  const float mine = he.Place().z, his = he.At(mate).z;
+  const float mine = he.Place().z, his = he.Where(mate).z;
   if (std::fabs(mine) <= he.Wide() + n.wide_slack) return true;
   if (he.Wide() <= std::fabs(his)) return SideOfTheField(his) == SideOfTheField(mine);
-  return he.Forward() * he.At(mate).x > 0.f;
+  return he.Forward() * he.Where(mate).x > 0.f;
 }
 
 // The first who passes every test, then whoever is more than 5 m higher up than the choice, or about as high and clearly
@@ -143,7 +143,7 @@ uint32_t LongPassMate(He& he, const LongNumbers& n, bool urgent) {
       continue;
     }
     const float forward = he.Forward();
-    const float higher = forward * he.At(mate).x - he.HowFarUp(best, forward);
+    const float higher = forward * he.Where(mate).x - he.HowFarUp(best, forward);
     if (higher > n.higher) {
       best = mate;
       continue;

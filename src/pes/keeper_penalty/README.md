@@ -14,9 +14,9 @@ is answered only after 0.2 s, and the dive only after 0.25 s. A person's keeper 
 watches it, nobody of either side gets there within a third of a second after it crosses, it does not hit the post, and it
 passes wide or high enough of the goal and of him.
 
-Open: what the scene's kinds and states are (5 read as "the ball is kicked", 6), the reading `0x140477130`, what PES adds
+Open: what the scene's kinds and states are (5 read as "the ball is kicked", 6), what PES adds
 above the bar (`field +0x3C`).
 
 ## Proof
 
-Not proven yet: see HANDOVER.md.
+UNPROVEN: not built, not compared.

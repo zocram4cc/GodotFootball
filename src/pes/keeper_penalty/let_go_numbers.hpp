@@ -39,7 +39,7 @@ struct LetGoNumbers {
   float ball_across = 0.43474373f;   // m, twice two balls' radius
   float action_turn_deg = 60.f;
   float back_fast_kmh = 20.f;        // back turned: this fast inside the frame's size
-  float back_reading = 16.f;         // and his reading 0x140477130 above this (OPEN what it is)
+  float back_running_kmh = 16.f;   // km/h: and he himself running faster than this (0x140477130)
   float back_near_m = 5.f;           // m along the goal line from where it crosses
   float post_band_out = 0.21737187f; // m, one ball
   float post_band_in = 1.0868593f;   // m inside the post

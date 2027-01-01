@@ -109,7 +109,7 @@ class Keeper {
     const uint64_t table = CallFromPesFrame<uint64_t>(s_, pes_fn_1406B0ED0);
     return CallFromPesFrame<float>(s_, pes_fn_1406B1C70, table, turning, 0, 0);
   }
-  float HisReading() { return CallFromPesFrame<float>(s_, pes_fn_140477130, motion_); }
+  float HisSpeed() { return CallFromPesFrame<float>(s_, pes_fn_140477130, motion_); }
   float FramesAMetre() {
     const float value = CallFromPesFrame<float>(s_, pes_fn_140A756F0, 2, 2);
     return CallFromPesFrame<float>(s_, pes_fn_14043C430, value);
