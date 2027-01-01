@@ -205,7 +205,7 @@ bool SomebodyMeetsIt(PesState& s, uint64_t teams, uint32_t man, int32_t frames, 
   if (uint32_t(frames - 2) > kPes.frames_seen) return false;
   Vec3 then = At<const Vec3>(CallFromPesFrame<uint64_t>(s, pes_fn_140A6CF70, ball, frames + 1));
   int32_t kind = kPes.height_of_the_one;
-  if (!(then.y < CallFromPesFrame<float>(s, pes_fn_140A4EB80, player, AddressOf(kind)))) return false;
+  if (then.y >= CallFromPesFrame<float>(s, pes_fn_140A4EB80, player, AddressOf(kind))) return false;  // PES goes on where either is no number
 
   float room[4];
   const uint64_t next = CallFromPesFrame<uint64_t>(s, pes_fn_140A6CF70, ball, 1);
@@ -266,7 +266,7 @@ bool IsTheEndOfHisLine(PesState& s, uint64_t self, uint64_t table, int32_t man, 
   const uint8_t place = At<uint8_t>(mine + 4);  // his number in the line
   const uint8_t men = At<uint8_t>(table + (uint64_t(int64_t(line) + 0x628 + (has_ball ? 3 : 0)) * 20));
   const uint64_t ball = At<uint64_t>(self + kTeamsAnalysis) + kAnalysisBall;
-  const auto ahead_of_the_middle = [&] { return !(float(forward) * At<float>(ball + 8) <= 0.0f); };
+  const auto ahead_of_the_middle = [&] { return float(forward) * At<float>(ball + 8) > 0.0f; };
   const bool last_by_table = place == uint32_t(men) - 1;
 
   if (!has_ball) {
