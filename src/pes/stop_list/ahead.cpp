@@ -4,14 +4,6 @@
 #include "rules.hpp"
 
 namespace pes::stop_list {
-namespace {
-
-float SignOf(float side) { return 0.0f > side ? -1.0f : 1.0f; }
-
-uint32_t Frames(Match& match, float seconds) { return uint32_t(int64_t(match.FpsAsFloat() * seconds + 0.5f)); }
-
-}  // namespace
-
 // Over when all hold. He is past the box line, no more than 2 m outside the posts, running within 32° of the team's way at 80% of 100 m in 12.9 s or
 // faster. His side's man on the ball has it within 3 m; he is 5 m or more across from the ball and within 20 m of it, no more than 1 m ahead of it;
 // the ball is no more than 2.5 m short of the penalty mark. The nearest opponent is within 70° of the team's way from him; and, unless that opponent

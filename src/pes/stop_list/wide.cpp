@@ -4,12 +4,6 @@
 #include "rules.hpp"
 
 namespace pes::stop_list {
-namespace {
-
-float SignOf(float side) { return 0.0f > side ? -1.0f : 1.0f; }
-
-}  // namespace
-
 // No unless the ball is within the goal area's width and past the box line, and he is as wide as the box or wider. Then over when he is at least
 // 17 m across from the ball, less up to 7 m the nearer he is to their goal line (from nothing at the box line to all 7 m at the penalty mark).
 bool WideOfABallInTheMiddle(Match& match) {

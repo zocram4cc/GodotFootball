@@ -1,4 +1,4 @@
-// Between PES's match and rules.hpp: twenty rules of the run stop rule's last list. Each is (the match's AI, the man) -> whether his run is over, and
+// Between PES's match and rules.hpp: thirty rules of the run stop rule's last list. Each is (the match's AI, the man) -> whether his run is over, and
 // writes nothing but its own stack. What PES answers with a function of its own is asked of that function.
 #include <cstdint>
 
@@ -12,7 +12,8 @@
   X(140A580A0) X(1405A4830) X(140A627E0) X(140A76240) X(140A76210) X(140439EF0) X(140A57800) X(140A92D40) X(140A401C0) X(141E532E0)            \
   X(141E532D0) X(140A6E340) X(140458740) X(140A6C6D0) X(1404C8DC0) X(140A58320) X(1405951B0) X(140596C30) X(140A4F720) X(140A4FEA0)            \
   X(140695110) X(140A75740) X(1405A8290) X(1406940F0) X(140643A30) X(140642810) X(140A714E0) X(140642D00) X(1406431E0)            \
-  X(140A53DA0) X(14043B8B0) X(1404C8E60) X(140A4E250) X(140507740) X(14068CB80)
+  X(140A53DA0) X(14043B8B0) X(1404C8E60) X(140A4E250) X(140507740) X(14068CB80) X(140A75720) X(14043C430) X(140A62180) X(140A63950)      \
+  X(140A489D0) X(140A64030) X(140A50250) X(1405A5FF0) X(140A4EAF0) X(14044E020) X(140A63020) X(140A8F7C0) X(140A544D0) X(14069CD40)
 #define DECLARE(va) void pes_fn_##va(PesState& s);
 PES_FUNCTIONS(DECLARE)
 #undef DECLARE
@@ -36,6 +37,9 @@ constexpr uint64_t kFieldHalfLength = 0x00, kFieldGoalHalfWidth = 0x08, kFieldGo
                    kFieldPenaltyMark = 0x20;
 constexpr uint64_t kOrderKind = 0x28C, kOrderStride = 0x40;  // of a team, by a man's number
 constexpr uint64_t kFormationPlace = 0x4B4C, kPlannedPlace = 0x46E4, kPlaceStride = 12;  // of a team, by a man's number
+constexpr uint64_t kCoachsWords = 0xB748, kOpponentFlags = 0x4C00, kOwnSoonest = 0xC060;  // of a team
+constexpr uint64_t kAnalysisLines = 0x68;                    // a whole x in metres, one a side
+constexpr uint64_t kHeadingAt = 0x90, kWayAt = 0xA0, kSpeedAt = 0xB0;
 constexpr uint64_t kMotionMove = 0x574;                      // of a man's motion: what it moves him by in a tick
 constexpr uint64_t kThinksRank = 0xB2;                       // in what 0x140A714E0 answers: each man's place in the ranking
 // Where the things handed to PES's functions lie on the stack, and how much stack that takes.
@@ -153,6 +157,45 @@ class Asked : public pes::stop_list::Match {
   }
   bool IsBeyondOffsideLineFor(uint32_t player, float margin) override { return Ask<bool>(pes_fn_140A4C9A0, teams_, player, margin); }
   bool AnotherHasTheCounter() override { return Ask<bool>(pes_fn_14068CB80, teams_, man_); }
+
+  Vec3 TargetPoint(uint32_t player) override { return At<Vec3>(Ask<uint64_t>(pes_fn_140A75720, AddressOf(MotionOf(player)))); }
+  float PerTickOf(float km_h) override { return Ask<float>(pes_fn_14043C430, km_h); }
+  int SideState() override { return Ask<int32_t>(pes_fn_140A62180, teams_, Side(), uint32_t{1}); }
+  bool SideHasTactic(int tactic) override { return Ask<bool>(pes_fn_140A63950, teams_, Side(), tactic, uint32_t{0xFF}); }
+  int CoachsWordFor(uint32_t number) override { return At<int32_t>(Team() + kCoachsWords + 4 * number); }
+  bool ChecksSecondLine() override {
+    constexpr uint32_t kCheck = 9;
+    const uint64_t side = Ask<uint64_t>(pes_fn_140A489D0, Main(), Side());
+    return Ask<bool>(pes_fn_140A64030, man_, kCheck, side, Team());
+  }
+  int SideCount() override { return Ask<int32_t>(pes_fn_140A50250, teams_, Side(), uint32_t{2}); }
+  bool MayBeSentForTheCross() override { return Ask<bool>(pes_fn_1405A5FF0, teams_, man_); }
+  float LineOf(int side) override { return float(At<int32_t>(analysis_ + kAnalysisLines + 4 * uint64_t(side))); }
+  bool AnotherInCone(uint32_t of, float bearing, float cone_deg, float reach_m) override {
+    return Ask<bool>(pes_fn_140A4EAF0, teams_, of, bearing, cone_deg, reach_m, uint8_t{0}, uint8_t{1});
+  }
+  float TeamFramesUntilAtBall(uint32_t player) override { return Ask<float>(pes_fn_14044E020, Team() + kOwnSoonest, player); }
+  uint32_t SideTarget() override { return Ask<uint32_t>(pes_fn_140A63020, teams_, Side()); }
+  Near OpponentAtRank(uint32_t rank) override {
+    const pes::touch::Ranking& nearest =
+        At<pes::touch::Ranking>(analysis_ + pes::touch::kAnalysisDistances + (man_ < kPlayers ? man_ * pes::touch::kDistancesBytes : 0));
+    const uint32_t number = nearest.men[Side() ^ 1][rank].number;
+    if (number >= kPlayers) return {number, 0.0f};
+    return {number, (&nearest.men[0][0])[nearest.place[number] + (number < pes::stop_list::kTeamSize ? 0 : pes::stop_list::kTeamSize)].value};
+  }
+  bool IsOpponentFlagged(uint32_t rank) override { return At<uint32_t>(pes::touch::TeamOf(s_, Side() ^ 1) + kOpponentFlags + 4 * rank) != 0; }
+  void AimAhead(float heading, float length_m) override {
+    constexpr float kInsideThePitch_m = -2.5f;
+    At<float>(Slot(kHeadingAt)) = heading;
+    At<Vec3>(Slot(kWayAt)) = {};
+    Ask<void>(pes_fn_140A8F7C0, Slot(kWayAt), Slot(kHeadingAt), length_m);
+    Ask<void>(pes_fn_140A544D0, Field(), Slot(kWayAt), kInsideThePitch_m, 0.0f);
+  }
+  float FramesToCutBall(uint32_t opponent, float speed_mps) override {
+    At<float>(Slot(kSpeedAt)) = speed_mps;
+    return Ask<float>(pes_fn_14069CD40, analysis_ + pes::touch::kAnalysisBall, Slot(kWayAt), AddressOf(MotionOf(man_).at),
+                      AddressOf(MotionOf(opponent).at), Slot(kSpeedAt), uint8_t{1});
+  }
   bool IsMarkedMan() override { return Ask<bool>(pes_fn_140695110, teams_, man_); }
   float PerTick(float km_h) override { return Ask<float>(pes_fn_1404C8DC0, km_h); }
 
@@ -239,3 +282,13 @@ PES_REPLACE_ANSWERS(140693A20, Run<pes::stop_list::CoveredAheadOfTheBall>, 1)
 PES_REPLACE_ANSWERS(140693730, RunTold<pes::stop_list::WaitedBehindAShutWay>, 1)
 PES_REPLACE_ANSWERS(14068B6E0, Run<pes::stop_list::OutWideWhenTheBallIsReached>, 1)
 PES_REPLACE_ANSWERS(14068C680, Run<pes::stop_list::AnotherCounterRunnerHasIt>, 1)
+PES_REPLACE_ANSWERS(14068E660, RunTold<pes::stop_list::DribblerSprintsAway>, 1)
+PES_REPLACE_ANSWERS(14068B440, RunTold<pes::stop_list::WaitedTooLongShutOff>, 1)
+PES_REPLACE_ANSWERS(14068C050, Run<pes::stop_list::TooFarFromTheBall>, 1)
+PES_REPLACE_ANSWERS(140693340, Run<pes::stop_list::NoCrossCanReachHim>, 1)
+PES_REPLACE_ANSWERS(140692EA0, Run<pes::stop_list::RunningWideOfTheBox>, 1)
+PES_REPLACE_ANSWERS(140694BC0, Run<pes::stop_list::TikiTakaCallsHimBack>, 1)
+PES_REPLACE_ANSWERS(140691A80, Run<pes::stop_list::SecondLineRunSpent>, 1)
+PES_REPLACE_ANSWERS(140691D10, Run<pes::stop_list::SecondLineRunPastTheLine>, 1)
+PES_REPLACE_ANSWERS(14068FA10, Run<pes::stop_list::NotNeededForTheCross>, 1)
+PES_REPLACE_ANSWERS(14068D0B0, RunTold<pes::stop_list::NoCrossComing>, 1)

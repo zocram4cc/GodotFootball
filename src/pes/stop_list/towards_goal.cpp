@@ -10,8 +10,6 @@ constexpr int kThinkNine = 9, kThinkAtHisPlace = 1;  // of 0x140A580A0, OPEN
 constexpr int kKindThatHoldsBack = 1;                // of the orders' kinds, OPEN
 constexpr int kBusy = 3;                             // of ThinkGoing: this or more, OPEN
 
-float SignOf(float angle) { return 0.0f > angle ? -1.0f : 1.0f; }
-
 }  // namespace
 
 // No when: less than a second into the run, think state 9, the line from the ball to him more than 22° off his team's way, he more than 0.8 m short
