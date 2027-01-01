@@ -174,6 +174,7 @@ if(_pes_frame_layer)
       src/pes/run_ways/pes_adapter.cpp
       src/pes/corner_near/pes_adapter.cpp
       src/pes/own_box/pes_adapter.cpp
+      src/pes/lines_cross/pes_adapter.cpp
       src/pes/carrier_early_cross/pes_adapter.cpp
       src/pes/carrier_change_sides/pes_adapter.cpp
       src/pes/carrier_one_two_pass/pes_adapter.cpp
