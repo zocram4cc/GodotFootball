@@ -37,12 +37,15 @@ class PesMatch final : public pes::ball_meeting::Match {
       : s_(s), who_(who), teams_(At<uint64_t>(who + kWhoTeams)), ball_(At<uint64_t>(Main() + pes::carrier::kMainBall)), man_(man) {}
 
   const Vec3& BallAt(uint32_t tick) override { return At<Vec3>(Ask<uint64_t>(pes_fn_140A6CF70, ball_, tick)); }
-  void ReadMotion() { motion_ = Ask<uint64_t>(pes_fn_140A48A10, Main(), man_); }
   float BallSpeedAt(uint32_t tick) override { return Ask<float>(pes_fn_140A57650, ball_, tick); }
   float TicksPerSecond() override { return Ask<float>(pes_fn_141E532D0); }
   uint32_t SecondOfTicks() override { return Ask<uint32_t>(pes_fn_141E532E0); }
   const Vec3& Place(uint32_t) override { return At<Vec3>(motion_ + kMotionPosition); }
-  const Vec3& Velocity(uint32_t) override { return At<Vec3>(motion_ + kMotionVelocity); }
+  // PES reads his motion once, after the ball's place, and keeps it.
+  const Vec3& Velocity(uint32_t) override {
+    if (motion_ == 0) motion_ = Ask<uint64_t>(pes_fn_140A48A10, Main(), man_);
+    return At<Vec3>(motion_ + kMotionVelocity);
+  }
   float Kmh() override { return Ask<float>(pes_fn_140477130, motion_); }
   float ToKmh(float metres_a_tick) override { return Ask<float>(pes_fn_14042D470, metres_a_tick); }
   float Line4C8DC0(float value) override { return Ask<float>(pes_fn_1404C8DC0, value); }
@@ -101,8 +104,6 @@ void MeetsTheBall(PesState& s) {
   const pes::ball_meeting::Asked asked{man, tick, start, At<Vec3>(target), At<float>(facing), At<uint8_t>(how), no_target, flags};
   const pes::ball_meeting::Answer out{At<uint8_t>(touched),  At<uint8_t>(now),    At<uint8_t>(forced_now), At<int32_t>(at_tick),
                                       At<int32_t>(after),    At<uint8_t>(later),  &At<uint16_t>(way)};
-  match.BallAt(tick);  // PES asks for the ball's place before it reads the man's motion
-  match.ReadMotion();
   const bool met = pes::ball_meeting::MeetsTheBall(match, kStock, asked, At<Touch>(touch_at), At<Found>(found_at), out);
   s.gpr[RSP] += kFrame;
   s.gpr[RAX] = met;
