@@ -180,6 +180,7 @@ if(_pes_frame_layer)
       src/pes/box_claim/pes_adapter.cpp
       src/pes/man_danger/pes_adapter.cpp
       src/pes/run_side/pes_adapter.cpp
+      src/pes/called_place/pes_adapter.cpp
       src/pes/carrier_early_cross/pes_adapter.cpp
       src/pes/carrier_change_sides/pes_adapter.cpp
       src/pes/carrier_one_two_pass/pes_adapter.cpp
