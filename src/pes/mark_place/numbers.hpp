@@ -177,6 +177,7 @@ struct Numbers {
 
   // A corner their man takes himself (0x1406228E0).
   float corner_near_ahead = 1.5f, corner_near_wide = 3;  // m from the ball toward their goal; outside the box's side
+  float corner_taken_within = 3.0f;
   float corner_far_ahead = 6, corner_far_inside = 9;  // m; inside the touch line, if 0x140A4F720 says so (OPEN)
 
   // The limits.

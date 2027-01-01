@@ -145,8 +145,8 @@ void PlaceForTheirCornerTaker(PesState& s, const Side& side, uint32_t man, float
   float point[4] = {f * n.corner_near_ahead + ball.x, 0,
                     (At<float>(field + kBoxHalf) + n.corner_near_wide) * (0.0f > ball.z ? -1.0f : 1.0f), 0};
   const uint16_t bits = uint16_t(1u << (IsPlayer(man) ? man % kTeamSize : 0));
-  // The fourth argument PES leaves unset.
-  if (pes::CallFromPesFrame<bool>(s, pes_fn_140A4F720, side.teams, AddressOf(point), side.side, 0, 0, uint32_t(bits))) {
+  // Taken if a man of the side stands within this of the point.
+  if (pes::CallFromPesFrame<bool>(s, pes_fn_140A4F720, side.teams, AddressOf(point), side.side, n.corner_taken_within, 0, uint32_t(bits))) {
     const float deeper = f * n.corner_far_ahead + ball.x;
     x = deeper;
     z = (At<float>(At<uint64_t>(Main() + kMainField) + kHalfWidth) - n.corner_far_inside) * (0.0f > ball.z ? -1.0f : 1.0f);
