@@ -277,3 +277,65 @@ MADE_UP(140A78BB0) {
 MADE_UP_AT(140923E90, 14092D580) { c.Call(uint64_t(0), c.Int(0, 1), c.Room(0x40, 0)); }
 // GUESS: the arguments are read off the caller's call site or assumed; made-up memory stands in for what lies on its stack.
 MADE_UP_AT(140586A10, 142112A50) { c.Call(c.Arg(1), c.Int(0, 21), c.Int(0, 120), uint64_t(0), c.Room(8, 0)); }
+
+// ---- The stable sort's two merges: records of 24 bytes ordered by the float at +4 (PES's comparison 0x14063CD60) ----
+namespace {
+
+constexpr uint64_t kRecord = 24;
+
+// `count` records, their floats mostly rising so that the runs are sorted as PES's are, with ties.
+uint64_t Records(Case& c, int count) {
+  const uint64_t records = c.Room(kRecord * 40);
+  float value = float(c.Int(0, 3));
+  for (int i = 0; i < count; ++i) {
+    c.Poke(records + kRecord * i + 4, c.Chance(0.9) ? value : float(c.Int(0, 12)));
+    value += float(c.Int(0, 2));
+  }
+  return records;
+}
+
+}  // namespace
+
+MADE_UP(14063B300) {
+  const int a = int(c.Int(0, 12)), b = int(c.Int(0, 12));
+  const uint64_t first = Records(c, a), second = Records(c, b), comparison = c.Room(8);
+  c.Poke(comparison, uint64_t{0x14063CD60});
+  c.Call(first, first + kRecord * a, second, second + kRecord * b, c.Room(kRecord * 40), comparison, c.Int(0, 1));
+}
+MADE_UP(14063B920) {
+  const int left = int(c.Int(0, 12)), right = int(c.Int(0, 12));
+  const uint64_t records = Records(c, left + right), capacity = uint64_t(c.Int(1, 16));
+  const uint64_t buffer = c.Room(0x40, 0), held = c.Room(0x20, 0), memory = c.Room(kRecord * 40);
+  c.Poke(buffer + 0x20, held);
+  c.Poke(held, memory);
+  c.Poke(held + 8, memory);
+  c.Poke(held + 16, memory + kRecord * capacity);
+  c.Poke(held + 24, capacity);
+  c.Call(records, records + kRecord * left, records + kRecord * (left + right), int64_t(left), int64_t(right), buffer);
+}
+
+// ---- The scene's two jumps take the object 0x14050CD40 is given ----
+MADE_UP_AT(14050CC40, 14050CD40) { c.CallAsGiven(); }
+MADE_UP_AT(14050CCE0, 14050CD40) { c.CallAsGiven(); }
+
+// ---- A man's state handed on: its asker is the one the slide question has (+4 the man, +0x38 the teams) ----
+// GUESS: what the other pointers name; the callee only reads numbers and writes its answers there.
+MADE_UP_AT(14058BBE0, 140972870) {
+  const uint64_t frames = c.Room(8, 0);
+  c.Poke(frames, uint32_t(c.Int(0, 90)));
+  c.Call(c.Room(8), c.Room(8), frames, c.Room(0x200, 0), c.Room(0x200, 0), c.Room(8, 0), c.Arg(1), c.Room(0x200, 0));
+}
+
+// ---- The gauge's light: an object of the case's own, its inner object's two methods being PES's plain getters ----
+MADE_UP(1406F8B20) {
+  constexpr uint64_t kInner = 0xAB8, kWidget = 0xA08, kAddressGetter = 0x140A73E90 /* rcx + 0xC */, kIntGetter = 0x140A42FA0 /* [rcx + 0x98] */;
+  const uint64_t object = c.Room(0x4000, 0), methods = c.Room(16, 0), table = c.Room(4 * 24, 0);
+  c.Poke(methods, kAddressGetter);
+  c.Poke(methods + 8, kIntGetter);
+  c.Poke(object + kInner, methods);
+  c.Poke(object + kInner + 0x98, int32_t(c.One<int>({-1, 0, 1, 21, 22, 40})));
+  c.Poke(object + kInner + 0xC + 0xB8, table);
+  for (int i = 0; i < 22; ++i) c.Poke(table + 4 * i, c.One<float>({0.0f, 0.5f, 1.0f, 2.0f}));
+  c.Poke(object + kWidget, c.Room(0x4000, 0));
+  c.Call(object);
+}
