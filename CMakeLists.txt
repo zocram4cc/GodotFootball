@@ -215,6 +215,7 @@ if(_pes_frame_layer)
       src/pes/chance_who/pes_adapter.cpp
       src/pes/chance_who_search/bars_adapter.cpp
       src/pes/chance_who_search/pes_adapter.cpp
+      src/pes/segment_foot/pes_adapter.cpp
       src/pes/counter_named/pes_adapter.cpp
       src/pes/counter_run/pes_adapter.cpp
       src/pes/second_line_run/pes_adapter.cpp
