@@ -9,6 +9,7 @@
 #include "short_ball.hpp"
 #include "numbers.hpp"
 #include "support_place.hpp"
+#include "way_forward.hpp"
 
 // PES's functions these call.
 #define PES_FUNCTIONS(X) \
@@ -16,7 +17,8 @@
   X(1405DFC70) X(1405DFE40) X(140A489D0) \
   X(140A64030) X(140A61E00) \
   X(140A900E0) X(140A489F0) X(14124DAD0) X(140A6CF70) \
-  X(141E532E0) X(140481B00)
+  X(141E532E0) X(140481B00) X(1405969B0) X(140A4E250) \
+  X(140A4F210) X(140A4E720) X(140458740)
 #define DECLARE(va) void pes_fn_##va(PesState& s);
 PES_FUNCTIONS(DECLARE)
 #undef DECLARE
@@ -277,6 +279,29 @@ void ShortBallHeFaces(PesState& s) {
   s.gpr[RAX] = (s.gpr[RAX] & ~uint64_t{0xFF}) | uint64_t(may);
 }
 
+// (what the choice knows, a side): al
+void WayForwardOpen(PesState& s) {
+  const uint64_t knows = s.gpr[RCX];
+  const uint32_t side = uint32_t(s.gpr[RDX]);
+  constexpr uint64_t kTeamAttackByte = 0x254;
+  const Frame frame(s, 0x68);
+  const auto answer = [&](bool open) { s.gpr[RAX] = (s.gpr[RAX] & ~uint64_t{0xFF}) | uint64_t(open); };
+  const uint32_t man = CallFromPesFrame<uint32_t>(s, pes_fn_1405969B0, knows);
+  if (man > 21) return answer(false);
+  const uint64_t match = At<uint64_t>(Main() + kMainMatch);
+  if (At<int32_t>(match + kMatchRestart) != 1 && At<int32_t>(match + kMatchRestartStep) == 2) return answer(true);
+
+  if (CallFromPesFrame<bool>(s, pes_fn_140A4E250, knows, man, 1.0f, 0)) return answer(false);
+  const uint64_t team = CallFromPesFrame<uint64_t>(s, pes_fn_140A48A30, Main(), side);
+  float attack = 0;
+  CallFromPesFrame(s, pes_fn_140A4F210, AddressOf(attack), uint32_t{At<uint8_t>(team + kTeamAttackByte)});
+  if (CallFromPesFrame<bool>(s, pes_fn_140A4E720, knows, man, attack, place::kSpaceConeDegrees, place::kSpaceAheadMetres, 0, 1, 0.0f))
+    return answer(false);
+  const uint64_t body = CallFromPesFrame<uint64_t>(s, pes_fn_140A48A10, Main(), man);
+  const float per_frame = kPitchPaceForVelocity / CallFromPesFrame<float>(s, pes_fn_141E532D0);
+  answer(place::GoesForward(CallFromPesFrame<float>(s, pes_fn_140458740, body, per_frame), attack));
+}
+
 }  // namespace
 
 PES_REPLACE_ANSWERS_A_FLOAT(140A716C0, ReadMap)
@@ -289,3 +314,4 @@ PES_REPLACE_ANSWERS(14061B590, AirTarget, 1)
 PES_REPLACE_ANSWERS(14052A080, MarkingLinesCross, 1)
 PES_REPLACE_ANSWERS(1405082D0, BallOverHim, 1)
 PES_REPLACE_ANSWERS(1406613F0, ShortBallHeFaces, 1)
+PES_REPLACE_ANSWERS(1405A5240, WayForwardOpen, 1)
