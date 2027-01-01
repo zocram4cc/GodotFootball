@@ -16,8 +16,8 @@ PES_FUNCTIONS(DECLARE)
 
 namespace {
 
+using pes::CallFromPesFrame;
 using pes::At;
-using pes::Call;
 using pes::shape::Main;
 namespace feint = pes::feint_at_man;
 enum { RAX = 0, RDX = 2, R8 = 8 };
@@ -34,47 +34,47 @@ class Ask final : public feint::Asks {
   Ask(PesState& s, uint64_t ctx) : s_(s), ctx_(ctx) {
     who_ = At<uint64_t>(ctx + kCtxWho);
     match_ai_ = At<uint64_t>(ctx + kCtxMatchAi);
-    style_ = Call<uint64_t>(s_, pes_fn_140A62FE0, match_ai_, At<int32_t>(who_));
+    style_ = CallFromPesFrame<uint64_t>(s_, pes_fn_140A62FE0, match_ai_, At<int32_t>(who_));
     match_ = At<uint64_t>(Main() + kMainMatch);
     pitch_ = At<uint64_t>(Main() + kMainPitch);
     analysis_ = At<uint64_t>(match_ai_ + kAnalysisOfMatchAi);
     events_ = At<uint64_t>(match_ai_ + kEventsOfMatchAi);
     draw_ = At<uint64_t>(Main() + kMainDraw);
-    team_ = Call<uint64_t>(s_, pes_fn_140A48A30, Main(), At<int32_t>(who_ + 8));
-    pad_ = Call<uint64_t>(s_, pes_fn_140A489F0, Main(), At<int32_t>(who_));
-    body_ = Call<uint64_t>(s_, pes_fn_140A48A10, Main(), At<int32_t>(who_));
-    record_ = Call<uint64_t>(s_, pes_fn_140A48910, Main(), At<int32_t>(who_));
+    team_ = CallFromPesFrame<uint64_t>(s_, pes_fn_140A48A30, Main(), At<int32_t>(who_ + 8));
+    pad_ = CallFromPesFrame<uint64_t>(s_, pes_fn_140A489F0, Main(), At<int32_t>(who_));
+    body_ = CallFromPesFrame<uint64_t>(s_, pes_fn_140A48A10, Main(), At<int32_t>(who_));
+    record_ = CallFromPesFrame<uint64_t>(s_, pes_fn_140A48910, Main(), At<int32_t>(who_));
     forward_ = At<uint8_t>(team_ + kTeamForward);
   }
 
   bool IsAllowed() override { return At<uint8_t>(At<uint64_t>(ctx_ + kCtxAllow) + kAllowByte) != 0; }
-  bool AnswersKind21() override { return Call<bool>(s_, pes_fn_14063E960, match_ai_, At<int32_t>(who_), 21); }
+  bool AnswersKind21() override { return CallFromPesFrame<bool>(s_, pes_fn_14063E960, match_ai_, At<int32_t>(who_), 21); }
   bool IsInTheZone() override {
     if (float(int8_t(forward_)) * At<float>(body_ + kBodyPlace) <= At<float>(pitch_ + kPitchFar)) return false;
     const float z = At<float>(body_ + kBodyPlace + 8);
     return !(At<float>(pitch_ + kPitchLine1C) <= (z < 0.0f ? -z : z));
   }
   void OutOfTheZone() override {
-    if (Call<bool>(s_, pes_fn_140699710, At<uint64_t>(ctx_ + kCtxMove) + kMoveTimer))
-      Call(s_, pes_fn_1406997A0, At<uint64_t>(ctx_ + kCtxMove) + kMoveTimer);
+    if (CallFromPesFrame<bool>(s_, pes_fn_140699710, At<uint64_t>(ctx_ + kCtxMove) + kMoveTimer))
+      CallFromPesFrame(s_, pes_fn_1406997A0, At<uint64_t>(ctx_ + kCtxMove) + kMoveTimer);
   }
-  bool MyByteAnswers() override { return Call<bool>(s_, pes_fn_140A6E150, int(At<int8_t>(record_ + 1))); }
-  float OfMyBody() override { return Call<float>(s_, pes_fn_140477130, body_); }
+  bool MyByteAnswers() override { return CallFromPesFrame<bool>(s_, pes_fn_140A6E150, int(At<int8_t>(record_ + 1))); }
+  float OfMyBody() override { return CallFromPesFrame<float>(s_, pes_fn_140477130, body_); }
   bool PadWord14IsZero() override { return At<int32_t>(pad_ + kPadWord14) == 0; }
   bool TeamByteIsClear(int i) override { return At<uint8_t>(team_ + kTeamBytes + i) == 0; }
   uint8_t OfTheMatch() override {
-    return Call<uint8_t>(s_, pes_fn_140A3BFC0, At<uint64_t>(Main() + kMainMatch), At<int32_t>(who_ + 8));
+    return CallFromPesFrame<uint8_t>(s_, pes_fn_140A3BFC0, At<uint64_t>(Main() + kMainMatch), At<int32_t>(who_ + 8));
   }
   bool RatingsAllow() override {
-    event_ = Call<uint64_t>(s_, pes_fn_140A3E8A0, events_);
-    rating_ = Call<uint64_t>(s_, pes_fn_1408C7290, event_, style_);
-    const uint32_t first = Call<uint32_t>(s_, pes_fn_1408C8F50, rating_, 60, 5);
-    const uint32_t second = Call<uint32_t>(s_, pes_fn_1408C8F50, rating_, 59, 5);
+    event_ = CallFromPesFrame<uint64_t>(s_, pes_fn_140A3E8A0, events_);
+    rating_ = CallFromPesFrame<uint64_t>(s_, pes_fn_1408C7290, event_, style_);
+    const uint32_t first = CallFromPesFrame<uint32_t>(s_, pes_fn_1408C8F50, rating_, 60, 5);
+    const uint32_t second = CallFromPesFrame<uint32_t>(s_, pes_fn_1408C8F50, rating_, 59, 5);
     return first >= second;
   }
   bool NothingAgainst() override {
-    const uint64_t entry = Call<uint64_t>(s_, pes_fn_1408C9CF0, rating_, uint32_t(style_ >> 32));
-    return Call<uint32_t>(s_, pes_fn_1408CA920, entry, 57, 5) == 0;
+    const uint64_t entry = CallFromPesFrame<uint64_t>(s_, pes_fn_1408C9CF0, rating_, uint32_t(style_ >> 32));
+    return CallFromPesFrame<uint32_t>(s_, pes_fn_1408CA920, entry, 57, 5) == 0;
   }
   bool NearestOpponent(int& man, float& distance) override {
     const int side = At<int32_t>(who_ + 8);
@@ -83,26 +83,26 @@ class Ask final : public feint::Asks {
     const uint64_t entry = analysis_ + kAnalysisNearestOpponent + (me < 22 ? me * int64_t(kAroundBytes) : 0) + kSideBytes * other;
     man = At<int32_t>(entry);
     if (uint32_t(man) > 21) return false;
-    his_record_ = Call<uint64_t>(s_, pes_fn_140A48910, Main(), man);
+    his_record_ = CallFromPesFrame<uint64_t>(s_, pes_fn_140A48910, Main(), man);
     distance = At<float>(entry + 4);
     return true;
   }
   bool OpponentStandsToBeBeaten() override {
-    return Call<bool>(s_, pes_fn_140A6E580, int(At<int8_t>(his_record_ + 1))) ||
-           Call<bool>(s_, pes_fn_140A6E4B0, int(At<int8_t>(his_record_ + 1)));
+    return CallFromPesFrame<bool>(s_, pes_fn_140A6E580, int(At<int8_t>(his_record_ + 1))) ||
+           CallFromPesFrame<bool>(s_, pes_fn_140A6E4B0, int(At<int8_t>(his_record_ + 1)));
   }
-  float FromHisMove() override { return Call<float>(s_, pes_fn_140A8F860, his_record_ + kRecordMove, body_ + kBodyPlace); }
+  float FromHisMove() override { return CallFromPesFrame<float>(s_, pes_fn_140A8F860, his_record_ + kRecordMove, body_ + kBodyPlace); }
   uint16_t HisRecordFrames() override { return At<uint16_t>(his_record_ + kRecordFrames); }
-  float FramesASecond() override { return Call<float>(s_, pes_fn_141E532D0); }
+  float FramesASecond() override { return CallFromPesFrame<float>(s_, pes_fn_141E532D0); }
   bool HisRecordBit15() override { return (At<uint32_t>(his_record_ + kRecordBits) >> 15) & 1; }
   int Mode() override { return At<int32_t>(match_ + kMatchMode); }
   int Time() override {
-    const uint64_t clock = Call<uint64_t>(s_, pes_fn_140A3C050, match_ + kMatchMode);
-    return Call<int>(s_, pes_fn_140A6BD60, clock);
+    const uint64_t clock = CallFromPesFrame<uint64_t>(s_, pes_fn_140A3C050, match_ + kMatchMode);
+    return CallFromPesFrame<int>(s_, pes_fn_140A6BD60, clock);
   }
   bool MySideIsNotAhead() override {
-    const uint8_t mine = Call<uint8_t>(s_, pes_fn_1408C9DF0, event_ + kSideBlockBytes * int64_t(At<int32_t>(who_ + 8)), 5);
-    const uint8_t other = Call<uint8_t>(s_, pes_fn_1408C9DF0, event_ + kSideBlockBytes, 5);
+    const uint8_t mine = CallFromPesFrame<uint8_t>(s_, pes_fn_1408C9DF0, event_ + kSideBlockBytes * int64_t(At<int32_t>(who_ + 8)), 5);
+    const uint8_t other = CallFromPesFrame<uint8_t>(s_, pes_fn_1408C9DF0, event_ + kSideBlockBytes, 5);
     return mine <= other;
   }
   float Draw() override { return float(At<uint8_t>(draw_ + 4)); }
@@ -131,7 +131,7 @@ void AtTheMan(PesState& s) {
   AnswerOnReturn answered{s};
   if (!feint::TriesTheMove(ask, opponent, numbers)) return;
   At<int32_t>(answer) = numbers.answer_kind;
-  Call(s, pes_fn_142119D70, answer + 8);
+  CallFromPesFrame(s, pes_fn_142119D70, answer + 8);
   At<int32_t>(answer + 8) = opponent;
   answered.value = 1;
 }

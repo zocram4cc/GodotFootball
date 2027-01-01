@@ -13,8 +13,8 @@ PES_FUNCTIONS(DECLARE)
 
 namespace {
 
+using pes::CallFromPesFrame;
 using pes::At;
-using pes::Call;
 using pes::shape::Main;
 namespace wish = pes::team_wish;
 enum { RCX = 1, RDX = 2 };
@@ -28,15 +28,15 @@ class Ask final : public wish::Asks {
  public:
   Ask(PesState& s, uint64_t self, uint64_t ctx) : s_(s), self_(self), ctx_(ctx) {
     const int32_t man = At<int32_t>(self + kManNumber);
-    const uint64_t team = Call<uint64_t>(s_, pes_fn_140A48A30, Main(), int(man >= 11 && man < 22));
+    const uint64_t team = CallFromPesFrame<uint64_t>(s_, pes_fn_140A48A30, Main(), int(man >= 11 && man < 22));
     word_ = At<int32_t>(team + kTeamWords + 4 * (uint32_t(man) <= 21 ? man % 11 : 0));
     slots_ = At<uint64_t>(Main() + kMainSlots);
     frame_ = At<int32_t>(At<uint64_t>(Main() + kMainMatch) + kMatchFrame);
   }
   int TeamsWord() override { return word_; }
   bool IsRuledOut() override {
-    return Call<bool>(s_, pes_fn_140A638C0, At<uint64_t>(self_ + kMatchAi), At<int32_t>(self_ + kManNumber)) &&
-           Call<bool>(s_, pes_fn_1406EBF80, At<uint64_t>(self_ + kObject7D8)) && At<int32_t>(self_ + kState) == 3;
+    return CallFromPesFrame<bool>(s_, pes_fn_140A638C0, At<uint64_t>(self_ + kMatchAi), At<int32_t>(self_ + kManNumber)) &&
+           CallFromPesFrame<bool>(s_, pes_fn_1406EBF80, At<uint64_t>(self_ + kObject7D8)) && At<int32_t>(self_ + kState) == 3;
   }
   bool SlotByteIsClear() override {
     const int32_t man = At<int32_t>(self_ + kManNumber);
@@ -45,9 +45,9 @@ class Ask final : public wish::Asks {
       if (At<int32_t>(slots_ + kSlotBytes * i + kSlotMan) == man) return At<uint8_t>(slots_ + kSlotBytes * i + kSlotByte) == 0;
     return false;
   }
-  bool MayStart() override { return Call<bool>(s_, pes_fn_140928440, ctx_, self_ + kStart); }
+  bool MayStart() override { return CallFromPesFrame<bool>(s_, pes_fn_140928440, ctx_, self_ + kStart); }
   int Frame() override { return frame_; }
-  float FramesASecond() override { return Call<float>(s_, pes_fn_141E532D0); }
+  float FramesASecond() override { return CallFromPesFrame<float>(s_, pes_fn_141E532D0); }
   int StartedAt() override { return At<int32_t>(self_ + kStartedAt); }
   void SetStartedAt(int frame) override { At<int32_t>(self_ + kStartedAt) = frame; }
   void SetHisWord(int word) override { At<int32_t>(self_ + kHisWord) = word; }

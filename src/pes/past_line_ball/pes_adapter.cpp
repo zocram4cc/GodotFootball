@@ -15,8 +15,8 @@ PES_FUNCTIONS(DECLARE)
 
 namespace {
 
+using pes::CallFromPesFrame;
 using pes::At;
-using pes::Call;
 using pes::shape::AddressOf;
 using pes::shape::Main;
 namespace late = pes::past_line_ball;
@@ -37,17 +37,17 @@ class Ask final : public late::Asks {
   }
   bool MayAsk() override {
     if (At<uint8_t>(flag_) == 0) return true;
-    const uint64_t event = Call<uint64_t>(s_, pes_fn_140A3E190, At<uint64_t>(match_ai_ + kEventsOfMatchAi), 0);
+    const uint64_t event = CallFromPesFrame<uint64_t>(s_, pes_fn_140A3E190, At<uint64_t>(match_ai_ + kEventsOfMatchAi), 0);
     return At<int32_t>(event + kEventSide) == side_;
   }
   float OtherSideNear() override {
     const int other = uint32_t(side_) < 2 ? side_ ^ 1 : 0;
-    return Call<float>(s_, pes_fn_140A4DCC0, match_ai_, other, At<int32_t>(ctx_ + kCtxMan));
+    return CallFromPesFrame<float>(s_, pes_fn_140A4DCC0, match_ai_, other, At<int32_t>(ctx_ + kCtxMan));
   }
   void Prepare() override {
-    body_ = Call<uint64_t>(s_, pes_fn_140A48A10, Main(), At<int32_t>(ctx_ + kCtxMan));
-    Call(s_, pes_fn_1406B3C50, AddressOf(result_));
-    Call(s_, pes_fn_140581B70, AddressOf(request_));
+    body_ = CallFromPesFrame<uint64_t>(s_, pes_fn_140A48A10, Main(), At<int32_t>(ctx_ + kCtxMan));
+    CallFromPesFrame(s_, pes_fn_1406B3C50, AddressOf(result_));
+    CallFromPesFrame(s_, pes_fn_140581B70, AddressOf(request_));
     Request<pes::Vec3>(kRequestPlace) = At<pes::Vec3>(body_ + kBodyPlace);
     Request<float>(kRequestFacing) = At<float>(body_ + kBodyFacing);
     Request<pes::Vec3>(kRequestStep) = At<pes::Vec3>(body_ + kBodyStep);
@@ -55,10 +55,10 @@ class Ask final : public late::Asks {
     ball_ = At<uint64_t>(Main() + kMainBall);
     pitch_ = At<uint64_t>(Main() + kMainPitch);
   }
-  int FirstFrame() override { return Call<uint8_t>(s_, pes_fn_1405082A0); }
-  int EndFrame() override { return Call<uint8_t>(s_, pes_fn_140508280); }
+  int FirstFrame() override { return CallFromPesFrame<uint8_t>(s_, pes_fn_1405082A0); }
+  int EndFrame() override { return CallFromPesFrame<uint8_t>(s_, pes_fn_140508280); }
   void ReadBall(int frame, float& x, float& z) override {
-    at_ = At<pes::Vec3>(Call<uint64_t>(s_, pes_fn_140A6CF70, ball_, frame));
+    at_ = At<pes::Vec3>(CallFromPesFrame<uint64_t>(s_, pes_fn_140A6CF70, ball_, frame));
     x = at_.x;
     z = at_.z;
   }
@@ -68,7 +68,7 @@ class Ask final : public late::Asks {
   late::Try TryAt(int frame, int action) override {
     Request<pes::Vec3>(kRequestBall) = at_;
     Request<uint16_t>(kRequestFrame) = uint16_t(frame);
-    const bool taken = Call<bool>(s_, pes_fn_1406B4580, At<uint64_t>(ctx_ + kCtxMoves), action, body_, AddressOf(request_), AddressOf(result_));
+    const bool taken = CallFromPesFrame<bool>(s_, pes_fn_1406B4580, At<uint64_t>(ctx_ + kCtxMoves), action, body_, AddressOf(request_), AddressOf(result_));
     return {taken, Result<int32_t>(0), Result<int32_t>(4), Result<float>(kAnswerValue), Result<uint16_t>(kAnswerWord)};
   }
 

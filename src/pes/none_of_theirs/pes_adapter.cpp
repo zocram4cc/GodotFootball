@@ -9,8 +9,8 @@ void pes_fn_14063CD90(PesState& s);
 
 namespace {
 
+using pes::CallFromPesFrame;
 using pes::At;
-using pes::Call;
 using pes::shape::AddressOf;
 namespace none = pes::none_of_theirs;
 enum { RAX = 0, RCX = 1, RDX = 2, RSP = 4, R8 = 8, R9 = 9 };
@@ -30,7 +30,7 @@ class Search final : public none::Search {
   void Fill(none::List& list) override {
     const int side = man_ >= 11 && man_ < 22;
     const int other = uint32_t(side) < 2 ? side ^ 1 : 0;
-    Call(s_, pes_fn_14063CD90, AddressOf(list), ctx_, man_, other, a_, b_, c_, d_, e_);
+    CallFromPesFrame(s_, pes_fn_14063CD90, AddressOf(list), ctx_, man_, other, a_, b_, c_, d_, e_);
   }
 
  private:

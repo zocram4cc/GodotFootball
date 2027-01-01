@@ -14,8 +14,8 @@ PES_FUNCTIONS(DECLARE)
 
 namespace {
 
+using pes::CallFromPesFrame;
 using pes::At;
-using pes::Call;
 using pes::shape::AddressOf;
 using pes::shape::Main;
 namespace across = pes::mate_across;
@@ -27,7 +27,7 @@ class Ask final : public across::Asks {
  public:
   Ask(PesState& s, uint64_t match_ai, int man, uint64_t spot) : s_(s), match_ai_(match_ai), man_(man), spot_(spot) {
     side_ = man >= 11 && man < 22;
-    team_ = Call<uint64_t>(s_, pes_fn_140A48A30, Main(), side_);
+    team_ = CallFromPesFrame<uint64_t>(s_, pes_fn_140A48A30, Main(), side_);
     match_ = At<uint64_t>(Main() + kMainMatch);
   }
   bool IsAMate(int number) override {
@@ -42,7 +42,7 @@ class Ask final : public across::Asks {
   }
   float TargetZ(int number) override {
     float out[4] = {};
-    Call(s_, pes_fn_140596C30, AddressOf(out), match_ai_, side_ * 11 + number);
+    CallFromPesFrame(s_, pes_fn_140596C30, AddressOf(out), match_ai_, side_ * 11 + number);
     return out[2];
   }
   float SpotZ() override { return At<float>(spot_ + 8); }

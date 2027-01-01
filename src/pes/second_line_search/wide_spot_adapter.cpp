@@ -16,8 +16,8 @@ PES_FUNCTIONS(DECLARE)
 
 namespace {
 
+using pes::CallFromPesFrame;
 using pes::At;
-using pes::Call;
 using pes::shape::AddressOf;
 using pes::shape::Main;
 namespace search = pes::second_line_search;
@@ -44,21 +44,21 @@ class Ask final : public search::WideSpotAsks {
   }
   float PathAngle4_deg() override { return At<float>(path_ + 4); }
   float PathAngle8_deg() override { return At<float>(path_ + 8); }
-  float Difference_deg(float one, float other) override { return Call<float>(s_, pes_fn_14043A0A0, one, other); }
+  float Difference_deg(float one, float other) override { return CallFromPesFrame<float>(s_, pes_fn_14043A0A0, one, other); }
   search::Spot Ball() override {
     ReadSide();
     const uint64_t ball = At<uint64_t>(match_ai_ + kAnalysisOfMatchAi) + kAnalysisBall;
     return {At<float>(ball), At<float>(ball + 8)};
   }
-  bool Past(float line, float along, float slack) override { return Call<bool>(s_, pes_fn_140A4C720, line, along, forward_, slack); }
-  void ReadSideDirection() override { Call(s_, pes_fn_140A4F210, AddressOf(heading_), forward_); }
+  bool Past(float line, float along, float slack) override { return CallFromPesFrame<bool>(s_, pes_fn_140A4C720, line, along, forward_, slack); }
+  void ReadSideDirection() override { CallFromPesFrame(s_, pes_fn_140A4F210, AddressOf(heading_), forward_); }
   float PaceOf(float value) override {
     match_ = At<uint64_t>(Main() + kMainMatch);
-    return Call<float>(s_, pes_fn_14043C430, value);
+    return CallFromPesFrame<float>(s_, pes_fn_14043C430, value);
   }
   bool NextMate(int place, int& man) override {
     const int side = At<int32_t>(path_);
-    const uint64_t list = Call<uint64_t>(s_, pes_fn_140A714E0, At<uint64_t>(match_ai_ + kAnalysisOfMatchAi), forward_);
+    const uint64_t list = CallFromPesFrame<uint64_t>(s_, pes_fn_140A714E0, At<uint64_t>(match_ai_ + kAnalysisOfMatchAi), forward_);
     man = At<int32_t>(list + (side < 2 && place < 11 ? 8 * (int64_t(side) * 11 + place) : 0));
     return uint32_t(man) <= 21 && At<uint8_t>(match_ + kMatchOnPitch + man) != 0 && uint32_t(man) != man_;
   }
@@ -70,24 +70,24 @@ class Ask final : public search::WideSpotAsks {
     return {At<float>(mate_body_ + kBodyPlace), At<float>(mate_body_ + kBodyPlace + 8)};
   }
   float TheirLine() override { return their_line_; }
-  bool IsRunning(int man) override { return Call<bool>(s_, pes_fn_1405A4830, match_ai_, man, 0, 1); }
+  bool IsRunning(int man) override { return CallFromPesFrame<bool>(s_, pes_fn_1405A4830, match_ai_, man, 0, 1); }
   int MatesOrder(int man) override { return At<int32_t>(my_team_ + kTeamOrders + 4 * (man % 11)); }
-  float FramesASecond() override { return Call<float>(s_, pes_fn_141E532D0); }
+  float FramesASecond() override { return CallFromPesFrame<float>(s_, pes_fn_141E532D0); }
   float MateOffHeading_deg(float step) override {
-    const float angle = Call<float>(s_, pes_fn_140458740, mate_body_, step);
-    return Call<float>(s_, pes_fn_140481B00, AddressOf(heading_), angle);
+    const float angle = CallFromPesFrame<float>(s_, pes_fn_140458740, mate_body_, step);
+    return CallFromPesFrame<float>(s_, pes_fn_140481B00, AddressOf(heading_), angle);
   }
   float MateSpeed(float step) override {
     float out[4] = {};
-    const uint64_t v = Call<uint64_t>(s_, pes_fn_140A6C6D0, mate_body_, AddressOf(out), step);
+    const uint64_t v = CallFromPesFrame<uint64_t>(s_, pes_fn_140A6C6D0, mate_body_, AddressOf(out), step);
     const float x = At<float>(v), y = At<float>(v + 4), z = At<float>(v + 8);
     return std::sqrt(y * y + x * x + z * z);
   }
   float EndAlong() override { return float(int8_t(forward_)) * At<float>(Pitch() + kPitchFar); }
 
  private:
-  uint64_t Team() { return Call<uint64_t>(s_, pes_fn_140A48A30, Main(), At<int32_t>(path_)); }
-  uint64_t Body(uint32_t man) { return Call<uint64_t>(s_, pes_fn_140A48A10, Main(), man); }
+  uint64_t Team() { return CallFromPesFrame<uint64_t>(s_, pes_fn_140A48A30, Main(), At<int32_t>(path_)); }
+  uint64_t Body(uint32_t man) { return CallFromPesFrame<uint64_t>(s_, pes_fn_140A48A10, Main(), man); }
   uint64_t Pitch() const { return At<uint64_t>(Main() + kMainPitch); }
   // Their line and my team's forward, read once the ball is first asked for.
   void ReadSide() {

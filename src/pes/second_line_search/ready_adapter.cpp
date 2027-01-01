@@ -13,8 +13,8 @@ PES_FUNCTIONS(DECLARE)
 
 namespace {
 
+using pes::CallFromPesFrame;
 using pes::At;
-using pes::Call;
 using pes::shape::Main;
 namespace search = pes::second_line_search;
 enum { RAX = 0, RCX = 1, RDX = 2 };
@@ -28,25 +28,25 @@ class Ask final : public search::Ready {
   Ask(PesState& s, uint64_t match_ai, int side) : s_(s), match_ai_(match_ai), side_(side) {}
 
   int ManOnTheBall() override {
-    Call<uint64_t>(s_, pes_fn_140A48A30, Main(), side_);  // PES asks for the team here and uses nothing of it
-    return Call<int>(s_, pes_fn_140A627E0, match_ai_, 0);
+    CallFromPesFrame<uint64_t>(s_, pes_fn_140A48A30, Main(), side_);  // PES asks for the team here and uses nothing of it
+    return CallFromPesFrame<int>(s_, pes_fn_140A627E0, match_ai_, 0);
   }
   int AnalysisMan() override { return At<int32_t>(Analysis() + kAnalysisMan); }
-  int TeamNamedMan() override { return At<int32_t>(Call<uint64_t>(s_, pes_fn_140A48A30, Main(), side_) + kTeamNamedMan); }
-  int Passer() override { return Call<int>(s_, pes_fn_1405969B0, match_ai_, side_); }
+  int TeamNamedMan() override { return At<int32_t>(CallFromPesFrame<uint64_t>(s_, pes_fn_140A48A30, Main(), side_) + kTeamNamedMan); }
+  int Passer() override { return CallFromPesFrame<int>(s_, pes_fn_1405969B0, match_ai_, side_); }
   float RankedNumber(int man) override {
     const uint64_t analysis = Analysis();
     const uint32_t rank = At<uint8_t>(analysis + kAnalysisRanks + man) + (man >= 11 ? 11 : 0);
     return At<float>(analysis + kAnalysisNumbers + 8 * uint64_t(rank));
   }
   int FramesSinceTheLatestEvent() override {
-    const uint64_t event = Call<uint64_t>(s_, pes_fn_140A3E190, At<uint64_t>(match_ai_ + kEventsOfMatchAi), 0);
+    const uint64_t event = CallFromPesFrame<uint64_t>(s_, pes_fn_140A3E190, At<uint64_t>(match_ai_ + kEventsOfMatchAi), 0);
     return int32_t(At<uint32_t>(At<uint64_t>(Main() + kMainMatch) + kMatchFrame) - At<uint32_t>(event + kEventFrame));
   }
-  int RecordByte(int man) override { return At<int8_t>(Call<uint64_t>(s_, pes_fn_140A48910, Main(), man) + 1); }
-  bool ByteAnswers(int value) override { return Call<bool>(s_, pes_fn_140A6E340, value); }
-  int PadWord14(int man) override { return At<int32_t>(Call<uint64_t>(s_, pes_fn_140A489F0, Main(), man) + kPadWord14); }
-  int Action(int man) override { return At<int32_t>(Call<uint64_t>(s_, pes_fn_140A48A10, Main(), man) + kBodyAction); }
+  int RecordByte(int man) override { return At<int8_t>(CallFromPesFrame<uint64_t>(s_, pes_fn_140A48910, Main(), man) + 1); }
+  bool ByteAnswers(int value) override { return CallFromPesFrame<bool>(s_, pes_fn_140A6E340, value); }
+  int PadWord14(int man) override { return At<int32_t>(CallFromPesFrame<uint64_t>(s_, pes_fn_140A489F0, Main(), man) + kPadWord14); }
+  int Action(int man) override { return At<int32_t>(CallFromPesFrame<uint64_t>(s_, pes_fn_140A48A10, Main(), man) + kBodyAction); }
 
  private:
   uint64_t Analysis() const { return At<uint64_t>(match_ai_ + kAnalysisOfMatchAi); }

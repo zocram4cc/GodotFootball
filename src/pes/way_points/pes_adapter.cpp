@@ -13,7 +13,7 @@ PES_FUNCTIONS(DECLARE)
 
 namespace {
 
-using pes::Call;
+using pes::CallFromPesFrame;
 using pes::shape::AddressOf;
 namespace way = pes::way_points;
 enum { RCX = 1, R8 = 8, R9 = 9 };
@@ -21,18 +21,18 @@ enum { RCX = 1, R8 = 8, R9 = 9 };
 class Ask final : public way::Asks {
  public:
   Ask(PesState& s, uint64_t list) : s_(s), list_(list) {}
-  uint8_t Count() override { return Call<uint8_t>(s_, pes_fn_140A6E6B0, list_); }
-  const way::Point& At(uint8_t index) override { return pes::At<way::Point>(Call<uint64_t>(s_, pes_fn_140A76210, list_, index)); }
+  uint8_t Count() override { return CallFromPesFrame<uint8_t>(s_, pes_fn_140A6E6B0, list_); }
+  const way::Point& At(uint8_t index) override { return pes::At<way::Point>(CallFromPesFrame<uint64_t>(s_, pes_fn_140A76210, list_, index)); }
   float BearingTo_deg(const way::Point& from, const way::Point& to) override {
     if (to.z == from.z && to.x == from.x) return 0.0f;
-    float turn = Call<float>(s_, pes_fn_140A92D40, to.x - from.x, to.z - from.z);
+    float turn = CallFromPesFrame<float>(s_, pes_fn_140A92D40, to.x - from.x, to.z - from.z);
     if (0.0f > turn) turn += 6.2831854820251465f;
     turn *= 57.2957763671875f;
     if (!(0.0f <= turn)) return turn + 360.0f;
     return turn >= 360.0f ? turn - 360.0f : turn;
   }
   void Move(way::Point& point, float bearing, float metres) override {
-    Call(s_, pes_fn_140A8F7C0, AddressOf(point), AddressOf(bearing), metres);
+    CallFromPesFrame(s_, pes_fn_140A8F7C0, AddressOf(point), AddressOf(bearing), metres);
   }
 
  private:

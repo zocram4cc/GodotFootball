@@ -14,8 +14,8 @@ PES_FUNCTIONS(DECLARE)
 
 namespace {
 
+using pes::CallFromPesFrame;
 using pes::At;
-using pes::Call;
 namespace empty = pes::slots_reset;
 enum { RCX = 1 };
 
@@ -27,20 +27,20 @@ class Ask final : public empty::Asks {
   void SetWord(uint64_t at, uint32_t value) override { At<uint32_t>(self_ + at) = value; }
   void SetLong(uint64_t at, uint64_t value) override { At<uint64_t>(self_ + at) = value; }
   void ResetParts() override {
-    Call(s_, pes_fn_142119D20, self_ + 0x41E8);
-    Call(s_, pes_fn_142119D20, self_ + 0x4204);
-    Call(s_, pes_fn_14211EE30, self_ + 0x3E20);
-    Call(s_, pes_fn_14063A3B0, self_ + 0x78);
-    Call(s_, pes_fn_142119330, self_ + 0xEC);
-    Call(s_, pes_fn_1415595D0, self_ + 0x32B0);
-    Call(s_, pes_fn_14211BF60, self_ + 0x32C0);
-    Call(s_, pes_fn_142117340, self_ + 0x14);
+    CallFromPesFrame(s_, pes_fn_142119D20, self_ + 0x41E8);
+    CallFromPesFrame(s_, pes_fn_142119D20, self_ + 0x4204);
+    CallFromPesFrame(s_, pes_fn_14211EE30, self_ + 0x3E20);
+    CallFromPesFrame(s_, pes_fn_14063A3B0, self_ + 0x78);
+    CallFromPesFrame(s_, pes_fn_142119330, self_ + 0xEC);
+    CallFromPesFrame(s_, pes_fn_1415595D0, self_ + 0x32B0);
+    CallFromPesFrame(s_, pes_fn_14211BF60, self_ + 0x32C0);
+    CallFromPesFrame(s_, pes_fn_142117340, self_ + 0x14);
   }
   void EndSlot(int slot) override {
-    const uint64_t object = Call<uint64_t>(s_, pes_fn_1421105B0, self_, slot);
+    const uint64_t object = CallFromPesFrame<uint64_t>(s_, pes_fn_1421105B0, self_, slot);
     if (!object) return;
-    Call(s_, pes_dispatch_lookup(At<uint64_t>(At<uint64_t>(object) + 8)).fn, object);
-    Call(s_, pes_fn_14211F010, object);
+    CallFromPesFrame(s_, pes_dispatch_lookup(At<uint64_t>(At<uint64_t>(object) + 8)).fn, object);
+    CallFromPesFrame(s_, pes_fn_14211F010, object);
   }
 
  private:

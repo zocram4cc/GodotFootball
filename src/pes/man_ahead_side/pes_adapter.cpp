@@ -14,8 +14,8 @@ PES_FUNCTIONS(DECLARE)
 
 namespace {
 
+using pes::CallFromPesFrame;
 using pes::At;
-using pes::Call;
 using pes::runs::Context;
 using pes::shape::Main;
 namespace ahead = pes::man_ahead_side;
@@ -38,22 +38,22 @@ class Ask final : public ahead::Asks {
     return At<float>(mine_ + 8);
   }
   bool ThereIsTheMan() override {
-    other_ = Call<uint32_t>(s_, pes_fn_140A62850, c_.match_ai, man_);
+    other_ = CallFromPesFrame<uint32_t>(s_, pes_fn_140A62850, c_.match_ai, man_);
     return other_ <= 21;
   }
   float OffTheHeading_deg() override {
     his_ = Body(other_) + kBodyPlace;
     const float heading = At<float>(Team() + kTeamHeading);
-    const float bearing = Call<float>(s_, pes_fn_140439EF0, mine_, his_);
-    return Call<float>(s_, pes_fn_14043A0A0, heading, bearing);
+    const float bearing = CallFromPesFrame<float>(s_, pes_fn_140439EF0, mine_, his_);
+    return CallFromPesFrame<float>(s_, pes_fn_14043A0A0, heading, bearing);
   }
   float HisZ() override { return At<float>(his_ + 8); }
   float BallZ() override { return At<float>(analysis_ + kAnalysisBall + 8); }
   void Answer(int value) override { At<int32_t>(answer_) = value; }
 
  private:
-  uint64_t Team() { return Call<uint64_t>(s_, pes_fn_140A48A30, Main(), c_.side); }
-  uint64_t Body(uint32_t man) { return Call<uint64_t>(s_, pes_fn_140A48A10, Main(), man); }
+  uint64_t Team() { return CallFromPesFrame<uint64_t>(s_, pes_fn_140A48A30, Main(), c_.side); }
+  uint64_t Body(uint32_t man) { return CallFromPesFrame<uint64_t>(s_, pes_fn_140A48A10, Main(), man); }
 
   PesState& s_;
   const Context& c_;

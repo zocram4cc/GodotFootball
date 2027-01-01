@@ -15,8 +15,8 @@ PES_FUNCTIONS(DECLARE)
 
 namespace {
 
+using pes::CallFromPesFrame;
 using pes::At;
-using pes::Call;
 using pes::shape::AddressOf;
 namespace picture_of = pes::match_snapshot;
 enum { RCX = 1, RDX = 2, RSP = 4, R8 = 8, R9 = 9 };
@@ -38,25 +38,25 @@ class Ask final : public picture_of::Asks {
         teams_(At<uint64_t>(s.gpr[RSP] + 0x40)) {}
 
   void TakeTheBall() override {
-    Call(s_, pes_fn_140A81BD0, picture_, Call<uint64_t>(s_, pes_fn_140A57800, ball_));
-    Call(s_, pes_fn_140A81BB0, picture_, Call<uint64_t>(s_, pes_fn_140A57720, ball_));
+    CallFromPesFrame(s_, pes_fn_140A81BD0, picture_, CallFromPesFrame<uint64_t>(s_, pes_fn_140A57800, ball_));
+    CallFromPesFrame(s_, pes_fn_140A81BB0, picture_, CallFromPesFrame<uint64_t>(s_, pes_fn_140A57720, ball_));
   }
   bool TeamStartsFlagged(int team) override { return At<uint8_t>(Team(team) + kTeamByte140) > 0; }
   bool IsOnThePitch(int man) override { return At<uint8_t>(match_ + kMatchOnPitch + man) != 0; }
-  void TakeAbsent(int man) override { Call(s_, pes_fn_140A81C40, picture_, man, 255); }
+  void TakeAbsent(int man) override { CallFromPesFrame(s_, pes_fn_140A81C40, picture_, man, 255); }
   void TakeMan(int team, int number) override {
     const int man = team * 11 + number;
-    const uint64_t value = Call<uint64_t>(s_, pes_fn_140A3AE30, At<uint64_t>(by_team_ + 8 * team), number);
-    Call(s_, pes_fn_140A81C40, picture_, man, value);
+    const uint64_t value = CallFromPesFrame<uint64_t>(s_, pes_fn_140A3AE30, At<uint64_t>(by_team_ + 8 * team), number);
+    CallFromPesFrame(s_, pes_fn_140A81C40, picture_, man, value);
     const uint64_t record = At<uint64_t>(records_ + 8 * man);
-    Call(s_, pes_fn_140A81C10, picture_, man, int(At<int8_t>(record + kRecordByte)));
-    Call(s_, pes_fn_140A81C90, picture_, man, Body(man) + kBodyPlace);
-    Call(s_, pes_fn_140A81C60, picture_, man, Body(man) + kBodyStep);
-    Call(s_, pes_fn_140A81C20, picture_, man, Body(man) + kBodyFacing);
-    uint32_t of_pad = Call<uint32_t>(s_, pes_fn_140A58320, At<uint64_t>(pads_ + 8 * man));
-    Call(s_, pes_fn_140A81C50, picture_, man, AddressOf(of_pad));
+    CallFromPesFrame(s_, pes_fn_140A81C10, picture_, man, int(At<int8_t>(record + kRecordByte)));
+    CallFromPesFrame(s_, pes_fn_140A81C90, picture_, man, Body(man) + kBodyPlace);
+    CallFromPesFrame(s_, pes_fn_140A81C60, picture_, man, Body(man) + kBodyStep);
+    CallFromPesFrame(s_, pes_fn_140A81C20, picture_, man, Body(man) + kBodyFacing);
+    uint32_t of_pad = CallFromPesFrame<uint32_t>(s_, pes_fn_140A58320, At<uint64_t>(pads_ + 8 * man));
+    CallFromPesFrame(s_, pes_fn_140A81C50, picture_, man, AddressOf(of_pad));
     uint32_t order = At<uint32_t>(Team(team) + kTeamOrders + 4 * number);
-    Call(s_, pes_fn_140A81BF0, picture_, man, AddressOf(order));
+    CallFromPesFrame(s_, pes_fn_140A81BF0, picture_, man, AddressOf(order));
   }
   int Action(int man) override { return At<int32_t>(Body(man) + kBodyAction); }
   void SetTheTeamsFlag(int team) override { At<uint8_t>(picture_ + team) = 1; }

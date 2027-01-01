@@ -13,8 +13,8 @@ PES_FUNCTIONS(DECLARE)
 
 namespace {
 
+using pes::CallFromPesFrame;
 using pes::At;
-using pes::Call;
 using pes::shape::Main;
 namespace theirs = pes::their_man;
 enum { RAX = 0, RCX = 1, RDX = 2 };
@@ -24,8 +24,8 @@ constexpr uint64_t kTeamNamedMan = 0x78;
 class Ask final : public theirs::Asks {
  public:
   Ask(PesState& s, uint64_t match_ai) : s_(s), match_ai_(match_ai) {}
-  int ManOnTheBall() override { return Call<int>(s_, pes_fn_140A627E0, match_ai_, 0); }
-  int NamedManOfTeam(int side) override { return At<int32_t>(Call<uint64_t>(s_, pes_fn_140A48A30, Main(), side) + kTeamNamedMan); }
+  int ManOnTheBall() override { return CallFromPesFrame<int>(s_, pes_fn_140A627E0, match_ai_, 0); }
+  int NamedManOfTeam(int side) override { return At<int32_t>(CallFromPesFrame<uint64_t>(s_, pes_fn_140A48A30, Main(), side) + kTeamNamedMan); }
 
  private:
   PesState& s_;

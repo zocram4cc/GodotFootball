@@ -14,8 +14,8 @@ PES_FUNCTIONS(DECLARE)
 
 namespace {
 
+using pes::CallFromPesFrame;
 using pes::At;
-using pes::Call;
 using pes::shape::AddressOf;
 using pes::shape::Main;
 namespace excused = pes::man_excused;
@@ -33,11 +33,11 @@ class Ask final : public excused::Asks {
   Ask(PesState& s, uint64_t caller, uint64_t ctx, int man) : s_(s), caller_(caller), ctx_(ctx), man_(man) {
     match_ai_ = At<uint64_t>(ctx + kCtxMatchAi);
     side_ = At<int32_t>(ctx + kCtxSide);
-    team_ = Call<uint64_t>(s_, pes_fn_140A48A30, Main(), side_);
+    team_ = CallFromPesFrame<uint64_t>(s_, pes_fn_140A48A30, Main(), side_);
     analysis_ = At<uint64_t>(match_ai_ + kAnalysisOfMatchAi);
     number_ = uint32_t(man) <= 21 ? man % 11 : 0;
   }
-  bool IsTheTeamsMan() override { return Call<int>(s_, pes_fn_140A40FD0, team_) == man_; }
+  bool IsTheTeamsMan() override { return CallFromPesFrame<int>(s_, pes_fn_140A40FD0, team_) == man_; }
   int CallersWord() override { return At<int32_t>(caller_ + kCallerWords + 4 * number_); }
   bool IsOnThePitch() override {
     match_ = At<uint64_t>(Main() + kMainMatch);
@@ -45,29 +45,29 @@ class Ask final : public excused::Asks {
   }
   int MatchValue() override { return At<int32_t>(match_ + kMatchValue); }
   bool IsSomebodyNow() override {
-    return Call<int>(s_, pes_fn_140A627E0, match_ai_, 0) == man_ || At<int32_t>(analysis_ + kAnalysisMan) == man_ ||
+    return CallFromPesFrame<int>(s_, pes_fn_140A627E0, match_ai_, 0) == man_ || At<int32_t>(analysis_ + kAnalysisMan) == man_ ||
            At<int32_t>(match_ + kMatchMan) == man_ || At<int32_t>(match_ + kMatchOtherMan) == man_;
   }
   int Action() override { return At<int8_t>(Record() + kRecordAction); }
   int Frames1A() override { return At<uint16_t>(record_ + kRecord1A); }
   int Frames22() override { return At<uint16_t>(record_ + kRecord22); }
-  float FramesASecond() override { return Call<float>(s_, pes_fn_141E532D0); }
+  float FramesASecond() override { return CallFromPesFrame<float>(s_, pes_fn_141E532D0); }
   float XAhead(float step, int table, float seconds) override {
-    const uint64_t body = Call<uint64_t>(s_, pes_fn_140A48A10, Main(), man_);
+    const uint64_t body = CallFromPesFrame<uint64_t>(s_, pes_fn_140A48A10, Main(), man_);
     float out[4] = {};
     const float piece = step / FramesASecond();
-    Call(s_, pes_fn_140A6C6D0, body, AddressOf(out), piece);
-    Call(s_, pes_fn_141E5D4C0, At<uint64_t>(ctx_ + kCtxTables), table);
+    CallFromPesFrame(s_, pes_fn_140A6C6D0, body, AddressOf(out), piece);
+    CallFromPesFrame(s_, pes_fn_141E5D4C0, At<uint64_t>(ctx_ + kCtxTables), table);
     const float frames = float(int64_t(FramesASecond() * seconds + 0.5f));
     return out[0] * frames + At<float>(body + kBodyPlace);
   }
   int RoleOfTheirSameNumber() override {
-    const uint64_t team = Call<uint64_t>(s_, pes_fn_140A48A30, Main(), Other());
+    const uint64_t team = CallFromPesFrame<uint64_t>(s_, pes_fn_140A48A30, Main(), Other());
     return At<int32_t>(team + kTeamRolesNow + 4 * number_);
   }
   int AnswerOf53F90() override {
     int32_t who = 255;
-    return Call<uint8_t>(s_, pes_fn_140A53F90, match_ai_, AddressOf(who));
+    return CallFromPesFrame<uint8_t>(s_, pes_fn_140A53F90, match_ai_, AddressOf(who));
   }
   float Forward() override { return float(At<int8_t>(team_ + kTeamForward)); }
   float TheirLine() override { return At<float>(analysis_ + kAnalysisTheirLine + kAnalysisLineBytes * Other()); }
@@ -76,7 +76,7 @@ class Ask final : public excused::Asks {
  private:
   int Other() const { return uint32_t(side_) <= 1 ? side_ == 0 : 0; }
   uint64_t Record() {
-    record_ = Call<uint64_t>(s_, pes_fn_140A48910, Main(), man_);
+    record_ = CallFromPesFrame<uint64_t>(s_, pes_fn_140A48910, Main(), man_);
     return record_;
   }
 
