@@ -34,7 +34,7 @@ bool SpotSuits(float spot_across, float ball_across, const Numbers& numbers) {
 
 float WideEnough(float up, float half_length, float box_line, float box_half_width, float field_8) {
   float part = 0;
-  if (!(box_line >= up)) part = up < half_length ? (up - box_line) / (half_length - box_line) : 1.0f;
+  if (!(box_line >= up)) part = up >= half_length ? 1.0f : (up - box_line) / (half_length - box_line);
   part *= 100;
   return (field_8 - box_half_width) * part / 100 + box_half_width;
 }

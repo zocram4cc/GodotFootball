@@ -13,7 +13,7 @@ struct Numbers {
   int runs_motion_kind = 4;                          // 0x140A58320
   float run_slow = 16, run_fast = 28;                // km/h
   float turn_from = 60, turn_to = 130;               // degrees
-  float ball_down = 0.108686f, ball_up = 1;          // m, the ball's height
+  float ball_down = 0x1.bd2d76p-4f, ball_up = 1;     // m, the ball's height (PES's last bit, about 0.108686)
   float ball_weight = 2, run_weight = 1.5f, turn_weight = 1.5f;
   float passing_from = 80, passing_full = 99;        // ability: takes away up to
   float passing_takes = 0.3f;

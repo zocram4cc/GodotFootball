@@ -39,6 +39,7 @@ template <typename He>
 void PlanForABallGettingRoundHim(He& he, Plan& plan, const Vec3& point, uint32_t tick, uint32_t rest, const Numbers& n = kPes) {
   constexpr int kFirstReach = 3, kSecondReach = 4;  // OPEN: the two kinds of reach PES asks about (0x1406B9270)
   constexpr int kMotion = 70;
+  plan.unknown_37 = 1;
   he.Point() = point;
 
   uint32_t needs = he.TicksToReach(kFirstReach, true) + rest;
@@ -121,6 +122,7 @@ bool DiveStillStands(He& he, Plan& plan, const Numbers& n) {
 // The ball's flight, tick by tick, for the first place where he can take it. True if a plan was made.
 template <typename He>
 bool LookAlongTheFlight(He& he, Plan& plan, Vec3 ball, uint32_t rest, float past_box, const Numbers& n) {
+  plan.unknown_37 = 0;
   float rise = he.BallVelocity().y;
   const float ratio = he.HeightRatio();
   uint32_t first_well_off = kLookAhead;
@@ -144,7 +146,7 @@ bool LookAlongTheFlight(He& he, Plan& plan, Vec3 ball, uint32_t rest, float past
       }
       constexpr int kHighestReach = 11;
       if (he.Reach(kHighestReach, ratio) + n.reach_spare_m > ball.y) {  // into the mouth of the goal
-        he.PlanTheSave(plan, ball, t, rest, ratio);
+        he.PlanTheSave(plan, ball, t, rest, ratio, false);
         return true;
       }
     }
@@ -161,7 +163,6 @@ bool LookAlongTheFlight(He& he, Plan& plan, Vec3 ball, uint32_t rest, float past
     if (!(he.Reach(kReachRoundHim, ratio) > ball.y)) continue;
 
     // The ball passes him within reach.
-    plan.unknown_37 = 0;
     const float squared_to_it = he.SquaredFromHim(ball);
     if (off_goalward > n.right_behind_deg || n.near_the_attack_deg > off_attack) {
       constexpr int kReachOverHim = 9;
@@ -176,7 +177,7 @@ bool LookAlongTheFlight(He& he, Plan& plan, Vec3 ball, uint32_t rest, float past
     uint32_t at = t;
     Vec3 take = ball;
     if (std::abs(ball.x) > he.HalfLength() - n.before_the_line_m) take = he.BallAt(--at);  // he takes it the tick before the line
-    he.PlanTheSave(plan, take, at, rest, ratio);
+    he.PlanTheSave(plan, take, at, rest, ratio, true);  // PES lends this point from its second copy
     return true;
   }
   return false;
@@ -188,10 +189,11 @@ void PrepareTheDive(He& he, const Numbers& n = kPes) {
   he.Look();
   bool diving = false, keeps_the_noted_point = false;
 
-  if (he.IsInHisSavingMove() && plan.marked == 0)  // a save just begun: everything anew
+  if (!he.IsInHisSavingMove() && plan.marked == 0)  // neither saving nor marked: everything anew
     he.ForgetThePlan();
   else
     diving = DiveStillStands(he, plan, n);
+  if (!diving) plan.under_way = 0;  // PES's callees are lent the plan as it stands
   // A point noted for him (record +0x143C) that lies farther from the goal than he does.
   if (!diving && !he.EventIsNew() && he.NotedPointIsFresh() && he.NotedPointIsFartherThanHim())
     keeps_the_noted_point = he.MayKeepTheNotedPoint();

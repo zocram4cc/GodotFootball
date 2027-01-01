@@ -192,7 +192,8 @@ void Choose(PesState& s, uint64_t asked, uint64_t jobs) {
   const float step_up = At<float>(step), step_across = At<float>(step + 8);
   const float fast = CallFromPesFrame<float>(s, pes_fn_14043C430, n.carrier_kmh);
   const float off = CallFromPesFrame<float>(s, pes_fn_14043A0A0, way, course);
-  if (!(n.carrier_off > float(std::abs(double(off)))) && std::sqrt(step_across * step_across + step_up * step_up) > fast) return;
+  // Running the team's way and fast: no cross yet.
+  if (n.carrier_off > float(std::abs(double(off))) && std::sqrt(step_across * step_across + step_up * step_up) > fast) return;
   const Vec3& ball = At<Vec3>(CallFromPesFrame<uint64_t>(s, pes_fn_140A57800, At<uint64_t>(Main() + kMainBall)));
   if (ball.y > n.ball_low) return;
 

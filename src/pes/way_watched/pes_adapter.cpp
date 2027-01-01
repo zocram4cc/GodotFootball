@@ -74,7 +74,7 @@ class Way {
   }
   static uint64_t Players() { return At<uint64_t>(kPlayers); }
   uint64_t Record() const { return At<uint64_t>(ask_ + kAskRecord); }
-  uint32_t Direction() const { return uint32_t(int64_t(At<float>(At<uint64_t>(ask_ + kAskMan) + kManDirection))); }
+  uint32_t Direction() const { return uint32_t(int32_t(At<float>(At<uint64_t>(ask_ + kAskMan) + kManDirection))); }
 
   PesState& s_;
   const uint64_t ask_, from_, to_, slot_;

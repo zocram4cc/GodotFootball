@@ -77,8 +77,7 @@ void Rate(PesState& s, const Asked& a) {
   if (CallFromPesFrame<int>(s, pes_fn_140A58320, think) == n.runs_motion_kind)
     run = Ramp(CallFromPesFrame<float>(s, pes_fn_140477130, body), n.run_slow, n.run_fast);
   const float turn = Ramp(At<float>(a.out + kOffHis), n.turn_from, n.turn_to);
-  const float height = At<float>(a.info + kInfoBallHeight);
-  const float lifted = n.ball_down > height ? 0.0f : height >= n.ball_up ? 1.0f : (height - n.ball_down) / 0.891314f;
+  const float lifted = Ramp(At<float>(a.info + kInfoBallHeight), n.ball_down, n.ball_up);
   At<float>(a.out + kDifficulty) = ball_part * n.ball_weight + At<float>(a.out + kDifficulty) + run * n.run_weight + turn * n.turn_weight + lifted;
   const float passing = float(At<uint8_t>(CallFromPesFrame<uint64_t>(s, pes_fn_14124DAD0, think) + kGiftsPassing));
   const bool ordered = CallFromPesFrame<bool>(s, pes_fn_140A63950, a.context, At<uint32_t>(a.passer + 8), 6, 0xFF);

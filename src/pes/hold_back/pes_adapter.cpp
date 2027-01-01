@@ -81,7 +81,7 @@ class Man {
     return Angle(Ask<uint64_t>(pes_fn_140439E50, stack_ + kOfMate, mine_ + kMotionPosition, body_ + kBodyPoint));
   }
   bool HolderIsDeep() const {
-    return !(-At<float>(field_ + kFieldBoxLine) <= float(At<int8_t>(team_ + kTeamDirection)) * At<float>(holder_ + kMotionPosition));
+    return -At<float>(field_ + kFieldBoxLine) > float(At<int8_t>(team_ + kTeamDirection)) * At<float>(holder_ + kMotionPosition);
   }
   float DeepWay(int holder) {
     return Ask<float>(pes_fn_140587E20, analysis_, uint64_t(int64_t(At<int8_t>(team_ + kTeamDirection))), uint32_t(holder));
