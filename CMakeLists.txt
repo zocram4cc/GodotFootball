@@ -182,6 +182,7 @@ if(_pes_frame_layer)
       src/pes/man_ahead/pes_adapter.cpp
       src/pes/phase_verdict/pes_adapter.cpp
       src/pes/side_in_cone/pes_adapter.cpp
+      src/pes/level_with_aim/pes_adapter.cpp
       src/pes/carrier_keeper_clear/pes_adapter.cpp
       src/pes/carrier_keeper_short/pes_adapter.cpp
       src/pes/carrier_keeper_pass/pes_adapter.cpp
