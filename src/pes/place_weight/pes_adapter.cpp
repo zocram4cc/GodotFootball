@@ -48,7 +48,7 @@ struct WeightInPes : Questions {
 
 // (context, place) -> 0 to 1, in xmm0
 void Ask(PesState& s) {
-  constexpr uint64_t kBelow = 0x60;  // 0x60 bytes
+  constexpr uint64_t kBelow = 0x68;  // one register and 0x60 bytes
   const uint64_t ctx = s.gpr[RCX], place = s.gpr[RDX];
   s.gpr[RSP] -= kBelow;
   WeightInPes questions(s, ctx, place);
