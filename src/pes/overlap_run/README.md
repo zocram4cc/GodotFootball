@@ -25,7 +25,7 @@ He is told to go **inside** rather than outside when the man on the ball is by t
 
 Only a **full back, side midfielder or winger**, not the side's man for the ball, not down. The attack level says how far up the man on the ball must be:
 never at level 0; within 10 m of the box at level 1; past halfway and near their line at levels 2 and 3. Then: not ahead of the man on the ball (but
-Roberto Carlos, or a Storming Full-back, may), within 23 m of him across (15 m for a marked man), outside the width of the box, no two mates already
+Roberto Carlos, or a Storming Full-back, may), within 23 m of him across (15 m for a marked man), outside the width of the box, no mate already
 where he would go, and not two opponents goal side of him on his side of the pitch.
 
 ## Must he stop (`0x140640CC0`)
