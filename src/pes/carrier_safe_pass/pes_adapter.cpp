@@ -10,12 +10,14 @@
 #include "../pes_replace.hpp"
 #include "../touch_memory.hpp"
 #include "feet.hpp"
+#include "space.hpp"
 #include "safe_pass.hpp"
 
 #define PES_FUNCTIONS(X)                                                                                                                       \
   X(140A71260) X(140A714A0) X(14063DE20) X(142126B70) X(142128490) X(142128C10) X(142124950) X(140A62690) X(140A4EE40) X(140587E70)          \
   X(14057D930) X(14063E140) X(140A4C8E0) X(141052E30) X(1404C8DC0) X(140A6D0D0) X(140A57650) X(140A8F7C0) X(140474C40) X(14063DAB0)          \
-  X(140A8F860) X(140A4FEA0) X(14043A020) X(14043A0A0) X(140481B00) X(140A48910)
+  X(140A8F860) X(140A4FEA0) X(14043A020) X(14043A0A0) X(140481B00) X(140A48910)          \
+  X(140A714C0) X(140507740) X(1421226C0) X(141E532E0)
 #define DECLARE(va) void pes_fn_##va(PesState& s);
 PES_FUNCTIONS(DECLARE)
 #undef DECLARE
@@ -302,7 +304,89 @@ void FeetChoice(PesState& s) {
   s.gpr[RSP] = entry;
   s.gpr[0] = whom;
 }
+
+// Whom the pass is sent away to (0x142128490); space.hpp has the questions.
+class Space : Man {
+ public:
+  Space(PesState& s, uint64_t t, uint64_t stack) : Man(s, At<Thought>(t)), thought_(t), stack_(stack) {}
+
+  uint32_t Choose(bool lane) {
+    const SpaceNumbers& n = kSpace;
+    const int side = SideOf(Me());
+    const uint64_t team = Team(side);
+    const Pressed& pressed = PressureOnTheCarrier(view_);
+    const auto& about_him = At<pes::touch::Ranking>(view_ + kViewRanking);  // INF: both teams by their distance to him
+    if (!IsHemmedAfterLongPeace(At<uint32_t>(AddressOf(pressed) + kFramesUnpressed), TicksIn(n.unpressed_s), about_him.men[Others()][0].value)) {
+      if (!IsPlayer(Me())) return kNobody;
+      const uint64_t goals = pes::Call<uint64_t>(s_, pes_fn_140A714C0, analysis_, Way());
+      const auto& from_goal = At<pes::touch::Ranking>(goals);
+      const float squared = (&from_goal.men[0][0])[from_goal.place[Me()] + (Me() < kTeamSize ? 0 : kTeamSize)].value;
+      const float line = At<float>(analysis_ + kAnalysisLineBehind + pes::defence::kOffsideLineBytes * uint64_t(side));
+      if (!IsFarEnoughUp(squared, he_.forward, Place(Me()).x, line)) return kNobody;
+    }
+    const uint64_t rankings = pes::Call<uint64_t>(s_, pes_fn_140507740, analysis_, Me());
+    for (int rank = 0; rank < kTeamSize; ++rank) {
+      const auto& entry = At<pes::touch::Ranking>(rankings).men[side][rank];
+      const uint32_t mate = entry.number;
+      if (!IsPlayer(mate) || IsTooFarToSendAway(entry.value)) return kNobody;  // the list is by distance
+      const int nth = Nth(mate);
+      if (At<int32_t>(team + pes::touch::kTeamPlaceKinds + 4 * nth) == pes::touch::kGoalkeeper) continue;
+      const float kmh = Kmh(mate);
+      if (!(n.running_kmh > kmh) &&
+          RunsTheWrongWay(kmh, std::fabs(pes::Call<float>(s_, pes_fn_14043A0A0, RunsTo(mate), At<float>(team + pes::touch::kTeamHeading)))))
+        continue;
+      if (passes_.mate[nth] != kCanGetIt) continue;
+      if (IsWorthSending(mate, passes_.into_space[nth], team) && IsTheWayBeyondFree(mate, passes_.into_space[nth], team, lane)) return mate;
+    }
+    return kNobody;
+  }
+
+ private:
+  bool IsWorthSending(uint32_t mate, const PassTo& pass, uint64_t team) {
+    const SpaceNumbers& n = kSpace;
+    Vec3& place = At<Vec3>(stack_ + kMovedAt);
+    place = pass.to;
+    float& way = At<float>(stack_ + kWayAt);
+    way = pes::Wrapped(At<float>(team + pes::touch::kTeamHeading));
+    pes::Call<void>(s_, pes_fn_140A8F7C0, AddressOf(place), AddressOf(way), pass.distance * n.moved_on_part);
+    const float seen = At<float>(pes::Call<uint64_t>(s_, pes_fn_140474C40, AddressOf(senses_.ball), stack_, AddressOf(place)));
+    const float off = std::fabs(pes::Call<float>(s_, pes_fn_14043A0A0, At<float>(team + pes::touch::kTeamHeading), seen));
+    const float from_ball = SquaredTo(senses_.ball, place);
+    if (!IsAPlaceToSendHim({off, pass.openness, pass.difficulty, pass.from_his_facing, he_.forward, place.x, senses_.ball.x, from_ball}))
+      return false;
+    return pes::Call<bool>(s_, pes_fn_1421226C0, thought_, mate, uint32_t{0});
+  }
+
+  // From where the pass would go, the way of the attack.
+  bool IsTheWayBeyondFree(uint32_t mate, const PassTo& pass, uint64_t team, bool lane) {
+    const SpaceNumbers& n = kSpace;
+    float& way = At<float>(stack_ + kWayAt);
+    way = pes::Wrapped(At<float>(team + pes::touch::kTeamHeading));
+    Vec3& from = At<Vec3>(stack_ + kPassAt);
+    from = pass.to;
+    constexpr uint32_t kNobodyLeftOut = 0xFFFFFFFF;
+    return pes::Call<bool>(s_, pes_fn_14063DE20, teams_, mate, AddressOf(from), AddressOf(way), n.way_length, n.way_angle, n.way_width, 0,
+                           TicksIn(n.way_ahead_s), uint8_t(lane), kNobodyLeftOut);
+  }
+
+  static constexpr uint64_t kViewRanking = 0x2128, kFramesUnpressed = 0x20;  // OPEN both
+  static constexpr uint64_t kAnalysisLineBehind = 0x3C;                     // a line of each side, OPEN, one OffsideLine before +0x40
+  static constexpr uint64_t kMovedAt = 0x10, kPassAt = 0x20, kWayAt = 0x30;  // of the stack it lends PES
+  const uint64_t thought_, stack_;
+};
+
+void SpaceChoice(PesState& s) {
+  constexpr uint64_t kSpaceFrame = 0x200, kLent = 0x80;
+  const uint64_t t = s.gpr[RCX], entry = s.gpr[RSP];
+  const bool lane = uint8_t(s.gpr[RDX]) != 0;
+  s.gpr[RSP] = entry - kSpaceFrame;
+  Space space(s, t, entry - kSpaceFrame + kLent);
+  const uint32_t whom = space.Choose(lane);
+  s.gpr[RSP] = entry;
+  s.gpr[0] = whom;
+}
 }  // namespace
 
 PES_REPLACE(14212B520, ThinkOfPlayingItSafe, {s.gpr[RDX], sizeof(Answer)})
 PES_REPLACE_ANSWERS(142126B70, FeetChoice, 1)
+PES_REPLACE_ANSWERS(142128490, SpaceChoice, 1)

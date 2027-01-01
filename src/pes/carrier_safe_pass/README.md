@@ -13,7 +13,8 @@ When the man on the ball wants to be rid of it (PES's function `0x14212B520`). H
 1. **Is he pressed?** Always when he is in danger. Else: an opponent in his first ring, or more than one in the second, or one in the third while
    he faces more than 135 degrees from where he is going.
 2. Not in danger: if the way from him to the goal is free (an 80 degree cone, 3 m wide, as far as the goal), there is nothing to be safe from.
-3. Pressed, he sends the ball **into space** to a mate, if PES finds one (`0x142128490`, translated).
+3. Pressed, he sends the ball **into space** to a mate, if there is one (`0x142128490`, `space.cpp`: the nearest mate within 30 m who
+   runs with the attack, can be sent a clear pass on into space and has 10 m of free way beyond it). **UNPROVEN: not built, not compared.**
 4. Else he passes **to the feet** of a mate (`0x142126B70`, below), as a one-two when the mate can run on and give it back
    ([carrier_one_two](../carrier_one_two/README.md)).
 
@@ -50,4 +51,4 @@ fifth match, the made-up situations, the line counts and the whole matches are s
 
 ## Open
 
-What the translated choice of a mate into space weighs, and what rules a safe pass out (a byte of his view, +0x31C0).
+What rules a safe pass out (a byte of his view, +0x31C0).

@@ -57,4 +57,27 @@ struct FeetNumbers {
 
 inline constexpr FeetNumbers kFeet{};
 
+struct SpaceNumbers {
+  // When it is looked at at all: the man is long unpressed (frames of `+0x20` of his pressure, OPEN) with somebody at his feet, or he is far from
+  // his own goal and not behind his side's line in his own half.
+  float unpressed_s = 3;
+  float at_his_feet_squared = 9;        // metres squared, 3 m
+  float from_own_goal_squared = 1600;   // metres squared, 40 m (INF: which goal, see space.hpp)
+  // The mates, nearest to him first, none farther than this.
+  float mate_within_squared = 900;      // 30 m
+  float running_kmh = 5;                // from this pace he must run
+  float running_off_attack = 70;        // within this of the way of the attack
+  // Where he would be sent: his pass into space moved on by this part of its length, the way of the attack.
+  float moved_on_part = 0.5f;
+  float off_attack = 135;               // that place, seen from the ball, must lie less than this off the attack
+  int open_needed = 3;
+  float difficulty = 1;
+  float turned_from_facing = 60;        // the pass, from where the man faces, at most
+  float from_ball_least_squared = 100, from_ball_most_squared = 900;  // 10 to 30 m
+  // The way free beyond the place of the pass.
+  float way_length = 10, way_angle = 60, way_width = 5, way_ahead_s = 1;
+};
+
+inline constexpr SpaceNumbers kSpace{};
+
 }  // namespace pes::carrier_safe_pass
