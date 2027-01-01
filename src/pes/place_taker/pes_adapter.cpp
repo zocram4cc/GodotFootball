@@ -108,7 +108,7 @@ class Taker {
     const float x = pos.x * way, z = pos.z * way;
     const Vec3& place = At<Vec3>(at_);
 
-    if (stay == line_ && (0 <= place.z - across_) != (0 <= spot.z - across_)) {
+    if (stay == line_ && (0 > place.z - across_) != (0 > spot.z - across_)) {
       if (!may_cross_) return;
       const Vec3& other = At<Vec3>(man_ + kManPlaces + (slot_ == 0 ? 12 : 0));
       const float dz = z - place.z, dx = x - place.x, oz = z - other.z, ox = x - other.x;
@@ -133,10 +133,10 @@ class Taker {
     if (!(uint32_t(kind - 2) <= 1 || kind == 13)) score += kPes.busy_penalty;
     if (ball_of_two_ && line_ == 0 && IsTurnedAway(him)) score += kPes.turned_penalty;
 
-    if (best_ <= score) return;
+    if (!(best_ > score)) return;
     const float sz = spot.z - At<Vec3>(at_).z, sx = spot.x - At<Vec3>(at_).x;
     const float spot_away = std::sqrt(sz * sz + sx * sx);
-    if (!(kPes.clearly_better <= std::abs(best_ - score)) && !(spot_away <= best_spot_) && std::abs(spot_away - best_spot_) > kPes.spot_slack) return;
+    if (kPes.clearly_better > std::abs(best_ - score) && spot_away > best_spot_ && std::abs(spot_away - best_spot_) > kPes.spot_slack) return;
     chosen_ = uint32_t(nth);
     best_ = score;
     best_spot_ = spot_away;
