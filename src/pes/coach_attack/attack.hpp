@@ -68,7 +68,7 @@ void TryToAttack(Bench& bench, const Numbers& n = kPes) {
   bench.ReadTheMatch();
   if (bench.Goals(bench.Mine()) > bench.Goals(bench.Theirs())) return;
   const int minute = bench.Minute();
-  if (bench.ChangesMade() >= Allowed(bench.PeriodNow(), minute, n)) return;
+  if (uint32_t(bench.ChangesMade()) >= uint32_t(Allowed(bench.PeriodNow(), minute, n))) return;  // unsigned, as PES compares
   if (bench.Goals(bench.Mine()) != 0 || bench.PeriodNow() <= kHalfTime) {
     if (bench.Goals(bench.Mine()) == bench.Goals(bench.Theirs())) {
       const uint32_t mine = bench.Stat6(bench.Mine());  // OPEN which statistic
