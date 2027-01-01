@@ -259,6 +259,7 @@ if(_pes_frame_layer)
       src/pes/nearest_to_point/pes_adapter.cpp
       src/pes/sort_by_distance/pes_adapter.cpp
       src/pes/copy_record/pes_adapter.cpp
+      src/pes/trail_update/pes_adapter.cpp
       src/pes/defender_tackle/tackle.cpp
       src/pes/defender_tackle/pes_adapter.cpp
       src/pes/keeper_save/save.cpp
