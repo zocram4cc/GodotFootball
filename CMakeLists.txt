@@ -264,6 +264,8 @@ if(_pes_frame_layer)
       src/pes/mark_place/place.cpp
       src/pes/mark_place/choose.cpp
       src/pes/mark_place/pes_adapter.cpp
+      src/pes/mark_whom/points.cpp
+      src/pes/mark_whom/pes_adapter.cpp
       src/pes/marking/pes_adapter.cpp
       src/pes/defender_cover/when.cpp
       src/pes/defender_cover/places.cpp
