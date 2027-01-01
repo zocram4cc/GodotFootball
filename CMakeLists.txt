@@ -267,6 +267,7 @@ if(_pes_frame_layer)
       src/pes/opponents_near/pes_adapter.cpp
       src/pes/marking_reach/pes_adapter.cpp
       src/pes/side_man/listed_adapter.cpp
+      src/pes/side_man/kicking_adapter.cpp
       src/pes/side_man/pes_adapter.cpp
       src/pes/cross_mate/pes_adapter.cpp
       src/pes/spot_worth/pes_adapter.cpp
