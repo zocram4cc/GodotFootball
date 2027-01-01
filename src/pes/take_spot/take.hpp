@@ -38,9 +38,9 @@ inline bool MayTakeSpot(Match& match, uint32_t man, int32_t index) {
   if (match.TeamAsksFirst() && match.Check6405C0(man)) return false;
   const float back = kNumbers.back_of_box_m - match.BoxLine();
   const float width = match.BoxHalfWidth();
-  if (!(back <= match.Forward() * match.Ball().x) && !(std::abs(match.Ball().z) <= width)) return true;
+  if (back > match.Forward() * match.Ball().x && std::abs(match.Ball().z) > width) return true;
   if (match.Spot(index).x > 0.0f) return false;
-  if (match.Check6405C0(man) && !(match.Spot(index).x <= kNumbers.far_back_x)) return false;
+  if (match.Check6405C0(man) && match.Spot(index).x > kNumbers.far_back_x) return false;
   const float held = match.HolderOf(index) == number ? kNumbers.held_more_m : 0.0f;
   return !(width + kNumbers.wide_past_box_m + held > std::abs(match.Spot(index).z));
 }
