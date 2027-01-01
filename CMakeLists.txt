@@ -253,6 +253,7 @@ if(_pes_frame_layer)
       src/pes/save_reach/pes_adapter.cpp
       src/pes/front_target/pes_adapter.cpp
       src/pes/mate_runs/pes_adapter.cpp
+      src/pes/run_across/pes_adapter.cpp
       src/pes/keeper_rush/rush.cpp
       src/pes/keeper_rush/pes_adapter.cpp
       src/pes/defender_press/press.cpp
