@@ -168,6 +168,7 @@ if(_pes_frame_layer)
       src/pes/command_base_position/pes_adapter.cpp
       src/pes/dead_ball_hold/pes_adapter.cpp
       src/pes/ground_bearing/pes_adapter.cpp
+      src/pes/run_fitness/pes_adapter.cpp
       src/pes/carrier_dribble/pes_adapter.cpp
       src/pes/carrier_kick/pes_adapter.cpp
       src/pes/carrier_safe_pass/pes_adapter.cpp
