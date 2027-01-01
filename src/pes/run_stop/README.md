@@ -51,8 +51,8 @@ From here `held` means his order holds him to the run: the order's flag `+0x30` 
 | 25 | the pass to him would be cut out (`0x1405A1CC0`) | over | `0x14068A00B` |
 | 26 | not counter: the man on the ball is in a passing motion, within 0.1 s of the strike, asking for that motion to him | over | `0x14068A01D` |
 
-Then PES's last list, in order (the first thirty written here by hand, [stop_list](../stop_list/README.md); `reasons.cpp`; "n" = not when held, "c" = not in a counter run, "C" = only in one, and the age from which it is asked):
-The words for a rule not yet written by hand are a short label from one reading of its code (INF); the written ones have their tests in stop_list.
+Then PES's last list, in order (all written here by hand, [stop_list](../stop_list/README.md); `reasons.cpp`; "n" = not when held, "c" = not in a counter run, "C" = only in one, and the age from which it is asked):
+The words are short labels; each rule's tests are in stop_list.
 
 `0x140694320` men are missing for the cross · `0x14068EFC0` (c) straight beyond the ball towards goal · `0x14068E900` (nc) the man on the ball looks elsewhere ·
 `0x14068EC50` (nc) an opponent runs with him · `0x14068D920` (3 s) another man is the nearer choice · `0x14068B1A0` (n, 0.5 s) a team-mate crowds
@@ -73,7 +73,7 @@ Then, by think state:
 | 0x12 or 0x15: another is free for the kick (`0x140691660`), he is within 10 m of the goal line, more than 18 m across from the ball, another chance run on his side (`0x14068FD90`) or a nearer one (`0x14068FF00`) | over | `0x14068A447` |
 | 0x14: farther across than the ball (unless his order's kind is 0x13), or within 7 m of the touchline | over | `0x14068A4F1` |
 
-And at the end: not held, his place off the cross (`0x14068AC40`), no angle to be found (`0x1406900A0`) or behind a team-mate out wide
+And at the end: not held, his place off the cross (`0x14068AC40`), no angle to be found (`0x1406900A0`) or he is covered out wide
 (`0x140693EF0`); a team-mate stands between (`0x14068C1A0`), the cross cannot reach him (`0x14068D730`), his place is across the goal
 (`0x14068FC70`), the overlap takes the room (`0x14068CDE0`), too close and beyond the ball (`0x14068CC40`), another has just played it
 (`0x14068BAA0`), the run to the back post is over (`0x1406910C0`); an order of kind 1 with the ball past him. Else the run goes on.

@@ -12,8 +12,8 @@ using ball_flight::Vec3;
 
 inline constexpr uint32_t kPlayers = 22;  // a man's number from here on: nobody
 
-// The rules still PES's own, by what they ask. Each name is a short label from one reading of its code: INF, both what it tests and what PES means
-// by it, until the rule is written by hand (stop_list has the written ones, with their tests in its README.md).
+// The questions asked of rules outside this module, by what they ask. Each name is a short label (what PES means by a rule is INF). The last list's
+// rules are written in stop_list (tests in its README.md); the ones before it are still PES's.
 // "keeps": yes means he goes on. All others: yes means the run is over.
 enum class Reason {
   // The man on the ball is about to play him.
@@ -78,11 +78,11 @@ enum class Reason {
   kChanceRunTooLate,
   kPassWillNotReachHim,
   kAnotherFreeForTheKick,
-  kAnotherChanceRunOnHisSide,
+  kAnotherChanceRunHoldsIt,
   kAnotherChanceRunNearer,
   kPlaceOffTheCross,
   kNoAngleToBeFound,
-  kBehindATeamMateOutWide,
+  kCoveredOutWide,
   kTeamMateStandsBetween,
   kCrossCannotReachHim,
   kPlaceAcrossTheGoal,

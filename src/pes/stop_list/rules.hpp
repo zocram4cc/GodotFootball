@@ -1,4 +1,4 @@
-// Thirty rules of the last list of the run stop rule (run_stop): each answers yes when this man's run is over, no to go on to the next rule.
+// The last list of the run stop rule (run_stop): each answers yes when this man's run is over, no to go on to the next rule.
 // No address of PES's here: the match is asked through Match (pes_adapter.cpp).
 #pragma once
 #include <cmath>
@@ -90,6 +90,7 @@ class Match {
   virtual int OpponentsNearHim(float radius_m) = 0;            // 0x140A4E250
   virtual uint32_t OpponentByDistance(uint32_t rank) = 0;      // the other side's `rank`th nearest to the man
   virtual uint32_t MateByForwardness(uint32_t rank) = 0;       // his side's `rank`th man in PES's ranking the way it attacks
+  virtual uint32_t OpponentByForwardness(uint32_t rank) = 0;   // the other side's, in the same ranking
   virtual Vec3 MovePerTick(uint32_t player) = 0;               // +0x574 of his motion
   virtual float FramesUntilAtBall(uint32_t player) = 0;
   virtual bool IsBeyondOffsideLineFor(uint32_t player, float margin) = 0;
@@ -109,6 +110,27 @@ class Match {
   virtual uint32_t SideTarget() = 0;                           // 0x140A63020 of his side, INF: the man the ball is for
   virtual Near OpponentAtRank(uint32_t rank) = 0;              // by the man's list of distances
   virtual bool IsOpponentFlagged(uint32_t rank) = 0;           // +0x4C00 of the other team, OPEN
+  virtual bool IsPointInCone(uint32_t player, const Vec3& point, float bearing, float cone_deg, float reach_m) = 0;  // 0x140A53DA0
+  virtual float OffsideLine(int side) = 0;                     // x of that side's line
+  virtual bool CanStillGetIt() = 0;                            // 0x140594A10 for the man, INF
+  virtual uint32_t EventsMan() = 0;                            // 0x140A62E40 of what 0x140A3E900 names, OPEN
+  virtual uint32_t FramesLeftOfPass(uint32_t passer) = 0;      // 0x140653480, INF
+  virtual uint32_t FramesToPlace() = 0;                        // 0x140655660: the man to the place last found, INF
+  virtual float BearingOfLineWith(uint32_t player) = 0;        // 0x140A71260 of the analysis, OPEN
+  virtual int PositionOf(uint32_t number) = 0;                 // +0x4C00 of the team: 0 the goalkeeper
+  virtual Vec3 AdjustedPlace() = 0;                            // 0x140599FF0 of the place last found, OPEN
+  virtual bool IsInTheBallsArcs(float bearing) = 0;            // 0x140A72180 of the analysis +0x24C6A, INF
+  virtual Vec3 Stepped(const Vec3& from, float heading, float length_m) = 0;
+  virtual bool CrossSideAllows(uint8_t flag) = 0;              // 0x140694EE0, OPEN
+  virtual int PathPoints(uint32_t player) = 0;                 // of his motion
+  virtual Vec3 PathPoint(uint32_t player, uint8_t index) = 0;
+  virtual bool CrossesLineAcross(const Vec3& a, const Vec3& b, float x, Vec3& out) = 0;  // the way a-b over the line across the pitch at x
+  virtual float TeamSoonest(uint32_t player) = 0;              // frames until he is at the ball, by the team's own table
+  virtual int EventTick() = 0;                                 // of the ball's last event
+  virtual int Tick() = 0;
+  virtual uint32_t EventPlayer() = 0;                          // the man of the ball's last event
+  virtual bool IsEngaged(uint32_t player) = 0;                 // 0x1408C75C0 says 2 or 1 of him, OPEN
+  virtual bool OpponentInConeUnflagged(uint32_t of, float bearing, float cone_deg, float reach_m) = 0;  // 0x140A4E720, both flags off
   // The way of `length_m` on `heading` kept on the pitch (0x140A544D0, 2.5 m), and whether opponent `of` can cut a ball of `speed_mps` to the man
   // along it: frames, below 0 where he cannot (0x14069CD40).
   virtual void AimAhead(float heading, float length_m) = 0;
@@ -146,6 +168,9 @@ inline float SignOf(float side) { return 0.0f > side ? -1.0f : 1.0f; }
 
 // PES's frames of `seconds`: what a run's age is compared with.
 inline uint32_t Frames(Match& match, float seconds) { return uint32_t(int64_t(match.FpsAsFloat() * seconds + 0.5f)); }
+
+// A pass or a shot, of the ball's events.
+inline bool IsStrike(int kind) { return (kind >= 1 && kind <= 3) || kind == 16; }
 
 // The length of a vector, summed as PES sums it.
 inline float Length(const Vec3& v) { return std::sqrt(v.y * v.y + v.x * v.x + v.z * v.z); }
@@ -190,5 +215,25 @@ bool SecondLineRunPastTheLine(Match& match);
 bool NoCrossCanReachHim(Match& match);
 bool NotNeededForTheCross(Match& match);
 bool NoCrossComing(Match& match, bool held);
+
+// another.cpp
+bool AnotherChanceRunnerHasIt(Match& match);
+bool AnotherFreeForTheKick(Match& match);
+bool AnotherChanceRunHoldsIt(Match& match);
+bool AnotherChanceRunNearer(Match& match);
+bool AnotherHasJustPlayedIt(Match& match);
+// too_late.cpp
+bool ChanceRunTooLate(Match& match);
+bool PassWillNotReachHim(Match& match);
+bool BackPostRunOver(Match& match);
+// end.cpp
+bool PlaceOffTheCross(Match& match, const Vec3& place, uint8_t flag);
+bool NoAngleToBeFound(Match& match);
+bool CoveredOutWide(Match& match);
+bool TeamMateStandsBetween(Match& match);
+bool CrossCannotReachHim(Match& match);
+bool PlaceAcrossTheGoal(Match& match);
+bool OverlapTakesTheRoom(Match& match);
+bool TooCloseBeyondTheBall(Match& match);
 
 }  // namespace pes::stop_list

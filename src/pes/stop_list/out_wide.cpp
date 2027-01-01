@@ -8,8 +8,6 @@ constexpr int kChance = 0x1E;   // the order of a chance run
 constexpr float kCrowded2 = 56.25f, kBallNear2 = 400.0f, kMateOnHim2 = 144.0f;  // 7.5 m, 20 m, 12 m
 constexpr int kThinksOfAPass = 2;  // OPEN
 
-bool IsStrike(int kind) { return (kind >= 1 && kind <= 3) || kind == 16; }  // a pass or a shot
-
 }  // namespace
 
 // Over (yes) when all hold: the ball is past a line 3 m short of the goal area's (44 m from halfway), he is within 6 m along and 7 m across of it,
