@@ -7,6 +7,7 @@
 #include "air_target.hpp"
 #include "controller_slot.hpp"
 #include "cross_striker.hpp"
+#include "due.hpp"
 #include "goal_aim.hpp"
 #include "narrow_at_back.hpp"
 #include "open_way.hpp"
@@ -654,6 +655,17 @@ void IsThePointFree(PesState& s) {
   s.gpr[RAX] = s.gpr[RAX] & ~uint64_t{0xFF};
 }
 
+// (the record): al
+void ThingIsDue(PesState& s) {
+  const uint64_t record = s.gpr[RCX];
+  const bool due = place::IsDue({.at = At<float>(record + 0x170),
+                                 .now = At<float>(record + 0x184),
+                                 .switched = (At<uint32_t>(record + 0x16C) & 1) != 0,
+                                 .count_a = At<int32_t>(record + 0x17C),
+                                 .count_b = At<int32_t>(record + 0x178)});
+  s.gpr[RAX] = (s.gpr[RAX] & ~uint64_t{0xFF}) | uint64_t(due);
+}
+
 }  // namespace
 
 PES_REPLACE_ANSWERS_A_FLOAT(140A716C0, ReadMap)
@@ -676,3 +688,4 @@ PES_REPLACE(140631420, NarrowHisPlace, {s.gpr[R8] + 8, 4})
 PES_REPLACE_ANSWERS(1405A5670, RoomAhead, 1)
 PES_REPLACE_ANSWERS(142110700, HowLongToWait, 4)
 PES_REPLACE_ANSWERS(140587920, IsThePointFree, 1, {s.gpr[RCX], 1})
+PES_REPLACE_ANSWERS(140699750, ThingIsDue, 1)
