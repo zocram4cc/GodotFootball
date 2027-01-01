@@ -227,6 +227,7 @@ if(_pes_frame_layer)
       src/pes/run_stop/when.cpp
       src/pes/box_run/box_run.cpp
       src/pes/box_run/pes_adapter.cpp
+      src/pes/move_path/move_clear.cpp
       src/pes/move_path/move_path.cpp
       src/pes/move_path/pes_adapter.cpp
       src/pes/stop_first/another_runs_that_depth.cpp
