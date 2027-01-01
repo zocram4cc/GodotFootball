@@ -34,7 +34,7 @@ bool MovesTowardsIt(He& he, float distance, float bearing, uint32_t late, float 
   } else if (reach.far > short_by || reach.longest > short_by) {
     distance -= reach.step;
   }
-  if (!(short_by < reach.longest + 1)) return false;
+  if (short_by >= reach.longest + 1) return false;  // an unordered one goes on
   if (tick < uint32_t(he.TicksPerSecond()) * 10 / 48) return false;
   if (0 > distance) {
     distance = 0;
@@ -82,7 +82,7 @@ void WaitsOrGoesToMeetIt(He& he, Plan& plan, uint32_t& needs, uint32_t tick, uin
     const uint8_t latest = uint8_t(uint8_t(tick) - uint8_t(needs) - uint8_t(spare) - uint8_t(half));
     for (uint32_t t = tick; t < kLookAhead && t - tick <= latest; ++t) {
       const Vec3 ball = he.BallAt(t);
-      if (t < cross && head < ball.y) continue;
+      if (t < cross && !(head >= ball.y)) continue;
       const uint32_t to_there = he.TicksToReach(ball);
       if (uint32_t(uint8_t(half)) + to_there + spare < tick) {
         plan.where = he.LastBallAt();

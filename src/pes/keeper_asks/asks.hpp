@@ -13,9 +13,9 @@ inline constexpr uint32_t kPlayersCount = 22, kLookAhead = 250;
 template <typename He>
 bool AHighBallDropsBeforeHim(He& he, const Numbers& n = kPes) {
   const auto event = he.LastEventPoint();
-  if (!(n.high_from_m <= event.y)) return false;
+  if (n.high_from_m > event.y) return false;
   he.Look();
-  if (!(he.SquaredFromHim(event) <= n.looked_at_within_squared_m2)) return false;
+  if (he.SquaredFromHim(event) > n.looked_at_within_squared_m2) return false;
   const float ball_speed = he.BallSpeed();  // metres a tick (INF)
   const float rate = he.TicksPerSecondAsNumber();
   const float kmh = rate * n.seconds_in_a_minute * n.seconds_in_a_minute / n.metres_in_a_km * ball_speed;
@@ -52,7 +52,7 @@ bool AHighBallIsMetSoon(He& he, const Numbers& n = kPes) {
   constexpr int kLow = 6, kHigh = 7;
   const float low_reach = he.Reach(kLow, ratio);
   const float middle = (he.Reach(kHigh, ratio) + low_reach) * 0.5f;
-  if (!(high <= middle)) return true;
+  if (high > middle) return true;
   const float latest = float(uint64_t(uint32_t(he.TicksPerSecond()))) * n.late_by_s + float(uint64_t(hands));
   return !(ticks > latest) && closing != 0;
 }
@@ -61,13 +61,13 @@ bool AHighBallIsMetSoon(He& he, const Numbers& n = kPes) {
 template <typename He>
 bool HisOwnManBringsItToHim(He& he, uint32_t holder, const Numbers& n = kPes) {
   he.LookAtHisGoal();
-  if (!(he.BallFromHisGoal() <= n.ball_near_goal_m)) return false;
+  if (he.BallFromHisGoal() > n.ball_near_goal_m) return false;
   if (he.HasAPlaceNearTheBall() && he.SquaredInThatPlace() > n.near_him_squared_m2) return false;
   const float mine = he.TicksToTheShot(he.Me());
   const float theirs = he.TicksToTheShot(holder);
   if (theirs > he.TicksPerSecondAsNumber() * n.mate_later_s + mine) return false;
-  if (!(he.BallOffHisWay() <= n.runs_at_him_deg)) return false;
-  return he.HisGoalBearingOffGoalward() <= n.faces_out_deg;
+  if (he.BallOffHisWay() > n.runs_at_him_deg) return false;
+  return !(he.HisGoalBearingOffGoalward() > n.faces_out_deg);
 }
 
 }  // namespace pes::keeper_asks

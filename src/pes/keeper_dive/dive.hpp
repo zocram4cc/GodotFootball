@@ -163,7 +163,7 @@ bool LookAlongTheFlight(He& he, Plan& plan, Vec3 ball, uint32_t rest, float past
     // The ball passes him within reach.
     plan.unknown_37 = 0;
     const float squared_to_it = he.SquaredFromHim(ball);
-    if (off_goalward > n.right_behind_deg || !(n.near_the_attack_deg <= off_attack)) {
+    if (off_goalward > n.right_behind_deg || n.near_the_attack_deg > off_attack) {
       constexpr int kReachOverHim = 9;
       if (ball.y > he.Reach(kReachOverHim, ratio) && squared_to_it > n.too_far_squared_m2) {
         const uint32_t eighth = uint32_t(he.TicksPerSecond()) >> 3;
