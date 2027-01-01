@@ -6,10 +6,16 @@
 
 #include "../angles.hpp"
 #include "../carrier_man.hpp"
+#include "../defence_memory.hpp"
 #include "../pes_replace.hpp"
+#include "../touch_memory.hpp"
+#include "feet.hpp"
 #include "safe_pass.hpp"
 
-#define PES_FUNCTIONS(X) X(140A71260) X(140A714A0) X(14063DE20) X(142126B70) X(142128490) X(142128C10) X(142124950)
+#define PES_FUNCTIONS(X)                                                                                                                       \
+  X(140A71260) X(140A714A0) X(14063DE20) X(142126B70) X(142128490) X(142128C10) X(142124950) X(140A62690) X(140A4EE40) X(140587E70)          \
+  X(14057D930) X(14063E140) X(140A4C8E0) X(141052E30) X(1404C8DC0) X(140A6D0D0) X(140A57650) X(140A8F7C0) X(140474C40) X(14063DAB0)          \
+  X(140A8F860) X(140A4FEA0) X(14043A020) X(14043A0A0) X(140481B00) X(140A48910)
 #define DECLARE(va) void pes_fn_##va(PesState& s);
 PES_FUNCTIONS(DECLARE)
 #undef DECLARE
@@ -21,7 +27,7 @@ using namespace pes::carrier_safe_pass;
 using pes::At;
 using pes::CallFromPesFrame;
 
-enum { RCX = 1, RDX = 2, RSP = 4, R8 = 8 };
+enum { RCX = 1, RDX = 2, RSP = 4, R8 = 8, R9 = 9 };
 constexpr uint64_t kFrame = 0xF8;                    // PES's stack below its caller's: what it calls runs there
 constexpr uint64_t kBearing = 0x60, kPlace = 0x70;  // where on it PES keeps what it lends to its callee
 constexpr uint64_t kViewInDanger = 0x31C1, kViewRuledOut = 0x31C0, kThoughtLaneIsLookedAt = 0x3D;
@@ -101,6 +107,202 @@ void ThinkOfPlayingItSafe(PesState& s) {
   s.gpr[RSP] = entry;
 }
 
+
+// Whom the pass goes to at his feet (0x142126B70); feet.hpp has the questions.
+class Feet : Man {
+ public:
+  Feet(PesState& s, uint64_t t, uint64_t stack) : Man(s, At<Thought>(t)), t_(At<Thought>(t)), stack_(stack) {}
+
+  // The number of the mate, kNobody if none will do. `scored`: how far he may turn is asked; `lane`: the way is looked at.
+  uint32_t Choose(bool scored, bool lane) {
+    const FeetNumbers& n = kFeet;
+    const uint64_t team = Team(SideOf(Me()));
+    const uint32_t keeper = Ask<uint32_t>(pes_fn_140A62690, teams_, SideOf(Me()));
+    const uint32_t soon = TicksIn(n.look_ahead_s);
+    const Vec3 me_then = PlaceIn(Me(), soon);
+    const uint32_t nearest = Ask<uint32_t>(pes_fn_140A4EE40, teams_, Others(), AddressOf(me_then), uint32_t{0});
+    if (!IsPlayer(nearest)) return kNobody;
+    const Vec3 nearest_then = PlaceIn(nearest, soon);
+    const float his_room2 = SquaredTo(me_then, nearest_then);
+    const bool hemmed = IsHemmedIn(PressureOnTheCarrier(view_).room, PressureOnTheCarrier(view_).within[1]);
+
+    uint32_t best = kNobody;
+    for (int nth = 0; nth < kTeamSize; ++nth) {
+      const uint32_t mate = Mate(nth);
+      if (!IsPlayer(mate) || mate == Me()) continue;
+      const bool is_keeper = At<int32_t>(team + pes::touch::kTeamPlaceKinds + 4 * nth) == pes::touch::kGoalkeeper;
+      const PassTo& pass = passes_.to_feet[nth];
+      const bool backwards = pass.from_attack > n.turned_from_attack, little = n.turning > pass.from_attack;
+      if (passes_.mate[nth] != kCanGetIt) continue;
+
+      if (is_keeper) {
+        if (!IsInDanger() && PressureOnTheCarrier(view_).within[0] == 0) continue;
+        if (!MayGoBackToTheKeeper(pass, n)) continue;
+      } else if (!senses_.has_the_ball && n.own_goal_squared > Ask<float>(pes_fn_140587E70, analysis_, Way(), mate)) {
+        continue;
+      }
+
+      const Pressed& pressed = PressureOnTheCarrier(view_);
+      if (scored && IsAskedHowFarHeMayTurn(pressed.within[0], pass.openness, pass.distance)) {
+        const float most = HowFarHeMayTurn({Kmh(Me()), pass.distance, pass.openness, IsInDanger(), is_keeper});
+        if (pass.from_his_facing > most) continue;
+        if (backwards && TurnsHisBodyTheWrongWay(team)) continue;
+      }
+      if (HowNearTheMateMayBe(is_keeper) > pass.distance) continue;
+      const float farthest = HowFarTheMateMayBe(
+          backwards, {pass.from_his_facing, pass.openness, he_.forward * senses_.ball.x, is_keeper}, Ask<int32_t>(pes_fn_141052E30, t_.attack));
+      if (pass.distance > farthest || pass.difficulty > n.difficulty) continue;
+      if (n.very_near > pass.distance && Kmh(mate) > n.very_near_mate_kmh) continue;
+
+      const int of_the_team = Nth(mate);
+      const uint32_t frames = uint32_t(int64_t(passes_.to_feet[of_the_team].distance / Ask<float>(pes_fn_1404C8DC0, n.ball_kmh)));
+      const Vec3 mate_then = PlaceIn(mate, frames);
+      const uint32_t opponent = Ask<uint32_t>(pes_fn_140A4EE40, teams_, Others(), AddressOf(mate_then), uint32_t{0});
+      const bool asks_nothing = hemmed && n.hemmed_off_attack > pass.from_attack && pass.distance > n.hemmed_far;
+      if (!asks_nothing) {
+        if (IsPlayer(opponent) && !IsOpponentFarEnough(opponent, mate, mate_then, frames, pass, is_keeper, little, n)) continue;
+        if (IsPlayer(opponent) && !HasMoreRoomThanHe(opponent, mate, mate_then, frames, his_room2, backwards, is_keeper)) continue;
+        if (!little && !IsFreerThanHim(PressureOn(view_, of_the_team).room, PressureOnTheCarrier(view_).room, pass.distance, hemmed, backwards))
+          continue;
+      }
+      if (OpennessNeededAtFeet(hemmed, little, is_keeper) > pass.openness) continue;
+      if (!little && !IsTheWayFree(pass, lane)) continue;
+      if (is_keeper && IsAnOpponentBeforeTheKeeper(mate)) continue;
+
+      if (!IsPlayer(best)) {
+        best = mate;
+        continue;
+      }
+      best = Preferred(best, mate, of_the_team, keeper, is_keeper, n);
+    }
+    return best;
+  }
+
+ private:
+  template <typename Result, typename... Arguments>
+  Result Ask(void (*function)(PesState&), Arguments... arguments) {
+    return pes::Call<Result>(s_, function, arguments...);
+  }
+  bool IsInDanger() const { return At<uint8_t>(view_ + kViewInDanger) != 0; }
+  float Bearing(const Vec3& from, const Vec3& to) {
+    return At<float>(Ask<uint64_t>(pes_fn_140474C40, AddressOf(from), stack_, AddressOf(to)));
+  }
+
+  // The goalkeeper when he may be given it: without the ball, a near one not too fast, and a far one not past his side's line or out of a pressed man.
+  bool MayGoBackToTheKeeper(const PassTo& pass, const FeetNumbers& n) {
+    const uint64_t ball = At<uint64_t>(Main() + kMainBall);
+    const float kmh = ticks_s_ * 60.0f * 60.0f / 1000.0f * Ask<float>(pes_fn_140A57650, ball, uint32_t{0});
+    if (!senses_.has_the_ball && n.keeper_ball_within > pass.distance) {
+      if (Ask<bool>(pes_fn_140A6D0D0, ball)) return false;
+      if (kmh > n.keeper_ball_kmh) return false;
+    }
+    if (senses_.has_the_ball) return true;
+    if (pass.distance > n.keeper_far) {
+      const float line = At<float>(analysis_ + pes::defence::kAnalysisOffsideLines + pes::defence::kOffsideLineBytes * uint64_t(SideOf(Me())));
+      if (he_.forward * At<Vec3>(Motion(Me()) + kMotionPosition).x > he_.forward * line + n.keeper_beyond_line) return false;
+    }
+    if (senses_.meets_the_ball && senses_.ball.y >= n.keeper_ball_height) return false;
+    return PressureOnTheCarrier(view_).room == 0;
+  }
+
+  // His body goes against the attack and away from where he faces.
+  bool TurnsHisBodyTheWrongWay(uint64_t team) {
+    constexpr uint64_t kDoingBearing = 0x124;  // INF: the bearing of what his body does
+    const float body = At<float>(Ask<uint64_t>(pes_fn_140A48910, Main(), Me()) + kDoingBearing);
+    const float off_facing = Ask<float>(pes_fn_140481B00, AddressOf(senses_.facing), body);
+    const float off_attack = std::fabs(Ask<float>(pes_fn_14043A0A0, At<float>(team + pes::touch::kTeamHeading), body));
+    return TurnsAgainstHisBody(off_attack, off_facing);
+  }
+
+  bool IsOpponentFarEnough(uint32_t opponent, uint32_t mate, const Vec3& mate_then, uint32_t frames, const PassTo& pass, bool is_keeper, bool little,
+                           const FeetNumbers& n) {
+    bool near_goal = is_keeper;
+    if (!near_goal) near_goal = n.near_own_goal > Ask<float>(pes_fn_14057D930, analysis_, Way(), mate);
+    // Else only a pass that turns, to a mate 0x14063E140 says no of (INF: one no opponent can shoot from), asks for this.
+    if (!near_goal && (little || Ask<bool>(pes_fn_14063E140, teams_, mate, uint32_t{0}))) return true;
+    const float reach = OpponentsReach(pass.distance, near_goal);
+    const Vec3 opponent_then = PlaceIn(opponent, frames);
+    return !(reach * reach >= SquaredTo(mate_then, opponent_then));
+  }
+
+  bool HasMoreRoomThanHe(uint32_t opponent, uint32_t mate, const Vec3& mate_then, uint32_t frames, float his_room2, bool backwards, bool is_keeper) {
+    const Vec3 opponent_then = PlaceIn(opponent, frames);
+    const float mates2 = SquaredTo(mate_then, opponent_then);
+    const float more = RoomAskedBesideHisOwn(he_.forward * At<Vec3>(Motion(mate) + kMotionPosition).x, backwards, is_keeper);
+    const float asked = std::sqrt(his_room2) + more;
+    return !(asked * asked > mates2);
+  }
+
+  bool IsTheWayFree(const PassTo& pass, bool lane) {
+    const FeetNumbers& n = kFeet;
+    Vec3& end = At<Vec3>(stack_ + kEndAt);
+    end = senses_.ball;
+    Ask<void>(pes_fn_140A8F7C0, AddressOf(end), AddressOf(pass.direction), pass.distance);
+    const float width = WidthOfTheWay(pass.distance);
+    const float& back = At<float>(Ask<uint64_t>(pes_fn_140474C40, AddressOf(end), stack_, AddressOf(senses_.ball)));
+    Vec3& copy = At<Vec3>(stack_ + kCopyAt);
+    copy = end;
+    constexpr uint32_t kNobodyLeftOut = 0xFFFFFFFF;
+    return Ask<bool>(pes_fn_14063DAB0, teams_, he_.player, AddressOf(copy), AddressOf(back), width, n.way_angle, uint8_t{0},
+                     pes::Call<uint32_t>(s_, pes_fn_141E532E0) >> 2, uint8_t(lane), kNobodyLeftOut);
+  }
+
+  bool IsAnOpponentBeforeTheKeeper(uint32_t mate) {
+    const FeetNumbers& n = kFeet;
+    const Vec3 then = PlaceIn(mate, pes::Call<uint32_t>(s_, pes_fn_141E532E0) >> 2);
+    Vec3& at = At<Vec3>(stack_ + kEndAt);
+    at = then;
+    const float to_him = Bearing(senses_.ball, at);
+    const float distance = Ask<float>(pes_fn_140A8F860, AddressOf(senses_.ball), AddressOf(at));
+    return Ask<bool>(pes_fn_140A4FEA0, teams_, Others(), AddressOf(senses_.ball), to_him, n.keeper_way_cone, distance, n.keeper_way_from, uint8_t{1});
+  }
+
+  // Of the best so far and one more who will do.
+  uint32_t Preferred(uint32_t best, uint32_t mate, int nth, uint32_t keeper, bool is_keeper, const FeetNumbers& n) {
+    const PassTo &so_far = passes_.to_feet[Nth(best)], &pass = passes_.to_feet[nth];
+    if (Ask<bool>(pes_fn_140A4C8E0, teams_, Me()) &&
+        Ask<float>(pes_fn_14043A020, At<float>(Team(SideOf(Me())) + pes::touch::kTeamHeading), AddressOf(senses_.facing)) > n.dribbler_turned) {
+      const auto& to_the_ball = At<pes::touch::Ranking>(analysis_ + pes::touch::kAnalysisNearest);
+      if (!(n.ball_marked_squared < to_the_ball.men[Others()][0].value)) {
+        if (so_far.from_his_facing > pass.from_his_facing) return mate;
+        return keeper == best ? mate : best;
+      }
+    }
+    if (is_keeper) return best;
+    if (keeper == best) return mate;
+    const Vec3 own_goal{int8_t(int(he_.forward)) == -1 ? HalfLength() : -HalfLength(), 0, 0};
+    const float to_goal2 = SquaredTo(senses_.ball, own_goal);
+    const uint64_t best_motion = Motion(best), mate_motion = Motion(mate);
+    const auto nearest = [&](uint32_t who) {
+      return std::sqrt(At<pes::touch::Ranking>(analysis_ + pes::touch::kAnalysisDistances + who * uint64_t(pes::touch::kDistancesBytes))
+                           .men[Others()][0]
+                           .value);
+    };
+    const float best_room = nearest(best), mate_room = nearest(mate);
+    const float best_up = he_.forward * At<Vec3>(best_motion + kMotionPosition).x, mate_up = he_.forward * At<Vec3>(mate_motion + kMotionPosition).x;
+    if (n.own_goal_near_squared > to_goal2)
+      return IsPreferredByOwnGoal({so_far.openness, best_room, best_up}, {pass.openness, mate_room, mate_up}) ? mate : best;
+    return mate_up > best_up ? mate : best;
+  }
+
+  float HalfLength() { return At<float>(At<uint64_t>(Main() + kMainField) + kFieldHalfLength); }
+
+  static constexpr uint64_t kEndAt = 0x10, kCopyAt = 0x20;  // of the stack it lends PES
+  const Thought& t_;
+  const uint64_t stack_;
+};
+
+void FeetChoice(PesState& s) {
+  constexpr uint64_t kFeetFrame = 0x200, kLent = 0x80;
+  const uint64_t t = s.gpr[RCX], entry = s.gpr[RSP];
+  const bool scored = uint8_t(s.gpr[RDX]) != 0, lane = uint8_t(s.gpr[R9]) != 0;
+  s.gpr[RSP] = entry - kFeetFrame;
+  Feet feet(s, t, entry - kFeetFrame + kLent);
+  const uint32_t whom = feet.Choose(scored, lane);
+  s.gpr[RSP] = entry;
+  s.gpr[0] = whom;
+}
 }  // namespace
 
 PES_REPLACE(14212B520, ThinkOfPlayingItSafe, {s.gpr[RDX], sizeof(Answer)})
+PES_REPLACE_ANSWERS(142126B70, FeetChoice, 1)

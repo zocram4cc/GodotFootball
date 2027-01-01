@@ -160,6 +160,7 @@ if(_pes_frame_layer)
       src/pes/carrier_high_ball/pes_adapter.cpp
       src/pes/carrier_restart_kick/pes_adapter.cpp
       src/pes/carrier_dribble/pes_adapter.cpp
+      src/pes/carrier_safe_pass/feet.cpp
       src/pes/carrier_safe_pass/pes_adapter.cpp
       src/pes/carrier_to_target/pes_adapter.cpp
       src/pes/carrier_asked_for/pes_adapter.cpp
