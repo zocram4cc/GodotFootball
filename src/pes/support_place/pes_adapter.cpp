@@ -5,6 +5,7 @@
 #include "../team_shape.hpp"
 #include "after_event.hpp"
 #include "air_target.hpp"
+#include "controller_slot.hpp"
 #include "cross_striker.hpp"
 #include "goal_aim.hpp"
 #include "open_way.hpp"
@@ -24,7 +25,8 @@
   X(140A4F210) X(140A4E720) X(140458740) \
   X(1405A4790) X(140A76240) X(140A4C720) X(140A57800) \
   X(140A43110) X(140A63950) \
-  X(140A3E940) X(140A62960) X(140A58550)
+  X(140A3E940) X(140A62960) X(140A58550) \
+  X(140A3B320) X(14043B870) X(141084130)
 #define DECLARE(va) void pes_fn_##va(PesState& s);
 PES_FUNCTIONS(DECLARE)
 #undef DECLARE
@@ -440,6 +442,32 @@ void AfterTheEvent(PesState& s) {
   answer(At<float>(team + kTeamChances + 4 * in_team) < place::ChanceAfterTheEvent(ability, other));
 }
 
+// (the slots, a man or 11 and up for nobody in particular, the slot, the sheets): al
+void SlotMayBeTaken(PesState& s) {
+  const uint64_t slots = s.gpr[RCX], sheets = s.gpr[R9];
+  const int what = int32_t(s.gpr[RDX]), n = int32_t(s.gpr[R8]);
+  constexpr uint64_t kSlotBytes = 296, kHandle = 0xD8, kBusy = 0x1C8, kState = 0xC0, kByte = 0xA9;
+  constexpr uint64_t kOwnerNow = 0x14351AE34, kOwnerTag = 0x14351AE30, kSheetBytes = 116, kSheetHere = 3, kSheetHeld = 6, kSheetMan = 0x24;
+  constexpr int kSlots = 40;
+  const Frame frame(s, 0x28);
+  const auto answer = [&](bool may) { s.gpr[RAX] = (s.gpr[RAX] & ~uint64_t{0xFF}) | uint64_t(may); };
+  if (n >= kSlots) return answer(false);
+  const uint64_t slot = uint32_t(n) < uint32_t(kSlots) ? slots + int64_t(n) * kSlotBytes : slots;
+  const uint32_t current = At<uint32_t>(kOwnerNow);
+  if (!place::HandleAllows(At<uint64_t>(slot + kHandle), current, At<uint16_t>(kOwnerTag))) return answer(false);
+  if (At<uint8_t>(slot + kBusy) != 0) return answer(false);
+  if (what < 11) {
+    const uint64_t of = CallFromPesFrame<uint64_t>(s, pes_fn_140A3B320, slots, n);
+    const uint32_t k = CallFromPesFrame<uint32_t>(s, pes_fn_14043B870, sheets, of);
+    if (k >= 24) return answer(true);
+    const uint64_t sheet = sheets + k * kSheetBytes;
+    if (At<uint8_t>(sheet + kSheetHere) == 0 || At<uint8_t>(sheet + kSheetHeld) != 0) return answer(true);
+    return answer(At<uint32_t>(sheet + kSheetMan) > 21);
+  }
+  if (!CallFromPesFrame<bool>(s, pes_fn_141084130, slot + kHandle)) return answer(false);
+  answer(At<int32_t>(slot + kState) == 0 && At<uint8_t>(slot + kByte) == 0);
+}
+
 }  // namespace
 
 PES_REPLACE_ANSWERS_A_FLOAT(140A716C0, ReadMap)
@@ -456,3 +484,4 @@ PES_REPLACE_ANSWERS(1405A5240, WayForwardOpen, 1)
 PES_REPLACE_ANSWERS(140644650, OpenWayAhead, 1)
 PES_REPLACE_ANSWERS(142134A40, AimInTheGoal, 8, {s.gpr[RDX], 12})
 PES_REPLACE_ANSWERS(140A54220, AfterTheEvent, 1)
+PES_REPLACE_ANSWERS(140A3AC20, SlotMayBeTaken, 1)
