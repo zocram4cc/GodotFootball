@@ -111,7 +111,7 @@ bool GoesForTheBall(Match& m, const Numbers& n, uint32_t man) {
     }
     return nearest > mine + n.nearer_by_m || !(n.right_there_m <= mine);
   }
-  return goes;
+  return false;
 }
 
 }  // namespace pes::go_for_ball

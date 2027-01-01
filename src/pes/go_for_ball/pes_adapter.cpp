@@ -77,6 +77,7 @@ class PesMatch final : public pes::go_for_ball::Match {
   }
   bool LookCrosses(int16_t tick, const Vec3&, const Vec3&, const Vec3&, float margin, bool& stop) override {
     const int32_t t = tick;
+    s_.wr(frame_ + kFlagSlot, 1, 4);  // PES hands over where it holds that the keeper is caught, which it is here
     const float keeper_speed = Speed(keeper_motion_, kVelocity);
     Ask<void>(pes_fn_140A75740, keeper_motion_, frame_ + kKeeperThen, t, frame_ + kKeeperAt, keeper_speed, uint8_t(0));
     const float my_speed = Speed(motion_, kMyVelocity);
@@ -108,11 +109,7 @@ class PesMatch final : public pes::go_for_ball::Match {
   }
   int32_t OtherRankedMan(int side) override { return At<int32_t>(Other(side)); }
   float OtherRankedSquared(int side) override { return At<float>(Other(side) + 4); }
-  float OtherSecondSquared(int side) override {
-    const int other = side < 2 ? side ^ 1 : 0;
-    const bool indexed = side >= 2 || other < 2;
-    return At<float>(analysis_ + kAnalysisRanking + (indexed ? 8 + (side < 2 ? other * 88 : 0) : 0) + 4);
-  }
+  float OtherSecondSquared(int side) override { return At<float>(Other(side) + 8 + 4); }
   float RankedSquaredFrom(uint32_t man) override { return Ask<float>(pes_fn_14044E020, analysis_ + kAnalysisRanking, man); }
   bool MovingNot62(uint32_t man) override {
     opponent_motion_ = Motion(man);
