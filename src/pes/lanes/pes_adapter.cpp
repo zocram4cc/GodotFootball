@@ -10,6 +10,7 @@
 #include "in_marked_span.hpp"
 #include "line_drop.hpp"
 #include "man_in_range.hpp"
+#include "man_step.hpp"
 #include "mate_near_ball.hpp"
 #include "meet_in_area.hpp"
 #include "near_free_holder.hpp"

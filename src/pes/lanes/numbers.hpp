@@ -207,6 +207,11 @@ struct Numbers {
   // Filling a man's next action (start_action.hpp).
   float turn_too_far_degrees = 100.0f;  // degrees: a target further round than this drops the value of +0x5CC
   float target_reach = 5.0f;            // OPEN unit: passed to 0x140470EB0
+
+  // A man's step (man_step.hpp).
+  float ball_look_s = 0.2f;             // s ahead on the ball's forecast
+  float step_per_speed = 28.0f;         // times the man's speed, as 0x140A6C6D0 gives it
+  float longest_step_m = 2.4f;          // m
   uint32_t out_of_range_answer = 5;     // OPEN: the answer when they are not
 };
 inline constexpr Numbers kNumbers{};
