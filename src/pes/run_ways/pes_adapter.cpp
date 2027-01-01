@@ -8,10 +8,12 @@
 
 #include "../carrier_man.hpp"
 #include "../pes_replace.hpp"
+#include "ahead.hpp"
 #include "run_ways.hpp"
 
 #define PES_FUNCTIONS(X) X(140A48A30) X(140A48A10) X(140A63020) X(1404C8EA0) X(140596C30) X(140599FF0) X(140A92D40) X(14043A0A0) X(140A72180) \
-  X(140A4C9A0) X(140A4C720) X(140A4E720) X(1405969B0) X(141E532D0) X(140458740) X(140A8F7C0)
+  X(140A4C9A0) X(140A4C720) X(140A4E720) X(1405969B0) X(141E532D0) X(140458740) X(140A8F7C0) \
+  X(1405997F0) X(140A48910) X(140A6E340) X(140A6C6D0) X(1415A1780) X(140599E90) X(140A76210) X(140A74160) X(140597E90) X(1405A5400) X(140597BD0)
 #define DECLARE(va) void pes_fn_##va(PesState& s);
 PES_FUNCTIONS(DECLARE)
 #undef DECLARE
@@ -201,9 +203,98 @@ void PlaceToRunTo(PesState& s) {
   s.gpr[RSP] = entry, s.gpr[RAX] = out;
 }
 
+constexpr uint64_t kFrameAhead = 0x128, kMatchUnknown116C = 0x116C;
+constexpr int kStateInPlay = 1, kMoveByte = 1;
+
+// How many ticks before the man on the ball can play him.
+uint32_t TicksUntilPlayed(PesState& s, uint64_t ai, uint32_t man, uint32_t passer, const Numbers& n) {
+  uint32_t ticks = Call<uint32_t>(s, pes_fn_1405997F0, ai, man, passer);
+  if (passer >= kPlayers || At<int32_t>(At<uint64_t>(Main() + kMainMatch) + kMatchUnknown116C) != kStateInPlay) return ticks;
+  if (Call<bool>(s, pes_fn_140A6E340, int32_t(At<int8_t>(Call<uint64_t>(s, pes_fn_140A48910, Main(), passer) + kMoveByte)))) return ticks;
+  const uint64_t motion = Call<uint64_t>(s, pes_fn_140A48A10, Main(), passer);
+  Vec3 target;
+  Call(s, pes_fn_140596C30, AddressOf(target), ai, man);
+  const Vec3& at = At<Vec3>(motion + kMotionPosition);
+  if (!(Squared(at.x - target.x, at.z - target.z) > n.passer_far_squared)) return ticks;
+  const float facing = At<float>(Call<uint64_t>(s, pes_fn_140A48A10, Main(), passer) + kMotionFacing);
+  const float turned = DegreesBetween(s, facing, Bearing(s, at, target));
+  const float share = pes::run_ways::ShareOfTheTurn(turned, n);
+  const uint32_t turn = uint32_t(int64_t(Call<float>(s, pes_fn_141E532D0) * n.turn_s + 0.5f));
+  return uint32_t(int64_t(float(turn) * share + float(ticks)));
+}
+
+// (what the computer's team knows, a man, his record, which pace, the most he may be short of the line or -1)
+void IsHeOnsideWhenPlayed(PesState& s) {
+  const Numbers n;
+  const uint64_t ai = s.gpr[RCX], record = s.gpr[R8], entry = s.gpr[RSP];
+  const uint32_t man = uint32_t(s.gpr[RDX]);
+  const int32_t asked = int32_t(s.gpr[R9]);
+  const float most = At<float>(entry + 0x28);
+  s.gpr[RSP] = entry - kFrameAhead;
+  const uint32_t side = uint32_t(SideOf(man));
+  const uint32_t passer = Call<uint32_t>(s, pes_fn_1405969B0, ai, side);
+  const uint32_t ticks = TicksUntilPlayed(s, ai, man, passer, n);
+
+  const uint64_t motion = Call<uint64_t>(s, pes_fn_140A48A10, Main(), man);
+  const auto pace = [&](float seconds) { return n.per_m / (Call<float>(s, pes_fn_141E532D0) * seconds); };
+  pes::run_ways::Paces paces;
+  paces.sprint = pace(n.sprint_s), paces.run = pace(n.run_s), paces.jog = pace(n.jog_s), paces.walk = pace(n.walk_s);
+  const float wanted = asked == 2 ? paces.jog : asked == 3 ? paces.run : asked == 4 ? paces.sprint : paces.walk;
+
+  constexpr float kSlowest_mPerS = 2.5f / 3.6f;
+  const auto going = [&](Vec3& room) {  // which way he goes; where he looks when slower than that
+    const uint64_t body = Call<uint64_t>(s, pes_fn_140A48A10, Main(), man);
+    const float slowest = kSlowest_mPerS / Call<float>(s, pes_fn_141E532D0);
+    return Call<uint64_t>(s, pes_fn_140A6C6D0, body, AddressOf(room), slowest);
+  };
+  Vec3 room;
+  const Vec3& velocity = At<Vec3>(going(room));
+  float speed = Call<float>(s, pes_fn_1415A1780, velocity.y * velocity.y + velocity.x * velocity.x + velocity.z * velocity.z);
+
+  const int8_t way = At<int8_t>(Call<uint64_t>(s, pes_fn_140A48A30, Main(), side) + kTeamForward);
+  const float line = Call<float>(s, pes_fn_140599E90, ai, side, man, 0);
+  Vec3 at = At<Vec3>(motion + kMotionPosition);
+  const Vec3& heads = At<Vec3>(going(room));
+  const float bearing = Bearing(s, Vec3{}, heads);
+  const float attack = At<float>(Call<uint64_t>(s, pes_fn_140A48A30, Main(), side) + kTeamHeading);
+
+  if (ticks != 0) {
+    const Vec3& target = At<Vec3>(Call<uint64_t>(s, pes_fn_140A76210, record, uint8_t{0xFF}));
+    const float turn = DegreesBetween(s, bearing, Bearing(s, at, target));
+    speed = pes::run_ways::ShareOfSpeedKept(turn, n) * speed;
+    const uint32_t longest = uint32_t(int64_t(Call<float>(s, pes_fn_141E532D0) * n.longest_s + 0.5f));
+    const uint32_t steps = ticks < longest ? ticks : longest;
+    uint8_t steering = Call<uint8_t>(s, pes_fn_140A74160, record);  // OPEN what it is, 0x140597E90 keeps it from tick to tick
+    for (uint32_t i = 1; i <= steps; ++i) {
+      float span = float(uint32_t(int64_t(Call<float>(s, pes_fn_141E532D0) * n.change_s + 0.5f)));
+      float start = span;
+      if (speed < paces.run && speed < paces.jog)
+        start = float(uint32_t(int64_t(Call<float>(s, pes_fn_141E532D0) * n.start_s + 0.5f)));
+      speed = pes::run_ways::NextSpeed(speed, wanted, paces, span, start);
+      if (Call<bool>(s, pes_fn_140A4C9A0, ai, man, n.ball_flank_straight_m) && n.straight_on_deg > DegreesBetween(s, attack, bearing) &&
+          i < uint32_t(int64_t(Call<float>(s, pes_fn_141E532D0) * n.straight_on_s + 0.5f))) {
+        float straight = bearing;
+        if (0 > straight) straight += 360.f;
+        else if (straight >= 360.f) straight -= 360.f;
+        Call(s, pes_fn_140A8F7C0, AddressOf(at), AddressOf(straight), speed);
+      } else {
+        Call(s, pes_fn_140597E90, record, speed, AddressOf(at), AddressOf(steering));
+      }
+    }
+  }
+
+  float margin = Call<bool>(s, pes_fn_1405A5400, ai, man) ? n.margin_m : 0.f;
+  const float other = Call<float>(s, pes_fn_140597BD0, ai, man) * -1.f;
+  if (!(other > margin)) margin = other;
+  if (most >= 0 && std::fabs(most) > std::fabs(margin)) margin = -most;
+  const bool onside = Call<bool>(s, pes_fn_140A4C720, line, at.x, uint8_t(way), margin);
+  s.gpr[RSP] = entry, s.gpr[RAX] = onside;
+}
+
 }  // namespace
 
 PES_REPLACE_ANSWERS(140695110, CouldHeBeServed, 1)
 PES_REPLACE_ANSWERS(1406940F0, MayHeGoForACross, 1)
 PES_REPLACE_ANSWERS(140694EE0, IsHisWayOpen, 1)
 PES_REPLACE_ANSWERS(140599FF0, PlaceToRunTo, 8, {s.gpr[RCX], 12})
+PES_REPLACE_ANSWERS(140594A10, IsHeOnsideWhenPlayed, 1)

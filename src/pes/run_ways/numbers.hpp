@@ -25,6 +25,17 @@ struct Numbers {
   // A place to run on to. (0x140599FF0)
   float ball_near_m = 15, ball_far_m = 40;  // metres from the ball ...
   float gap_m = 10, gap_more_m = 8;         // ... the place is to be so far from him, and so much more with the ball far
+  // Where he will be when the ball is played. (0x140594A10)
+  float passer_far_squared = 64;  // 8 m, squared, from the passer to the place he would serve
+  float turn_free_deg = 65, turn_full_deg = 180, turn_s = 0.15f;  // seconds the passer needs more, turned from that place
+  // Paces as seconds for 100 m: they are PES's.
+  float sprint_s = 12.9f, run_s = 22.5f, jog_s = 32.7f, walk_s = 72, per_m = 100;
+  float keeps_speed_deg = 40, loses_speed_deg = 80;  // turning to his target: all of his speed kept, none of it
+  float longest_s = 10;                              // the longest run looked ahead
+  float change_s = 0.3f, start_s = 0.15f;            // seconds from one pace to the next, and from walking
+  float straight_on_deg = 85, straight_on_s = 0.2f;  // so long he runs straight on, going this near the way of the attack
+  float ball_flank_straight_m = -1.2f;               // handed to 0x140A4C9A0
+  float margin_m = -0.5f;                            // short of the line, when 0x1405A5400 says so
 };
 
 }  // namespace pes::run_ways
