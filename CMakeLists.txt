@@ -233,6 +233,7 @@ if(_pes_frame_layer)
       src/pes/named_id/pes_adapter.cpp
       src/pes/man_entry/pes_adapter.cpp
       src/pes/wide_ball_way/pes_adapter.cpp
+      src/pes/stand_place/pes_adapter.cpp
       src/pes/goal_get/pes_adapter.cpp
       src/pes/centering_get_stop/pes_adapter.cpp
       src/pes/centering_get_choose/pes_adapter.cpp
