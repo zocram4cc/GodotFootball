@@ -51,7 +51,7 @@ float OffTheGoalSide(GoalSideQuestions& q, const Numbers& n, Point man, Point hi
     }
     off = std::fabs(Between(Wrapped(to_man), wanted));
     float close = n.close_from_m;
-    if (!(n.close_from_m >= apart)) close = apart < n.close_to_m ? (apart - n.close_to_m) * -1.0f : 0.0f;
+    if (!(n.close_from_m >= apart)) close = apart >= n.close_to_m ? 0.0f : (apart - n.close_to_m) * -1.0f;
     allowed = close * n.off_close_extra + base;
   }
   if (!(off > allowed)) return 0.0f;

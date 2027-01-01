@@ -9,9 +9,9 @@ bool IsWideOutlet(OutletQuestions& q, const Numbers& n) {
   q.Read();
   const float inside = q.Asks62850() ? n.outlet_inside_m : 0.0f;
   const float off = q.HisOff();
-  if (!(q.BoxHalfWidth() - inside <= off)) return false;
+  if (q.BoxHalfWidth() - inside > off) return false;
   const float line = q.BoxLine() - n.outlet_short_m - inside;
-  return line <= q.HisOn();
+  return !(line > q.HisOn());  // PES: not above, which a value that is no number passes
 }
 
 }  // namespace pes::marking_needs
