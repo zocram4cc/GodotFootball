@@ -124,6 +124,27 @@ struct Numbers {
   float ahead_of_human = 8, settled_ahead = 3, under_ball = 7;  // m: a man of the last line off the ball; the first when a human plays his man
   float kick_out = 5, kick_line = 18;                 // m at a goal kick
 
+  // The blend across the pitch (0x1406276B0).
+  float look_across_ahead = 0.1f;                     // s: where his man will be for it
+  float across_least = 2, across_special = 4;         // m he may step across: anybody, and for the man singled out
+  float ball_out_of_box = 5, ball_well_out = 13;      // m beyond our box line, over which the ball counts as upfield
+  float ball_near = 45, ball_far_off = 55;            // m from his man
+  float line_near = 15, line_far = 30, tight_line_near = 5;  // m the ball is beyond our line; the last under mark-tight
+  float wide_margin_by_line = 5;                      // m inside the box's side from which his man counts as wide
+  float told_room = 3, told_room_share = 4;           // m, times this: under the mark-this-man instruction
+  float danger_room = 12;                             // m more at the most in danger, the ball far from our line
+  float cover_near = 2, cover_far = 5, cover_room = 6;  // m: our last man, by how far the next one is from him
+  float deep_margin = 2;                              // m beyond our box line
+  float wide_ball_room = 5;                           // m, the ball wide of the goal area
+  float beyond_from = 6, beyond_full = 10;            // m his man is beyond him: the room goes back to the least
+  float restart_room = 30;                            // m for the man a restart goes to
+  float level_near = 5, level_far = 10;               // m his man is beyond him over which he stops following across
+  float moved_from = 2, moved_full = 5;               // m the place across differs from where he was sent
+  float ball_upfield = 30;                            // m beyond our box line, where `drop_goal_side` is full
+  float drop_goal_side = 6;                           // m
+  float across_ability_low = 50, across_ability_high = 75, across_weak_share = 0.25f;  // a weak man follows a quarter less
+  float away_from = 4, away_full = 10, away_drop = 3;  // m, in danger
+
   // The limits.
   float past_goal_line = 0.62f;                       // m he may stand behind the goal line, and inside the touch line
   float keeper_room = 6;                              // m off our keeper in his area
