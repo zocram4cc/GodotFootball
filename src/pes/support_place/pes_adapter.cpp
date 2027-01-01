@@ -11,6 +11,7 @@
 #include "narrow_at_back.hpp"
 #include "open_way.hpp"
 #include "over_his_reach.hpp"
+#include "room_ahead.hpp"
 #include "short_ball.hpp"
 #include "numbers.hpp"
 #include "support_place.hpp"
@@ -30,7 +31,8 @@
   X(140A3E940) X(140A62960) X(140A58550) \
   X(140A3B320) X(14043B870) X(141084130) \
   X(140A62FE0) X(140A3E190) X(140A60300) X(140A60530) X(140A6CBD0) X(140A62EA0) \
-  X(1406405C0)
+  X(1406405C0) X(140A63020) \
+  X(140456EA0)
 #define DECLARE(va) void pes_fn_##va(PesState& s);
 PES_FUNCTIONS(DECLARE)
 #undef DECLARE
@@ -591,6 +593,38 @@ void NarrowHisPlace(PesState& s) {
   place::NarrowAtTheBack(ahead, At<float>(pitch + kPitchBox), At<float>(pitch + kPitchWidth), At<float>(pitch + kPitchNarrow), At<float>(at + 8));
 }
 
+// (what the choice knows, a side): al
+void RoomAhead(PesState& s) {
+  const uint64_t knows = s.gpr[RCX];
+  const uint32_t side = uint32_t(s.gpr[RDX]);
+  constexpr uint64_t kTeamHeadingNow = 0x250, kTeamAttackByte = 0x254, kDepth = 0x98, kSideSlot = 0xA8;
+  const uint64_t entry = s.gpr[RSP], base = entry - kDepth;
+  At<uint32_t>(base + kSideSlot) = side;  // PES's own slot for the argument
+  s.gpr[RSP] = base;
+  const auto answer = [&](bool room) {
+    s.gpr[RSP] = entry;
+    s.gpr[RAX] = (s.gpr[RAX] & ~uint64_t{0xFF}) | uint64_t(room);
+  };
+  const uint32_t man = CallFromPesFrame<uint32_t>(s, pes_fn_140A63020, knows, side);
+  if (man > 21) return answer(false);
+  if (CallFromPesFrame<bool>(s, pes_fn_140A4E250, knows, man, place::kRoomAroundMetres, 0)) return answer(false);
+  const uint64_t team = CallFromPesFrame<uint64_t>(s, pes_fn_140A48A30, Main(), side);
+  if (CallFromPesFrame<bool>(s, pes_fn_140A4E720, knows, man, At<float>(team + kTeamHeadingNow), place::kRoomConeDegrees, place::kRoomMetres, 0, 1, 0.0f))
+    return answer(false);
+  const uint64_t body = CallFromPesFrame<uint64_t>(s, pes_fn_140A48A10, Main(), man);
+  const place::RoomBox box = place::BoxAhead(At<float>(body + kBodyPosition), At<float>(body + kBodyPosition + 8),
+                                             float(At<int8_t>(team + kTeamAttackByte)));
+  const uint32_t others = CallFromPesFrame<uint32_t>(s, pes_fn_140456EA0, base + kSideSlot);
+  for (int k = 0; k < kTeamSize; ++k) {
+    const uint32_t other = others * kTeamSize + k;
+    const uint64_t match = At<uint64_t>(Main() + kMainMatch);
+    if (other > 21 || At<uint8_t>(match + kMatchOnPitch + other) == 0) continue;
+    const uint64_t at = CallFromPesFrame<uint64_t>(s, pes_fn_140A48A10, Main(), other) + kBodyPosition;
+    if (place::InBox(box, At<float>(at), At<float>(at + 8))) return answer(false);
+  }
+  answer(true);
+}
+
 }  // namespace
 
 PES_REPLACE_ANSWERS_A_FLOAT(140A716C0, ReadMap)
@@ -610,3 +644,4 @@ PES_REPLACE_ANSWERS(140A54220, AfterTheEvent, 1)
 PES_REPLACE_ANSWERS(140A3AC20, SlotMayBeTaken, 1)
 PES_REPLACE_ANSWERS(14050D8C0, NeitherShotNorBackPass, 1)
 PES_REPLACE(140631420, NarrowHisPlace, {s.gpr[R8] + 8, 4})
+PES_REPLACE_ANSWERS(1405A5670, RoomAhead, 1)
