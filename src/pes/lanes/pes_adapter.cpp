@@ -13,6 +13,7 @@
 #include "man_step.hpp"
 #include "mate_near_ball.hpp"
 #include "meet_in_area.hpp"
+#include "merge_sorted.hpp"
 #include "near_free_holder.hpp"
 #include "men_in_the_way.hpp"
 #include "only_him_near.hpp"
