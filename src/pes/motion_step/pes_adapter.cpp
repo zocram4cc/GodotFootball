@@ -1,4 +1,6 @@
 // 0x142106110 against PES's match: one step of a man's played motion. Only this file knows PES's calling convention and addresses.
+#include <cstring>
+
 #include "../ball_flight/pes_memory.hpp"
 #include "../pes_call.hpp"
 #include "../pes_replace.hpp"
@@ -7,7 +9,7 @@
 // PES's functions this calls.
 #define PES_FUNCTIONS(X)                                                                                                                    \
   X(140A48A10) X(140A48910) X(140A6E3F0) X(140A76240) X(140A76270) X(140A76410) X(140A6E1C0) X(140A6E0F0) X(140A760B0) X(140A6E6B0)        \
-  X(140A76210) X(140A6E1E0) X(140414640) X(140A74160) X(140A6E130) X(1421066D0) X(140A76440) X(140A75B50) X(140A760C0) X(140A76370) X(140A76300)
+  X(140A76210) X(140A6E1E0) X(140414640) X(140A74160) X(140A6E130) X(1421066D0) X(140A76440) X(140A75B50) X(140A760C0) X(140A76370) X(140A76300) X(1409F7FF0)
 #define DECLARE(va) void pes_fn_##va(PesState& s);
 PES_FUNCTIONS(DECLARE)
 #undef DECLARE
@@ -19,7 +21,7 @@ using pes::At;
 using pes::CallFromPesFrame;
 using pes::ball_flight::Vec3;
 
-enum { RDX = 2, RSP = 4, R8 = 8, R9 = 9 };
+enum { RCX = 1, RDX = 2, RSP = 4, R8 = 8, R9 = 9 };
 
 // What the motion is told, as PES lays it out.
 struct Told {
@@ -154,6 +156,23 @@ void Step(PesState& s) {
   s.gpr[RSP] = entry;
 }
 
+// (the order, -, the motion's state): copies the order into the state
+void TakeOver(PesState& s) {
+  const uint64_t order = s.gpr[RCX], second = s.gpr[RDX], state = s.gpr[R8];
+  constexpr uint64_t kWhat = 4, kBlock = 0x10, kBlockBytes = 0x874, kOwnBlock = 0x10E8;
+  At<uint8_t>(state + 0x195F) = At<uint8_t>(order + kWhat);
+  const uint64_t entry = s.gpr[RSP];
+  s.gpr[RSP] = entry - 0x28;
+  At<uint8_t>(state + 0x195D) = uint8_t(CallFromPesFrame<uint64_t>(s, pes_fn_1409F7FF0, order, second, state));
+  s.gpr[RSP] = entry;
+  At<uint8_t>(state + 0x19B8) = At<int32_t>(order + kWhat) == 3;
+  std::memcpy(reinterpret_cast<void*>(state + kOwnBlock), reinterpret_cast<const void*>(order + kBlock), kBlockBytes);
+  At<uint8_t>(state + 0x197D) = At<uint8_t>(order);
+  At<uint8_t>(state + 0x197E) = At<uint8_t>(order + 1);
+}
+
 }  // namespace
 
 PES_REPLACE(142106110, Step, {s.gpr[R8] + 0x1968, 12}, {s.gpr[R8] + 0x195C, 1})
+PES_REPLACE(1409322D0, TakeOver, {s.gpr[R8] + 0x10E8, 0x874}, {s.gpr[R8] + 0x195D, 1}, {s.gpr[R8] + 0x195F, 1}, {s.gpr[R8] + 0x197D, 2},
+            {s.gpr[R8] + 0x19B8, 1})
