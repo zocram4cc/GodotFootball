@@ -109,7 +109,7 @@ class Match {
   virtual float TeamFramesUntilAtBall(uint32_t player) = 0;    // by the team's own table (+0xC060)
   virtual uint32_t SideTarget() = 0;                           // 0x140A63020 of his side, INF: the man the ball is for
   virtual Near OpponentAtRank(uint32_t rank) = 0;              // by the man's list of distances
-  virtual bool IsOpponentFlagged(uint32_t rank) = 0;           // +0x4C00 of the other team, OPEN
+  virtual bool IsOpponentOutfield(uint32_t rank) = 0;          // his position (+0x4C00 of the other team) is not the goalkeeper's
   virtual bool IsPointInCone(uint32_t player, const Vec3& point, float bearing, float cone_deg, float reach_m) = 0;  // 0x140A53DA0
   virtual float OffsideLine(int side) = 0;                     // x of that side's line
   virtual bool CanStillGetIt() = 0;                            // 0x140594A10 for the man, INF

@@ -1,0 +1,21 @@
+// Where a man without the ball's orders stands against the man he marks (0x140628400, the choice of the place 0x140623750 and the four
+// functions beside it).
+#pragma once
+#include "../marking/marking.hpp"
+
+namespace pes::mark_place {
+
+// 0x140628400: every frame, after the marking. Nothing while the period's frame has not come.
+void PlaceMarkers(PesState& s, marking::Marking& marking, const marking::Side& side, uint64_t team, uint32_t period, uint32_t phase);
+// 0x140623750: the place against his man.
+void Choose(PesState& s, marking::Marking& marking, const marking::Side& side, uint64_t team, uint32_t man, carrier::Vec3& out);
+// 0x140625BF0: whether he has the man he marks in view; if so it is noted for the team.
+bool Sees(PesState& s, uint64_t team, uint32_t man, uint32_t target);
+// 0x1406291F0: keeps for him the man he marked, that man's run and the place found.
+void Remember(PesState& s, marking::Marking& marking, int k, uint32_t target, const carrier::Vec3& place);
+// 0x140628980: his man not looked at, he goes on as that man last ran.
+void FollowTheRun(PesState& s, const marking::Marking& marking, const marking::Side& side, uint64_t team, uint32_t man, uint32_t target);
+// 0x140628C80: his side has the ball and he keeps a man: goal side of him, a few metres off.
+void WithTheBall(PesState& s, const marking::Marking& marking, const marking::Side& side, uint64_t team, uint32_t man, uint32_t target);
+
+}  // namespace pes::mark_place

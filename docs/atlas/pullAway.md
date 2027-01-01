@@ -1,14 +1,14 @@
 # pullAway.o (constant_team.bin)
 
-**What it governs.** Not known. The name would point to: the forward who drifts away from his marker. That is no evidence. **Only one of its 15 values is read**, the switch `eyeOff`.
+**What it governs.** Not known. The name would point to: the forward who drifts away from his marker. That is no evidence. **None of its 15 values has an effect.** The one the exe reads, `eyeOff`, is read in the pulling-away run, which never happens.
 
-**The strongest knob:** `eyeOff`, off at stock.
+**The strongest knobs:** none.
 
 **Trap.** All distances and angles here (`angleDiff`, `checkBallDist`, `checkLastLineDist`, `checkZ`, `lastLine...`) have no reader, with or without `_good`. Whether a man pulls away is decided with the exe's own numbers.
 
 ## The calculation
 
-`14061E2E0`, asked for a forward while his team attacks:
+What `14061E2E0` would ask for a forward while his team attacks. It is never reached: its only caller is the worth of the pulling-away run (`0x14061DEE0`), and nobody is ever picked for that run ([selectorVision](selectorVision.md#why-two-of-them-do-nothing)).
 
 ```
 eyeOff on, and
@@ -22,19 +22,13 @@ In words: on, a forward next to a centre back drifts behind his back when the ba
 
 ## For the patch
 
-Worked out from the code with the installed values. What it changes over a whole match is known only where this page says *measured*.
-
-| installed | what the code makes of it | other values |
-|---|---|---|
-| `eyeOff` on | Forwards near a centre back slip out of his sight when a cross or a through ball is near. |  |
-
-9 more changed values have no reader.
+Nothing here changes anything, `eyeOff` included.
 
 ## Fields
 
 | field | type, unit | in file | in memory | state | read by | what it does |
 |---|---|---|---|---|---|---|
-| `eyeOff` | bool, switch | +0x28 | +0x30 | live | `14061E2E0` | On: forwards leave the sight of their marker. More space for headers and through balls. |
+| `eyeOff` | bool, switch | +0x28 | +0x30 | read, result unused | `14061E2E0` | Would take forwards out of the sight of their marker; its reader never runs. |
 | `angleDiff` | f32 | +0x0 | +0x8 | no reader found | - | No reader found. |
 | `angleDiff_good` | f32 | +0x4 | +0xc | no reader found | - | as the row above |
 | `checkBallDist` | f32 | +0x8 | +0x10 | no reader found | - | as the row above |
@@ -49,7 +43,3 @@ Worked out from the code with the installed values. What it changes over a whole
 | `lastLineEnemy` | bool | +0x2a | +0x32 | no reader found | - | as the row above |
 | `pullAway` | bool | +0x2b | +0x33 | no reader found | - | as the row above |
 | `pullAwaySide` | bool | +0x2c | +0x34 | no reader found | - | as the row above |
-
-## Worth measuring
-
-`eyeOff` 1 against 0 (shots from inside the box).

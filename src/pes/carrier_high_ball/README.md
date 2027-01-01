@@ -5,7 +5,7 @@ One thought of the man on the ball (PES's function `0x142129BE0`), on every list
 1. Not while his motion traps the ball; only when he meets it.
 2. The ball is above his height and 10 cm. Lower, only with an opponent within 5 m of it (now and where he heads) and nothing in his view of the
    goal ruling it out.
-3. **To whom:** of the mates his side lists by him, those who take part, can have it and have a pass to their feet: at least 15 m from their goal,
+3. **To whom:** of the mates his side lists by him, those who are not the goalkeeper, can have it and have a pass to their feet: at least 15 m from their goal,
    within 30 m of it only with no opponent within 10 m; not within 3 m of the ball in a sixth of a second. The one nearest the ball in half a second.
 4. A mate who runs forward (within 80 degrees of the team's heading) gets it **into space** if he is already on his way, or nothing stands in a lane
    ahead of him; as a one-two if the two can. Else to his feet.
