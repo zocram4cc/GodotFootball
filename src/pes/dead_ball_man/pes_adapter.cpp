@@ -38,7 +38,7 @@ bool HisManIsWide(PesState& s, uint64_t he) {
   const float x = At<float>(motion + 0x55C);
   const float box_line = At<float>(At<uint64_t>(At<uint64_t>(kMain) + 0x2AA8) + 0x18);
   if (!Call<bool>(s, pes_fn_140A4C930, At<uint64_t>(he + 0x38), At<int32_t>(he + 4), x)) return false;
-  if (!(box_line - n.short_of_box_m <= std::abs(At<float>(motion + 0x55C)))) return false;
+  if (box_line - n.short_of_box_m > std::abs(At<float>(motion + 0x55C))) return false;
   return !(n.across_from_ball_m > std::abs(At<float>(motion + 0x564) - At<float>(clock + 0x1564)));
 }
 
