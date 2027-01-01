@@ -85,7 +85,7 @@ class Drift {
     const float weight = pes::wide_drift::PlaceAngle(std::fabs(point_off)) * man_weight;
 
     float turned;
-    if (!(weight < 0.5f)) {
+    if (weight >= 0.5f) {
       float share = 0.0f;
       if (0.5f < weight) share = weight >= 1.0f ? 1.0f : (weight - 0.5f) + (weight - 0.5f);
       const float toward = flank > 0.0f ? kNumbers.toward_deg : kNumbers.toward_other_deg;
