@@ -13,6 +13,7 @@ struct Numbers {
   int high_level = 3;
   float runs_at_him_kmh = 5;              // the man faster than this and ...
   float running_at_degrees = 60;          // ... within this of the mate
+  float running_short_reach = 10;         // then a reach shorter than this gets as much again (PES's own numbers give none)
   float chase_seconds = 5;                // a chase older than this takes anybody
 
   float line_degrees = 50, line_degrees_preferred = 40;  // mode 7: off the third man, seen from the man
