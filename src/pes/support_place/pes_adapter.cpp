@@ -5,6 +5,7 @@
 #include "../team_shape.hpp"
 #include "air_target.hpp"
 #include "cross_striker.hpp"
+#include "open_way.hpp"
 #include "over_his_reach.hpp"
 #include "short_ball.hpp"
 #include "numbers.hpp"
@@ -18,7 +19,8 @@
   X(140A64030) X(140A61E00) \
   X(140A900E0) X(140A489F0) X(14124DAD0) X(140A6CF70) \
   X(141E532E0) X(140481B00) X(1405969B0) X(140A4E250) \
-  X(140A4F210) X(140A4E720) X(140458740)
+  X(140A4F210) X(140A4E720) X(140458740) \
+  X(1405A4790) X(140A76240) X(140A4C720)
 #define DECLARE(va) void pes_fn_##va(PesState& s);
 PES_FUNCTIONS(DECLARE)
 #undef DECLARE
@@ -302,6 +304,41 @@ void WayForwardOpen(PesState& s) {
   answer(place::GoesForward(CallFromPesFrame<float>(s, pes_fn_140458740, body, per_frame), attack));
 }
 
+// (what the choice knows, a man): al
+void OpenWayAhead(PesState& s) {
+  const uint64_t knows = s.gpr[RCX];
+  const int man = int32_t(s.gpr[RDX]);
+  constexpr uint64_t kKinds = 0xA2A0, kTeamHeadingNow = 0x250, kTeamAttackByte = 0x254, kKnows = 0x18, kBallSpot = 0x2482C;
+  constexpr uint64_t kMainPitch = 0x2AA8, kPitchHalfWidth = 0x14, kPitchLine = 0x20;
+  using W = place::OpenWay;
+  const Frame frame(s, 0x88);
+  const auto answer = [&](bool open) { s.gpr[RAX] = (s.gpr[RAX] & ~uint64_t{0xFF}) | uint64_t(open); };
+  const uint64_t team = CallFromPesFrame<uint64_t>(s, pes_fn_140A48A30, Main(), place::TeamOfMan(man));
+  const int in_team = uint32_t(man) <= 21 ? man % kTeamSize : 0;
+  const uint32_t kind = At<uint32_t>(team + kKinds + 4 * in_team);
+  if (kind != W::kKindAlwaysAsked && !CallFromPesFrame<bool>(s, pes_fn_1405A4790, knows, kind, 0, 1, 0)) return answer(false);
+  const uint64_t body = CallFromPesFrame<uint64_t>(s, pes_fn_140A48A10, Main(), uint32_t(man));
+  const uint64_t pitch = At<uint64_t>(Main() + kMainPitch);
+  const float own_x = At<float>(body + kBodyPosition), own_z = At<float>(body + kBodyPosition + 8);
+  if (std::fabs(own_z) > At<float>(pitch + kPitchHalfWidth) - W::kInsideTouchline) return answer(false);
+  const uint64_t aim = CallFromPesFrame<uint64_t>(s, pes_fn_140A76240, body);
+  const float moving = place::BearingDegrees({own_x, 0, own_z}, {At<float>(aim), 0, At<float>(aim + 8)},
+                                             [&](float x, float z) { return CallFromPesFrame<float>(s, pes_fn_140A92D40, x, z); });
+  const float heading = At<float>(team + kTeamHeadingNow);
+  if (std::fabs(CallFromPesFrame<float>(s, pes_fn_14043A0A0, heading, moving)) > W::kMostOffHeading) return answer(false);
+  const float direction = float(At<int8_t>(team + kTeamAttackByte));
+  if (direction * own_x > At<float>(At<uint64_t>(Main() + kMainPitch) + kPitchLine) + W::kPastLine) return answer(false);
+  const uint64_t ball = At<uint64_t>(knows + kKnows) + kBallSpot;
+  if (W::kAcrossFromBall > std::fabs(own_z - At<float>(ball + 8))) return answer(false);
+  if (CallFromPesFrame<bool>(s, pes_fn_140A4C720, At<float>(ball), own_x)) return answer(false);
+  const auto somebody = [&](float way, float degrees, float metres) {
+    return CallFromPesFrame<bool>(s, pes_fn_140A4E720, knows, uint32_t(man), way, degrees, metres, 0, 0, 0.0f);
+  };
+  if (somebody(heading, W::kFarConeDegrees, W::kFarConeMetres)) return answer(false);
+  if (somebody(moving, W::kFarConeDegrees, W::kFarConeMetres)) return answer(false);
+  answer(!somebody(heading, W::kNearConeDegrees, W::kNearConeMetres));
+}
+
 }  // namespace
 
 PES_REPLACE_ANSWERS_A_FLOAT(140A716C0, ReadMap)
@@ -315,3 +352,4 @@ PES_REPLACE_ANSWERS(14052A080, MarkingLinesCross, 1)
 PES_REPLACE_ANSWERS(1405082D0, BallOverHim, 1)
 PES_REPLACE_ANSWERS(1406613F0, ShortBallHeFaces, 1)
 PES_REPLACE_ANSWERS(1405A5240, WayForwardOpen, 1)
+PES_REPLACE_ANSWERS(140644650, OpenWayAhead, 1)
