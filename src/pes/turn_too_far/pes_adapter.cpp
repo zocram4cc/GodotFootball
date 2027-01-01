@@ -33,7 +33,7 @@ void Judge(PesState& s, uint64_t out, uint64_t thought, uint64_t situation, uint
 
   const auto flag = [&] { At<uint8_t>(out + 0xD8) = 1; };
   const auto turns_over = [&](float degrees) {
-    if (!(At<float>(out + 0xD0) <= degrees)) flag();
+    if (At<float>(out + 0xD0) > degrees) flag();
   };
   const auto record = [&](uint64_t count) { return At<uint32_t>(Call<uint64_t>(s, pes_fn_14069A3E0, holder + 0x2124, 255) + count); };
   const auto calm = [&] { return At<uint8_t>(situation + 0x6C) == 0; };
