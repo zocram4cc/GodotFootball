@@ -49,6 +49,23 @@ struct Numbers {
   float circle_least = 2.f;            // metres
   float behind_allowed = -0.3f;        // a share of the way: a circle may reach this far behind him
   float beside = 1.f;                  // metres to the side of his place, when no way round the circle is found
+
+  // --- going past a man
+  int feint_kind = 6, feint_step = 6, feint_detail = 17;  // the latest entry of the list that marks a run just begun: OPEN
+  float carry_weight = 0.9f;           // the weight the plain carry is chosen with
+  float carry_weight_clear = 1.f;      // and when the man is far from the ball
+  float walking = 25.f / 36.f;         // m/s (2.5 km/h): slower than this a man has no heading
+  float far_squared = 16.f;            // m2: the crossing man farther than 4 m from the ball is left alone
+  float at_his_feet_squared = 6.25f;   // m2: the dribbler has to be within 2.5 m of the ball
+  float glance = 0.5f;                 // seconds of the other man's run looked at
+  float lane = 5.f;                    // metres of the ball's way looked at
+  float cut_across_from = 4.f, cut_across_to = 25.f;  // m2: a crossing point 2 to 5 m off is cut behind
+  float cut_behind = 80.f;             // degrees turned then
+  float turn_least = 60.f, turn_most = 90.f;  // degrees toward the side point
+  int skill = 37;                      // which trick flag this is: OPEN
+  float half_turn_share = 0.5f;        // the trick turns half the way
+  float carry_thirds = 3.f;            // the plain carry turns two thirds of the way
+  int pairs = 2;                       // a byte of the man at +0x4C has to be at least this: OPEN
 };
 
 }  // namespace pes::dribble_ways

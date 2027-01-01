@@ -3,13 +3,16 @@
 
 #include "../pes_call.hpp"
 #include "../pes_replace.hpp"
+#include "go_past.hpp"
 #include "open_direction.hpp"
 #include "opponents.hpp"
 
 #define PES_FUNCTIONS(X)                                                                                                  \
   X(140A48A30) X(140A48A10) X(140477130) X(140481B00) X(140A8F7C0) X(141E532D0) X(140A900E0) X(140474C40) X(1405AEF10) \
   X(14043A0A0) X(140A92C80) X(14212E490) \
-  X(141052E30) X(140698930) X(14063C930) X(140A48910) X(140A6E3C0) X(140A638C0) X(140A8F860) X(140A907C0) X(140A902D0)
+  X(141052E30) X(140698930) X(14063C930) X(140A48910) X(140A6E3C0) X(140A638C0) X(140A8F860) X(140A907C0) X(140A902D0) \
+  X(140A489F0) X(140A3E190) X(140A60300) X(140A6C6D0) X(140A92D40) X(140A6CF70) X(140A57710) X(140458740) X(1404B6390) X(140A90D30)     \
+  X(140A8F890) X(14063E960) X(142119D80) X(142119D90) X(142119E00) X(14212F1C0)
 #define DECLARE(va) void pes_fn_##va(PesState& s);
 PES_FUNCTIONS(DECLARE)
 #undef DECLARE
@@ -174,7 +177,166 @@ void ListOpponents(PesState& s) {
   s.gpr[RSP] = entry;
 }
 
+// the answer of the dribble: what he does (+0) and with what (+8)
+struct CarryAnswer {
+  int32_t what;
+  uint32_t unknown_04;
+  int32_t way;
+  float angle;
+  int8_t side;
+  uint8_t unknown_11;
+};
+// an entry of the list of what he has just done
+struct Done {
+  int32_t kind;
+  uint8_t unknown_04[0x34];
+  int32_t step;
+  int32_t unknown_3C;
+  int32_t detail;
+};
+static_assert(offsetof(Done, step) == 0x38 && offsetof(Done, detail) == 0x40);
+
+constexpr uint64_t kPastFrame = 8 * 8 + 344, kPastBase = 8 * 8 + 0x58;  // PES's stack below the entry, and its frame pointer
+constexpr uint64_t kThoughtTeam = 0x18, kThoughtDone = 0xE0, kThoughtFrames = 0x3C, kOwnerCount = 0x4C;
+constexpr uint64_t kBallSquared = 0x24710, kBallRank = 0x247BE;
+constexpr uint64_t kTrickPause = 0x2B8, kTrickCourse = 0x2B0;
+
+class Passer {
+ public:
+  Passer(PesState& s, Search& self, CarryAnswer& out, uint64_t t, const float& course, uint64_t entry)
+      : s_(s), self_(self), out_(out), t_(t), course_(course), sp_(entry - kPastFrame), bp_(entry - kPastBase) {
+    thought_ = At<uint64_t>(t + 8);
+    team_ = At<uint64_t>(thought_ + kThoughtTeam);
+    done_ = At<uint64_t>(thought_ + kThoughtDone);
+    ball_ = At<uint64_t>(carrier::Main() + carrier::kMainBall);
+    me_ = CallFromPesFrame<uint64_t>(s_, pes_fn_140A48A10, carrier::Main(), MyNumber());
+    CallFromPesFrame(s_, pes_fn_140A489F0, carrier::Main(), MyNumber());  // these three answers are not used
+    CallFromPesFrame(s_, pes_fn_140A48910, carrier::Main(), MyNumber());
+    CallFromPesFrame(s_, pes_fn_140A48A30, carrier::Main(), At<uint32_t>(At<uint64_t>(t) + 8));
+    latest_ = CallFromPesFrame<uint64_t>(s_, pes_fn_140A3E190, done_, 0);
+    before_ = CallFromPesFrame<uint64_t>(s_, pes_fn_140A3E190, done_, 1);
+  }
+  const Done& Latest() const { return At<const Done>(latest_); }
+  bool LatestTwoAlike() {
+    const Done &a = At<const Done>(latest_), &b = At<const Done>(before_);
+    return CallFromPesFrame<bool>(s_, pes_fn_140A60300, latest_ + 4, before_ + 4) && a.kind == b.kind && a.step == b.step &&
+           a.detail == b.detail;
+  }
+  int LatestStep() const { return Latest().step; }
+  uint32_t MyNumber() const { return At<uint32_t>(At<uint64_t>(t_)); }
+  int HisCount() const { return At<int32_t>(At<uint64_t>(t_) + kOwnerCount); }
+  uint32_t CrossingMan() const { return self_.crossing_man; }
+  void TakeTheCrossingMan() {
+    other_ = CallFromPesFrame<uint64_t>(s_, pes_fn_140A48A10, carrier::Main(), int64_t(int32_t(self_.crossing_man)));
+  }
+  float TicksPerSecond() { return CallFromPesFrame<float>(s_, pes_fn_141E532D0); }
+  void AskTheCrossingMansHeading(float walking) {
+    CallFromPesFrame<float>(s_, pes_fn_140477130, me_);
+    const float limit = walking / TicksPerSecond();
+    Vec3 moving{};
+    const Vec3& v = At<const Vec3>(CallFromPesFrame<uint64_t>(s_, pes_fn_140A6C6D0, me_, AddressOf(moving), limit));
+    if (v.z != 0.f || v.x != 0.f) CallFromPesFrame<float>(s_, pes_fn_140A92D40, v.x, v.z);  // not used either
+  }
+  int32_t FramesOfTheThought() const { return At<int32_t>(At<uint64_t>(t_ + kThoughtOfHim) + kThoughtFrames); }
+  Vec3 OtherAfter(float ticks) const {
+    const Vec3 at = At<Vec3>(other_ + kManPlace), by = At<Vec3>(other_ + kManVelocity);
+    return {ticks * by.x + at.x, ticks * by.y + at.y, ticks * by.z + at.z};
+  }
+  Vec3 BallForTheDistance(uint32_t ticks) {  // PES keeps a copy in the slot of its first answer
+    Vec3& slot = At<Vec3>(bp_ - 0x58);
+    slot = At<Vec3>(CallFromPesFrame<uint64_t>(s_, pes_fn_140A6CF70, ball_, ticks));
+    return slot;
+  }
+  Vec3 BallAfter(uint32_t ticks) { return At<Vec3>(CallFromPesFrame<uint64_t>(s_, pes_fn_140A6CF70, ball_, ticks)); }
+  void LookAtTheBall() { CallFromPesFrame(s_, pes_fn_140A57710, ball_); }
+  float OtherHeading(float walking) {
+    const float limit = walking / TicksPerSecond();
+    return CallFromPesFrame<float>(s_, pes_fn_140458740, other_, limit);
+  }
+  float SquaredToBall(uint32_t number) const {
+    if (number > 21) return 0.f;
+    const uint32_t first = int32_t(number) >= 11 ? 11 : 0;
+    const uint32_t place = uint32_t(At<uint8_t>(team_ + number + kBallRank)) + first;
+    return At<float>(team_ + kBallSquared + place * 8);
+  }
+  float Angle(const Vec3& from, const Vec3& to) {
+    float angle = 0.f;
+    return At<float>(CallFromPesFrame<uint64_t>(s_, pes_fn_140474C40, AddressOf(from), AddressOf(angle), AddressOf(to)));
+  }
+  float SignedFromCourse(float course, float angle) {
+    return CallFromPesFrame<float>(s_, pes_fn_1404B6390, course, AddressOf(angle));
+  }
+  float ApartFromCourse(float angle) { return CallFromPesFrame<float>(s_, pes_fn_140481B00, AddressOf(course_), angle); }
+  float HisFacingApartFromBest() { return CallFromPesFrame<float>(s_, pes_fn_140481B00, me_ + kManFacing, self_.best); }
+  void Move(Vec3& point, float angle, float length) {
+    CallFromPesFrame(s_, pes_fn_140A8F7C0, AddressOf(point), AddressOf(angle), length);
+  }
+  void MoveAlongCourse(Vec3& point, float length) {
+    CallFromPesFrame(s_, pes_fn_140A8F7C0, AddressOf(point), AddressOf(course_), length);
+  }
+  Vec3 WhereTheyMeet(const Vec3& a, const Vec3& b, const Vec3& c, const Vec3& d) {
+    Vec3 room{};
+    return At<Vec3>(CallFromPesFrame<uint64_t>(s_, pes_fn_140A90D30, AddressOf(room), AddressOf(a), AddressOf(b), AddressOf(c),
+                                               AddressOf(d)));
+  }
+  float SquaredDistance(const Vec3& a, const Vec3& b) {
+    return CallFromPesFrame<float>(s_, pes_fn_140A8F890, AddressOf(a), AddressOf(b));
+  }
+  const Vec3& SidePoint(int k) const { return self_.side_point[k]; }
+  bool NoTrickPause() const { return At<int32_t>(AddressOf(self_) + kTrickPause) == 0; }
+  bool HasTheSkill(int skill) { return CallFromPesFrame<bool>(s_, pes_fn_14063E960, thought_, MyNumber(), skill); }
+  void RememberCourse(float course) { At<float>(AddressOf(self_) + kTrickCourse) = course; }
+
+  int ChooseAWay(float course, float angle, float weight) {
+    return CallFromPesFrame<int>(s_, pes_fn_14212F1C0, AddressOf(self_), t_, course, angle, weight, 255);
+  }
+  void Clear(Slot slot) { CallFromPesFrame(s_, pes_fn_142119D80, SlotAt(slot)); }
+  void Answer(Slot slot, int way, float angle) {
+    At<int32_t>(SlotAt(slot)) = way;
+    At<float>(SlotAt(slot) + 4) = angle;
+    CallFromPesFrame(s_, pes_fn_142119E00, AddressOf(out_), SlotAt(slot));
+  }
+  void AnswerRunOn(int way) {  // the third number of the answer is what the dribble remembers of the course
+    out_.what = 3;
+    CallFromPesFrame(s_, pes_fn_142119D80, AddressOf(out_.way));
+    out_.way = way;
+    out_.angle = At<float>(AddressOf(self_) + kTrickCourse);
+  }
+  void AnswerTrick(float angle, int side) {
+    out_.what = 4;
+    CallFromPesFrame(s_, pes_fn_142119D90, AddressOf(out_.way));
+    out_.way = 17;
+    out_.unknown_11 = 0;
+    out_.side = int8_t(side);
+    out_.angle = angle;
+  }
+
+ private:
+  uint64_t SlotAt(Slot slot) const { return bp_ - (slot == Slot::kFirst ? 0x58 : slot == Slot::kTurned ? 0x48 : 0x38); }
+
+  PesState& s_;
+  Search& self_;
+  CarryAnswer& out_;
+  uint64_t t_;
+  const float& course_;
+  uint64_t sp_, bp_, thought_, team_, done_, ball_, me_, latest_, before_, other_ = 0;
+};
+
+// (PES's object of the dribble, room for the answer, what he knows, his course)
+void GoPast(PesState& s) {
+  Search& self = At<Search>(s.gpr[RCX]);
+  CarryAnswer& out = At<CarryAnswer>(s.gpr[RDX]);
+  const uint64_t t = s.gpr[R8], entry = s.gpr[RSP];
+  const float& course = At<float>(s.gpr[R9]);
+  s.gpr[RSP] = entry - kPastFrame;
+  Passer he(s, self, out, t, course, entry);
+  MayHeGoPastHim(he, Numbers{}, course);
+  s.gpr[RSP] = entry;
+  s.gpr[0] = 1;  // it always answers
+}
+
 }  // namespace
 
+PES_REPLACE_ANSWERS(142130EE0, GoPast, 1, {s.gpr[RCX] + kTrickPause - 8, 12}, {s.gpr[RDX], sizeof(CarryAnswer)})
 PES_REPLACE(14212DC80, ListOpponents, {s.gpr[RCX], sizeof(Opponents)})
 PES_REPLACE(14212EC20, FindADirection, {s.gpr[RCX] + offsetof(Search, lean), sizeof(Search) - offsetof(Search, lean)})

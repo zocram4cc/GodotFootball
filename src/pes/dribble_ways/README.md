@@ -24,3 +24,9 @@ UNPROVEN: not built, not compared.
 Near opponents are led by their velocity (all the frames asked for from 10 m on, fewer when near). Of those within 90 degrees of the
 attacking direction, the one whose circle (0.4 of his distance, at least 2 m) the next 10 m enter first is kept, with a point to pass
 him on either side. How far away a man is still noticed depends on the level and, at levels 1 and 2, on an ability.
+
+## Going past a man (`go_past.hpp`, `0x142130EE0`)
+
+With no man across him, or one farther than 4 m from the ball, or when he is not within 2.5 m of the ball and nearer than that man, he
+carries on along his course. Else he turns toward one of the two points beside the man (60 to 90 degrees), or 80 degrees behind him when
+the man cuts across 2 to 5 m ahead. With a skill (which: OPEN) and no pause running he does a trick there; else he carries that way.
