@@ -181,6 +181,7 @@ if(_pes_frame_layer)
       src/pes/near_the_target/pes_adapter.cpp
       src/pes/room_to_the_line/pes_adapter.cpp
       src/pes/coach_attack/pes_adapter.cpp
+      src/pes/way_clear/pes_adapter.cpp
       src/pes/carrier_dribble/pes_adapter.cpp
       src/pes/carrier_kick/pes_adapter.cpp
       src/pes/carrier_safe_pass/pes_adapter.cpp
