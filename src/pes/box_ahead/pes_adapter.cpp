@@ -24,7 +24,7 @@ bool IsBallThere(PesState& s, uint64_t asked, int32_t side, uint32_t frames) {
   const uint64_t ball = At<uint64_t>(Main() + kMainBall), pitch = At<uint64_t>(Main() + kPitch);
   const Vec3 place = At<Vec3>(CallFromPesFrame<uint64_t>(s, pes_fn_140A6CF70, ball, frames));
   if (At<float>(pitch + kBoxLine) > std::abs(place.x)) return false;
-  if (!(std::abs(place.z) <= At<float>(pitch + kBoxHalfWidth))) return false;
+  if (std::abs(place.z) > At<float>(pitch + kBoxHalfWidth)) return false;
   uint8_t way = At<uint8_t>(CallFromPesFrame<uint64_t>(s, pes_fn_140A48A30, Main(), side) + kTeamWay);
   return (CallFromPesFrame<uint64_t>(s, pes_fn_140A72E70, pitch, place.x, place.z, AddressOf(way)) & kParts) != 0;
 }
@@ -37,7 +37,7 @@ void IsCentralOrFree(PesState& s) {
   s.gpr[4] = stack - kFrameWide;
   bool yes = true;
   const uint64_t my = CallFromPesFrame<uint64_t>(s, pes_fn_140A48A10, Main(), me);
-  if (At<float>(At<uint64_t>(Main() + kPitch) + kBoxHalfWidth) <= std::abs(At<float>(my + kPlace + 8))) {
+  if (!(At<float>(At<uint64_t>(Main() + kPitch) + kBoxHalfWidth) > std::abs(At<float>(my + kPlace + 8)))) {
     const int side = int32_t(me) >= 11 && int32_t(me) < 22;
     const uint64_t team = CallFromPesFrame<uint64_t>(s, pes_fn_140A48A30, Main(), side);
     yes = CallFromPesFrame<uint64_t>(s, pes_fn_140A4F1E0, my + kPlace, At<uint8_t>(team + kTeamWay)) == 0;
