@@ -259,6 +259,8 @@ if(_pes_frame_layer)
       src/pes/past_line_ball/pes_adapter.cpp
       src/pes/team_wish/wish.cpp
       src/pes/team_wish/pes_adapter.cpp
+      src/pes/slots_reset/reset.cpp
+      src/pes/slots_reset/pes_adapter.cpp
       src/pes/second_line_search/set_up.cpp
       src/pes/second_line_search/wide.cpp
       src/pes/second_line_search/pes_adapter.cpp
