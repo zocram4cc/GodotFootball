@@ -12,7 +12,8 @@
 #define PES_FUNCTIONS(X) \
   X(140A48910) X(140A48A10) X(140A48A30) X(141E532D0) X(140A6C6D0) X(140A92D40) X(140A627E0) X(140A50250) X(140439E50) X(14063C910) X(140474C40) X(14043A0A0) \
   X(1405DFC70) X(1405DFE40) X(140A489D0) \
-  X(140A64030) X(140A61E00)
+  X(140A64030) X(140A61E00) \
+  X(140A900E0)
 #define DECLARE(va) void pes_fn_##va(PesState& s);
 PES_FUNCTIONS(DECLARE)
 #undef DECLARE
@@ -211,6 +212,29 @@ void AirTarget(PesState& s) {
   s.gpr[RAX] = (s.gpr[RAX] & ~uint64_t{0xFF}) | uint64_t(may);
 }
 
+// (the marking, the side it is for, a man, another, the taker): al. Would the two marking lines cross? Asked before a mark is handed on
+// (marking/continuity): the man whose entry in the marking holds `taker` is looked up; without one the answer is no.
+void MarkingLinesCross(PesState& s) {
+  const int32_t* marks = &At<int32_t>(s.gpr[RCX]);
+  const uint32_t side = At<uint32_t>(s.gpr[RDX] + 0x10);
+  const uint32_t before = uint32_t(s.gpr[R8]), his = uint32_t(s.gpr[R9]);
+  const uint32_t taker = At<uint32_t>(s.gpr[RSP] + 0x28);
+  int k = 0;
+  while (k < kTeamSize && uint32_t(marks[k]) != taker) ++k;
+  bool cross = false;
+  if (k < kTeamSize) {
+    const Frame frame(s, 0x38);
+    const auto stands = [&](uint32_t man) {
+      return CallFromPesFrame<uint64_t>(s, pes_fn_140A48A10, Main(), man) + kBodyPosition;
+    };
+    const Vec3 marked = At<Vec3>(stands((side == 0 ? 1 : 0) * kTeamSize + k));
+    const uint64_t of_his = stands(his), of_before = stands(before), of_taker = stands(taker);
+    // Two segments: (before, his) and (taker, the man found), as 0x140A900E0 takes them.
+    cross = CallFromPesFrame<bool>(s, pes_fn_140A900E0, of_before, of_his, of_taker, AddressOf(marked));
+  }
+  s.gpr[RAX] = (s.gpr[RAX] & ~uint64_t{0xFF}) | uint64_t(cross);
+}
+
 }  // namespace
 
 PES_REPLACE_ANSWERS_A_FLOAT(140A716C0, ReadMap)
@@ -220,3 +244,4 @@ PES_REPLACE_ANSWERS(1405E0010, Wish, 4)
 PES_REPLACE_ANSWERS(140698950, InZone, 1)
 PES_REPLACE_ANSWERS(1405A5FF0, StrikerForTheCross, 1)
 PES_REPLACE_ANSWERS(14061B590, AirTarget, 1)
+PES_REPLACE_ANSWERS(14052A080, MarkingLinesCross, 1)
