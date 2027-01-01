@@ -181,6 +181,10 @@ struct Numbers {
   float holder_forward_degrees = 85.0f;  // degrees
   float holder_cone_degrees = 90.0f;    // degrees
   float holder_clear_m = 4.5f;          // m
+
+  // A wide man near the ball (wide_near_ball.hpp).
+  float outer_than_ball_m = 5.0f;       // m
+  float let_through_m2 = 64.0f;         // m2: 8 m
 };
 inline constexpr Numbers kNumbers{};
 
