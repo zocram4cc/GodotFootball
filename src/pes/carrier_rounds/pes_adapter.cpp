@@ -6,6 +6,7 @@
 #include "../pes_call.hpp"
 #include "../pes_replace.hpp"
 #include "rounds.hpp"
+#include "time_left.hpp"
 #include "view.hpp"
 
 #define PES_FUNCTIONS(X)                                                                                                     \
@@ -13,7 +14,9 @@
   X(14211F010) X(14211F050) X(142119DF0) X(140A48910) X(14043A020) X(141052E30) X(14069A3E0) X(140A6E300) \
   X(140A48A30) X(140A489F0) X(140A48A10) X(140A3E190) X(14063C670) X(140698340) X(142138220) X(142137F90) X(140698D10)    \
   X(141E532E0) X(140A8F890) X(140699710) X(140A6CF70) X(14063DD20) X(140474C40) X(1404583B0) X(142117C30) X(14069A500)    \
-  X(140699960) X(142118CB0)
+  X(140699960) X(142118CB0) \
+  X(140A62180) X(140699820) X(140A8F7C0) X(14063CD80) X(141587AA0) X(14063D2F0) X(1421B7D40) X(140A3E8A0) X(140A3C050)    \
+  X(140A6BD60) X(1408C9DF0) X(14063CD90)
 #define DECLARE(va) void pes_fn_##va(PesState& s);
 PES_FUNCTIONS(DECLARE)
 #undef DECLARE
@@ -217,8 +220,121 @@ void BuildHisView(PesState& s) {
   s.gpr[RSP] = entry;
 }
 
+constexpr uint64_t kTimeFrame = 8 * 8 + 400 - 8, kTimeBase = 7 * 8 + 0x90;
+constexpr uint64_t kLevelOfTime = 8, kSideValue = 0x134, kMatchPeriod = 0x1168, kTeamBlock = 366160, kFieldLine = 0x18;
+
+class Presser {
+ public:
+  Presser(PesState& s, uint64_t entry)
+      : s_(s), out_(s.gpr[RCX]), teams_(s.gpr[RDX]), himself_(s.gpr[R8]), senses_(s.gpr[R9]), view_(At<uint64_t>(entry + 0x28)),
+        plan_(At<uint64_t>(entry + 0x30)), bp_(entry - kTimeBase) {}
+  void Begin() {
+    match_ = At<uint64_t>(carrier::Main() + carrier::kMainMatch);
+    field_ = At<uint64_t>(carrier::Main() + carrier::kMainField);
+    done_ = At<uint64_t>(teams_ + kTeamsDone);
+    man_ = CallFromPesFrame<uint64_t>(s_, pes_fn_140A48A10, carrier::Main(), At<uint32_t>(himself_));
+    side_ = CallFromPesFrame<uint64_t>(s_, pes_fn_140A48A30, carrier::Main(), Team());
+    side_value_ = At<int32_t>(side_ + kSideValue);
+    kind_ = CallFromPesFrame<int>(s_, pes_fn_140A62180, teams_, Team(), 0);
+  }
+  int Before() const { return At<int32_t>(out_ + kLevelOfTime); }
+  bool AroundHimLetsHimTurn() { return CallFromPesFrame<bool>(s_, pes_fn_140699820, view_ + kViewAround); }
+  float Facing() const { return At<float>(himself_ + 0x10); }
+  float OtherDirection() const { return At<float>(himself_ + 0x30); }
+  float AttackwardPosition() const { return At<float>(himself_ + kHimselfAttack) * At<float>(senses_ + kSensesPosition); }
+  float FieldLine() const { return At<float>(field_ + kFieldLine); }
+  float ViewValue(uint64_t at) const { return At<float>(view_ + at); }
+  int TeamPlanValue() const { return At<int32_t>(plan_ + 4); }
+  bool NobodyNeededToBeFirstAhead(const Numbers& n) {  // the search finds nobody on the way
+    At<carrier::Vec3>(bp_ - 0x28) = At<carrier::Vec3>(man_ + kManPlace);
+    KeepTheAttackDirection();
+    CallFromPesFrame(s_, pes_fn_140A8F7C0, bp_ - 0x28, bp_ - 0x80, n.ahead);
+    EmptyTheList(bp_ - 0x80);
+    KeepTheAttackDirection();
+    At<carrier::Vec3>(bp_ - 0x10) = At<carrier::Vec3>(man_ + kManPlace);
+    CallFromPesFrame(s_, pes_fn_14063D2F0, bp_, teams_, At<uint32_t>(himself_), OtherTeam(), bp_ - 0x10, bp_ - 0x80,
+                     At<float>(field_) * n.lane_share_of_field, n.lane_angle, n.lane_margin, 0, 0, 0, uint32_t(-1));
+    return Count() == 0;
+  }
+  uint32_t Minutes() {
+    const auto clubs = CallFromPesFrame<uint64_t>(s_, pes_fn_140A3E8A0, done_);
+    clubs_ = clubs;
+    const float seconds = CallFromPesFrame<float>(s_, pes_fn_140A3C050, match_ + kMatchPeriod);
+    return CallFromPesFrame<uint32_t>(s_, pes_fn_140A6BD60, seconds);
+  }
+  bool HisTeamHasLess(int value) {
+    const uint8_t mine = uint8_t(CallFromPesFrame<uint32_t>(s_, pes_fn_1408C9DF0,
+                                                            clubs_ + int64_t(int32_t(Team())) * int64_t(kTeamBlock), value));
+    const int other = Team() <= 1 ? int(Team() == 0) : 0;
+    const uint8_t theirs =
+        uint8_t(CallFromPesFrame<uint32_t>(s_, pes_fn_1408C9DF0, clubs_ + int64_t(other) * int64_t(kTeamBlock), value));
+    return mine < theirs;
+  }
+  int Period() const { return At<int32_t>(match_ + kMatchPeriod); }
+  uint32_t MenInTheSectorAhead(const Numbers& n) {
+    float facing = Facing();
+    if (0.f > facing) facing = facing + n.full_circle;
+    else if (!(facing < n.full_circle)) facing = facing + -n.full_circle;
+    At<carrier::Vec3>(bp_ - 0x70) = At<carrier::Vec3>(man_ + kManPlace);
+    At<float>(bp_ - 0x64) = facing;
+    At<float>(bp_ - 0x60) = n.sector_length;
+    At<float>(bp_ - 0x5C) = n.sector_angle;
+    At<float>(bp_ - 0x58) = n.sector_extra;
+    EmptyTheList(bp_ - 0x48);
+    const int other = OtherTeam();
+    const uint32_t number = At<uint32_t>(himself_);
+    const uint32_t ticks = CallFromPesFrame<uint32_t>(s_, pes_fn_141E532E0) / 3;
+    CallFromPesFrame(s_, pes_fn_14063CD90, bp_, teams_, number, other, bp_ - 0x70, 0, ticks, 0, uint32_t(-1));
+    return Count();
+  }
+  int SideValue() const { return side_value_; }
+  int KindOfTeams() const { return kind_; }
+  bool JustGotIt() {
+    const uint32_t since = At<uint32_t>(senses_ + 0x10);
+    return !(CallFromPesFrame<uint32_t>(s_, pes_fn_141E532E0) * 2 > since);
+  }
+  void Write(int level) { At<int32_t>(out_ + kLevelOfTime) = level; }
+
+ private:
+  uint32_t Team() const { return At<uint32_t>(himself_ + 8); }
+  int OtherTeam() const { return Team() <= 1 ? int(Team() == 0) : 0; }
+  void KeepTheAttackDirection() {
+    const Numbers n;
+    float a = At<float>(side_ + 0x250);
+    if (0.f > a) a = a + n.full_circle;
+    else if (!(a < n.full_circle)) a = a + -n.full_circle;
+    At<float>(bp_ - 0x80) = a;
+  }
+  // PES's list of men at bp: the man at +0, the count at +4, eleven entries from +8; `scratch` holds the empty entry it copies
+  void EmptyTheList(uint64_t scratch) {
+    At<uint32_t>(bp_ + 4) = 0;
+    for (int k = 0; k < 11; ++k) CallFromPesFrame(s_, pes_fn_14063CD80, bp_ + 8 + 8 * k);
+    for (int k = 0; k < 11; ++k)
+      At<uint64_t>(bp_ + 8 + 8 * k) = At<uint64_t>(CallFromPesFrame<uint64_t>(s_, pes_fn_14063CD80, scratch));
+    At<uint32_t>(bp_) = 255;
+    CallFromPesFrame(s_, pes_fn_141587AA0, bp_ + 4);
+  }
+  uint32_t Count() { return CallFromPesFrame<uint32_t>(s_, pes_fn_1421B7D40, bp_ + 4); }
+
+  PesState& s_;
+  uint64_t out_, teams_, himself_, senses_, view_, plan_, bp_;
+  uint64_t match_ = 0, field_ = 0, done_ = 0, man_ = 0, side_ = 0, clubs_ = 0;
+  int side_value_ = 0, kind_ = 0;
+};
+
+// (the attack, the teams, himself, his senses, his view, the team's plan)
+void SetHowPressedHeIs(PesState& s) {
+  const uint64_t entry = s.gpr[RSP];
+  Presser he(s, entry);
+  s.gpr[RSP] = entry - kTimeFrame;
+  he.Begin();
+  he.Write(HowPressedIsHe(he, Numbers{}));
+  s.gpr[RSP] = entry;
+}
+
 }  // namespace
 
+PES_REPLACE(1421197B0, SetHowPressedHeIs, {s.gpr[RCX] + kLevelOfTime, 4})
 PES_REPLACE(142119390, BuildHisView, {s.gpr[RCX] + kGoalOpen, 2})
 PES_REPLACE(142110370, ThinkTheRound, {s.gpr[RCX] + kNotRun, 25})
 PES_REPLACE(14211D9C0, SetWhetherHeMayWait, {s.gpr[RCX] + kPlanTurn, 9})

@@ -5,6 +5,10 @@ carry turns, whether he has to act at once.
 
 UNPROVEN: not built, not compared.
 
+## How pressed he is (`time_left.hpp`, `0x1421197B0`)
+
+A level from 1 (time) to 4 (none), 0 just after getting the ball: pressure, deep positions, nobody ahead, trailing late in a half.
+
 ## What he sees (`view.hpp`, `0x142119390`)
 
 His surroundings are refreshed; within 30 m of goal a free lane or facing the goal near enough marks it open.

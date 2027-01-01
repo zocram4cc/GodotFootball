@@ -25,6 +25,19 @@ struct Numbers {
   float facing_goal = 60.f, facing_goal_flagged = 90.f;  // degrees
   float own_third_share = -2.f, thirds = 3.f;  // behind -2/3 of the half length: deep in his own end
   int last_option = 3;                 // argument of 0x142118CB0: OPEN
+
+  // --- how much time the attack gives him (1 plenty .. 4 none)
+  float full_circle = 360.f, half_circle = 180.f;
+  float turned_from_course = 100.f;    // degrees between two of his directions: less than this and he is done
+  float other_goal_margin = 10.f;      // added to a value of the view before the comparison
+  int team_plan_pressed = 2;           // a value of the team plan from which he has little
+  float ahead = 30.f;                  // metres along the attack looked at
+  float lane_share_of_field = 2.f, lane_angle = 60.f, lane_margin = 3.f;  // arguments of the search for who gets there first
+  int early_period = 3, late_period = 7;  // values of the match at +0x1168
+  uint32_t early_minutes = 40, late_minutes = 10;
+  int staff_value = 5;                 // argument of 0x1408C9DF0: OPEN
+  float sector_angle = 90.f, sector_extra = 5.f, sector_length = 100.f;
+  int side_value_below = 3, kind_of_teams = 1;  // both OPEN
 };
 
 }  // namespace pes::carrier_rounds
