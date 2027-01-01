@@ -5,6 +5,7 @@
 #include "../team_shape.hpp"
 #include "air_target.hpp"
 #include "cross_striker.hpp"
+#include "goal_aim.hpp"
 #include "open_way.hpp"
 #include "over_his_reach.hpp"
 #include "short_ball.hpp"
@@ -20,7 +21,8 @@
   X(140A900E0) X(140A489F0) X(14124DAD0) X(140A6CF70) \
   X(141E532E0) X(140481B00) X(1405969B0) X(140A4E250) \
   X(140A4F210) X(140A4E720) X(140458740) \
-  X(1405A4790) X(140A76240) X(140A4C720)
+  X(1405A4790) X(140A76240) X(140A4C720) X(140A57800) \
+  X(140A43110)
 #define DECLARE(va) void pes_fn_##va(PesState& s);
 PES_FUNCTIONS(DECLARE)
 #undef DECLARE
@@ -340,6 +342,61 @@ void OpenWayAhead(PesState& s) {
   answer(!somebody(heading, W::kNearConeDegrees, W::kNearConeMetres));
 }
 
+// (-, out): out, a point of the goal line: x, y the height, z across
+void AimInTheGoal(PesState& s) {
+  const uint64_t out = s.gpr[RDX];
+  constexpr uint64_t kMainPitch = 0x2AA8, kMainBallObject = 0x40, kMainCounter = 0x360, kMainPad = 0x3B0;
+  constexpr uint64_t kGoalHalfWidth = 8, kGoalHeight = 0xC;
+  // PES's jump table of the six cases; which number takes which case is read from it (OPEN as a list).
+  constexpr uint64_t kCases = 0x142134C08;
+  enum : uint32_t { kHalfPlus = 0x2134B2C, kLowPlus = 0x2134B33, kHalfMiddle = 0x2134B3C, kHighMinus = 0x2134B46, kHalfMinus = 0x2134B54, kLowMinus = 0x2134B61 };
+  using place::Across, place::Height;
+  const Frame frame(s, 0x68);
+  const uint64_t main = Main();
+  Vec3& aim = At<Vec3>(out);
+  aim = {};
+  const uint64_t pitch = At<uint64_t>(main + kMainPitch);
+  const uint64_t ball = At<uint64_t>(main + kMainBallObject);
+  const int counter = At<int32_t>(At<uint64_t>(main + kMainCounter));
+  const float post = At<float>(pitch + kGoalHalfWidth), bar = At<float>(pitch + kGoalHeight);
+  const float side = (post - place::kBallRadius) * place::kOfTheWayToThePost;
+  const float high = (bar - place::kBallRadius) * place::kOfTheWayToThePost, half = bar * 0.5f;
+  const int number = counter % 7;
+  const float ball_x = At<float>(CallFromPesFrame<uint64_t>(s, pes_fn_140A57800, ball));
+  aim.x = (0 > ball_x ? -1.0f : 1.0f) * At<float>(pitch);
+
+  const auto set_across = [&](Across a) { aim.z = a == Across::kPlus ? side : a == Across::kMinus ? -side : 0; };
+  const auto set_height = [&](Height h) {
+    if (h == Height::kLow)
+      At<uint32_t>(out + 4) = place::kLowBits;
+    else
+      aim.y = h == Height::kHigh ? high : half;
+  };
+  place::GoalAim of_number{Across::kPlus, Height::kHigh};  // 0, 7 and a counter below nought
+  if (uint32_t(number - 1) <= 5) {
+    switch (At<uint32_t>(kCases + 4 * uint64_t(number - 1))) {
+      case kHalfPlus: of_number = {Across::kPlus, Height::kHalf}; break;
+      case kLowPlus: of_number = {Across::kPlus, Height::kLow}; break;
+      case kHalfMiddle: of_number = {Across::kMiddle, Height::kHalf}; break;
+      case kHighMinus: of_number = {Across::kMinus, Height::kHigh}; break;
+      case kHalfMinus: of_number = {Across::kMinus, Height::kHalf}; break;
+      case kLowMinus: of_number = {Across::kMinus, Height::kLow}; break;
+    }
+  }
+  set_height(of_number.height);
+  set_across(of_number.across);
+
+  const uint64_t pad = At<uint64_t>(Main() + kMainPad);
+  if (pad != 0) {
+    if (const uint64_t buttons = CallFromPesFrame<uint64_t>(s, pes_fn_140A43110, pad)) {
+      const place::GoalAim pressed = place::AimOfButtons(buttons);
+      set_across(pressed.across);
+      set_height(pressed.height);
+    }
+  }
+  s.gpr[RAX] = out;
+}
+
 }  // namespace
 
 PES_REPLACE_ANSWERS_A_FLOAT(140A716C0, ReadMap)
@@ -354,3 +411,4 @@ PES_REPLACE_ANSWERS(1405082D0, BallOverHim, 1)
 PES_REPLACE_ANSWERS(1406613F0, ShortBallHeFaces, 1)
 PES_REPLACE_ANSWERS(1405A5240, WayForwardOpen, 1)
 PES_REPLACE_ANSWERS(140644650, OpenWayAhead, 1)
+PES_REPLACE_ANSWERS(142134A40, AimInTheGoal, 8, {s.gpr[RDX], 12})
