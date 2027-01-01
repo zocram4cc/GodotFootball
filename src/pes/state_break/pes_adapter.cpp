@@ -47,7 +47,7 @@ void StateMayBreak(PesState& s) {
     else mark = !may;
   } else if (kind == 56 || kind == 58 || kind == 60 || kind == 61) {
     uint32_t tmp = 255;
-    if (kNumbers.ball_high_m <= At<float>(At<uint64_t>(Main() + kMainBall) + 4) ||
+    if (!(kNumbers.ball_high_m > At<float>(At<uint64_t>(Main() + kMainBall) + 4)) ||
         CallFromPesFrame<bool>(s, pes_fn_140A53F90, context, AddressOf(tmp))) {
       mark = true;
     } else if (CallFromPesFrame<bool>(s, pes_fn_140A6E220, state)) {
