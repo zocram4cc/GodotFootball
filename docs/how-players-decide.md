@@ -84,6 +84,9 @@ target 392, a thought without a name (kind 24) 239, a safe pass 200, a pass forw
 rest less often. So almost everything he does with the ball is the [carry](../src/pes/carrier_dribble/README.md), and a shot or a pass is a rare
 moment.
 
+Whom a safe pass goes to at his feet (how far he may turn, how much room the mate must have, whom of two he takes) is written by hand:
+[safe pass](../src/pes/carrier_safe_pass/README.md).
+
 ## When a man thinks
 
 `0x140928710` answers for every man, every frame. Where he thinks every n-th frame, the frame and his number in the match decide it (`frame % n == man % n`),
