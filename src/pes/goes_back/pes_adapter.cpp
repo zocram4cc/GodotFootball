@@ -33,7 +33,7 @@ bool IsGoingBack(PesState& s, uint64_t ctx, uint32_t me) {
   uint64_t team = At<uint64_t>(ctx + kCtxTeam);
   const float box_line = At<float>(pitch + kBoxLine);
   const float way = float(At<int8_t>(team + kTeamWay));
-  if (!(box_line - kPes.short_of_the_box <= way * At<float>(my + kPlace))) return false;
+  if (box_line - kPes.short_of_the_box > way * At<float>(my + kPlace)) return false;  // PES's jump: a number that is not one goes on
 
   const uint32_t nth = me < kPlayers ? me % 11 : 0;
   const uint64_t run = Ask<uint64_t>(s, pes_fn_140A401C0, team + kTeamRuns + nth * kRunBytes, 0);
