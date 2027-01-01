@@ -34,8 +34,8 @@ float WidthOff(PesState& s, uint64_t teams, uint32_t me, uint64_t team, uint64_t
   const uint64_t analysis = At<uint64_t>(teams + kTeamsAnalysis);
   const float heading = At<float>(team + kTeamHeadingNow);
   const float other = Ask<float>(s, pes_fn_140439F90, analysis, uint8_t(way), me);
-  const bool first = 0 <= Ask<float>(s, pes_fn_14043A0A0, heading, to_goes);
-  const bool second = 0 <= Ask<float>(s, pes_fn_14043A0A0, heading, other);
+  const bool first = !(0 > Ask<float>(s, pes_fn_14043A0A0, heading, to_goes));
+  const bool second = !(0 > Ask<float>(s, pes_fn_14043A0A0, heading, other));
   return first == second ? kPes.turns_apart_bonus : 0.0f;
 }
 
@@ -50,7 +50,7 @@ bool IsFarSide(PesState& s, uint64_t teams, uint32_t me) {
   const float forward = float(way) * At<float>(my + kPlace);
   if (0 > forward) return false;
   const uint64_t pitch = At<uint64_t>(Main() + kPitch);
-  if (!(forward <= At<float>(pitch + kBoxLine) - kPes.short_of_the_box)) return false;
+  if (forward > At<float>(pitch + kBoxLine) - kPes.short_of_the_box) return false;
 
   float off = 0;
   const uint32_t nth = me < kPlayers ? me % 11 : 0;
