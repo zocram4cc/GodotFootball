@@ -285,6 +285,7 @@ if(_pes_frame_layer)
       src/pes/spot_in_zone/pes_adapter.cpp
       src/pes/forward_weight/weight.cpp
       src/pes/forward_weight/pes_adapter.cpp
+      src/pes/always_no/pes_adapter.cpp
       src/pes/keeper_rush/rush.cpp
       src/pes/keeper_rush/pes_adapter.cpp
       src/pes/defender_press/press.cpp
