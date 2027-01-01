@@ -214,6 +214,8 @@ if(_pes_frame_layer)
       src/pes/goal_get/pes_adapter.cpp
       src/pes/overlap_run/pes_adapter.cpp
       src/pes/overlap_run/overlap.cpp
+      src/pes/post_play_run/pes_adapter.cpp
+      src/pes/post_play_run/post_play.cpp
       src/pes/centering_get_stop/pes_adapter.cpp
       src/pes/centering_get_choose/pes_adapter.cpp
       src/pes/run_choice/pes_adapter.cpp
