@@ -25,3 +25,5 @@ stays in its own, still translated, functions: who may run (`+0x20`), where to (
   combinations, and a side PES never has for the men past the 22nd: 186564, 186564 and 165732 calls, 0 differ.
 - Whole matches in every byte of every frame, `pes_match` against the binary of `be51d8a55`: 711-701 seed 5 (35772 frames) and 701-702 seed 3
   (62397 frames). Only the frame's computing time (`+0x2115c`) and the commit in `MatchDebug` differ.
+
+`even_so.hpp`, `even_so_adapter.cpp`: the playing-style question itself (`0x140601D80`). UNPROVEN: not built, not compared.
