@@ -50,7 +50,7 @@ class Taker {
     only_the_line_ = Ask<uint8_t>(pes_fn_14062FF60, ctx_, man_, slot_) != 0;
     at_ = man_ + kManPlaces + int64_t(slot_) * 12;
     may_cross_ = Ask<uint8_t>(pes_fn_1406309A0, ctx_, man_, settings) != 0;
-    float unused = 0;
+    uint64_t unused = 0;
     Ask(pes_fn_140A4F210, AddressOf(unused), uint8_t(way));
     ball_ = At<uint64_t>(At<uint64_t>(ctx_) + kTeamsAnalysis) + kAnalysisBall;
     ball_of_two_ = Ask<int32_t>(pes_fn_140A4F1E0, ball_, uint8_t(way)) == 2;
