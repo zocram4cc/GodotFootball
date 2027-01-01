@@ -59,7 +59,7 @@ class Shooter {
     if (tz == z && tx == x) return 0.f;
     float way = Ask<float>(pes_fn_140A92D40, tx - x, tz - z);
     if (0.f > way) way += 6.28318548f;
-    return way * 57.29578f;
+    return way * 57.295776f;
   }
   float Turn(float a, float b) { return Ask<float>(pes_fn_14043A0A0, a, b); }
   bool IsTheKeeperBusy() {

@@ -69,7 +69,7 @@ struct Numbers {
 
   // --- who needs a marker at a restart (0x14052C8B0) ---
   // Seconds ahead his place is taken at (0x14259D5CC), from the speed 0x140A6C6D0 gives with 0.694444 m/s (0x14259BDD0).
-  float restart_ahead_s = 0.42f, pace_m_s = 0.694444f;
+  float restart_ahead_s = 0.42f, pace_m_s = 0.69444442f;
   // Restart kind 3: metres short of the field's +0x18 line that count (0x14259BDF4).
   float short_of_line_m = 8.0f;
   // Restart kinds 4 and 5: metres the area is widened by for a man somebody marked last time (0x14258C264).
