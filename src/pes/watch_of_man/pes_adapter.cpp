@@ -56,7 +56,7 @@ class Man {
     const uint64_t event = Ask<uint64_t>(pes_fn_140A3E190, events_, 0);
     Ask<void>(pes_fn_140A6CBD0, event + 0x50, stack_ + kPointAt);
     Ask<void>(pes_fn_140A6CBD0, event + 0x56, stack_ + kCone);
-    return At<float>(stack_ + kPointAt + 4) > high || !(std::abs(At<float>(stack_ + kCone + 4)) <= wide);
+    return At<float>(stack_ + kPointAt + 4) > high || std::abs(At<float>(stack_ + kCone + 4)) > wide;
   }
   int32_t Frame() const { return At<int32_t>(match_ + kMatchFrame); }
   int32_t LastEventFrame(int32_t now, int32_t side) {

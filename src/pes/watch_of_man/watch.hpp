@@ -61,7 +61,7 @@ void NoteTheBall(He& he, Watch& watch, const Who& who, const Numbers& n) {
   bool still = false;
   if (he.IsInPlay() && watch.has_ball != 0) {
     const int action = he.MotionAction();
-    still = action == 0 || uint32_t(action - 9) <= 1 || !(n.slow_ball <= he.BallPaceMeasure());
+    still = action == 0 || uint32_t(action - 9) <= 1 || n.slow_ball > he.BallPaceMeasure();
   }
   watch.frames_still = still ? watch.frames_still + 1 : 0;
   watch.restart = 0;
@@ -148,7 +148,7 @@ void Renew(He& he, Watch& watch, const Numbers& n = kPes) {
     const float back = Wrapped(Wrapped(he.BearingOfTheirs() + 180));
     const float distance = std::sqrt(he.SquaredOfTheirs());
     const float apart = ShortWay(back - Wrapped(who.bearing));
-    const float share = 0 < apart ? (apart < n.far_bonus_deg ? apart / n.far_bonus_deg : 1.0f) : 0;
+    const float share = !(0 >= apart) ? (!(apart >= n.far_bonus_deg) ? apart / n.far_bonus_deg : 1.0f) : 0;  // an unordered one counts
     const float cone = share * n.cone_more_deg + n.cone_base_deg;
     if (he.NobodyCone(he.Place(), back, distance, cone, n.cone_record)) watch.free_ahead = 1;
   }
