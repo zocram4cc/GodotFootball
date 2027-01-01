@@ -2,6 +2,7 @@
 // taken out and the rest move up. UNPROVEN: not built, not compared.
 #include <cstdint>
 
+#include "../pes_call.hpp"
 #include "../pes_replace.hpp"
 
 namespace {
