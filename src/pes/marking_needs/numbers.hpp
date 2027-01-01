@@ -119,6 +119,14 @@ struct Numbers {
   float motion_left_s = 0.30000001192092896f;
   // Their keeper is left unless he is this far (metres) past our line or the ball.
   float keeper_past_m = 20.0f;
+
+  // --- the weight of an opponent inside a wide ball (0x140529490) ---
+  // Metres across from the ball towards the ball's own touchline: full from -30 to -3, none below -35 or above 3.
+  float inside_none_m = -35.0f, inside_full_m = -30.0f, level_full_m = -3.0f, level_none_m = 3.0f;
+  // The ball this wide: nothing up to 10 m off the middle, full from 20.
+  float ball_wide_from_m = 10.0f, ball_wide_to_m = 20.0f;
+  // He counts fully to 30 m from the ball, not at all from 40.
+  float ball_close_m = 30.0f, ball_far_m = 40.0f;
 };
 
 }  // namespace pes::marking_needs
