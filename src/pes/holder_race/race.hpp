@@ -23,7 +23,7 @@ bool HolderGetsThereFirst(World& he, float extra_margin_m, const Numbers& n = {}
   const float running = n.hundred_m / (he.TicksPerSecond() * n.running_s);
   const float full = running * n.full_run_share;
   float share = 0.0f;
-  if (walking < speed) share = speed < full ? (speed - walking) / (full - walking) : 1.0f;
+  if (!(walking >= speed)) share = !(speed >= full) ? (speed - walking) / (full - walking) : 1.0f;  // PES's sides for a speed that is not a number
   const float margin = share * n.margin_fast_m + n.margin_m + extra_margin_m;
   const float his_heading = he.HisHeading(n.kmh_share);
   const float to_place = he.StretchesHisWay(n.his_way_m);
@@ -31,7 +31,7 @@ bool HolderGetsThereFirst(World& he, float extra_margin_m, const Numbers& n = {}
   const bool turns = std::fabs(he.Difference(his_heading, to_place)) > n.turned_over_deg;
   const float near = he.SquaredFromCrossingToHolder();
   const float reach = (turns ? n.reach_turned_m : n.reach_m) + margin;
-  if (!(near <= reach * reach)) return false;
+  if (near > reach * reach) return false;
   const float holder_ticks = std::sqrt(near) / running;
   const int body = he.HisBodyKind();
   float his_pace = n.hundred_m / (he.TicksPerSecond() * n.his_s);
