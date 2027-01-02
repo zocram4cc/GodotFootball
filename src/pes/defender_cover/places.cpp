@@ -325,6 +325,7 @@ uint8_t Covering::OpenPlaces(const Cover& cover, uint8_t before) {
 // A man who already stands inside his place keeps his width.
 void Covering::KeepHisWidth(Cover& cover, int i) {
   const int man = cover.men[i];
+  if (man >= kTeamSize) return;
   Vec3& spot = cover.places[i];
   const float width = forward_ * FormationPlace(man).z;
   if (Sign(spot.z) != Sign(width) || std::abs(width) > std::abs(spot.z)) return;
@@ -383,7 +384,7 @@ void Covering::StayInTheMiddle(uint32_t player, Vec3& spot) {
   const float box_line = Field(kFieldBoxLine), deep = forward_ * ball.x;
   const float from = kPes.correct.ball_deep.from - box_line, to = kPes.correct.ball_deep.to - box_line;
   float out = 0;
-  if (from < deep) {
+  if (!(from >= deep)) {
     if (deep >= to) return;
     out = (deep - from) / (to - from);
     if (out >= 1.0f) return;
@@ -398,6 +399,7 @@ void Covering::StayInTheMiddle(uint32_t player, Vec3& spot) {
 void Covering::SlideWithHisMan(Cover& cover, int i) {
   const Correct& n = kPes.correct;
   const int man = cover.men[i];
+  if (man >= kTeamSize) return;
   const float width = forward_ * FormationPlace(man).z;
   Vec3& spot = cover.places[i];
   if (std::abs(width) > std::abs(spot.z)) return;
