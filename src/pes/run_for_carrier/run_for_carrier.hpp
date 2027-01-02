@@ -15,7 +15,7 @@ bool MayRun(Him& he, const Numbers& n) {
   if (he.SecondDegreesOffTheAttack() > n.off_the_attack_most_deg) return false;
   if (he.IsAnOpponentOnTheWay(n.sector_deg, n.sector_more_m)) return false;
   if (!he.FindsTheCarrier()) return false;
-  return he.DegreesTheCarrierIsTurnedAway() <= n.carrier_turned_most_deg;
+  return !(he.DegreesTheCarrierIsTurnedAway() > n.carrier_turned_most_deg);  // one that is not a number passes, as in PES
 }
 
 }  // namespace pes::run_for_carrier

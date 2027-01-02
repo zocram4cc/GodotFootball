@@ -42,7 +42,7 @@ class Him {
   float SecondSquared() const { return asked_.second_squared; }
   void LooksAtTheAttack() { heading_ = At<float>(Team() + kTeamHeading); }
   float FirstDegreesOffTheAttack() { return Apart(heading_, asked_.first_bearing); }
-  float SecondDegreesOffTheAttack() { return Apart(heading_, asked_.second_bearing); }
+  float SecondDegreesOffTheAttack() { return Apart(asked_.second_bearing, heading_); }  // PES asks this one the other way round
   bool IsAnOpponentOnTheWay(float angle, float more) {
     const uint64_t analysis = At<uint64_t>(ai_ + kAiAnalysis);
     const float length = Call<float>(s_, pes_fn_1415A1780, asked_.second_squared) + more;
