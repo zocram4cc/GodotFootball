@@ -164,6 +164,18 @@ void HoldScene() {
   }
 }
 
+// A man who comes on is loaded, and until he is there PES holds the match still (the match's own step goes from 29 by 31 to 53 and back). How long that
+// takes is up to the PC, too: ours has him at once, and waits before the last step for the one PES had him in. Above its last step the match does nothing.
+void HoldMatch() {
+  constexpr uint64_t kOwnersMatch = 0x130, kMatchStep = 0x08, kPlayRuns = 0xD6;
+  constexpr uint32_t kManIsThere = 53, kIdle = 60;
+  const uint64_t owner = At<uint64_t>(kMatchOwner), match = owner ? At<uint64_t>(owner + kOwnersMatch) : 0;
+  if (!match) return;
+  const uint32_t step = At<uint32_t>(match + kMatchStep);
+  if (step != kManIsThere && step != kIdle) return;
+  Store(match + kMatchStep, uint8_t(Real().Word(owner + kPlayRuns, 1)) ? kManIsThere : kIdle);
+}
+
 void CompareWithReal(int frame) {
   frame += kFrom;
   constexpr int kTellFrames = 20000, kTellWords = 400;
@@ -193,6 +205,7 @@ void CompareWithReal(int frame) {
   for (const uint64_t fade : ScreenFades())
     if (fade) follow(fade + kFadeState, fade + kFadeAhead_s);
   HoldScene();
+  HoldMatch();
   // Where the player closes the menu of a break or that of the kickers, ours is closed too: two steps before the owner of the match goes on.
   const auto goes_on = [&](uint16_t state_and_step) {
     const uint64_t state = At<uint64_t>(kMatchOwner) + kOwnerState;
