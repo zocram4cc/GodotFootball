@@ -44,6 +44,7 @@ Our program has no menus and nobody at the pad, PES loads on threads of its own,
 moments come from the recording; what then happens is ours alone:
 
 - when the menu of a break, or that of a shoot-out's kickers, is closed;
+- when a man who comes on is loaded: until then PES holds the match still;
 - when the film of a scene between two spells of play is loaded, and a replay's pictures (ours has them at once and waits);
 - the number a replay's choices start from: the clock's milliseconds.
 
@@ -54,6 +55,7 @@ it at once beside a recording.
 
 - The ball's clock (`+0x292C`) at a kick-off, rarely: match control sets it to 0 and the ball adds a step, two jobs PES runs side by side. In ours the
   first is always first, as in most of PES's.
-- A state kept while another thread of PES's was making room in memory cannot be gone on from: `join.py NAME` compares such a piece from the state before it.
+- A state kept while another thread of PES's was making room in memory cannot be gone on from: `join.py NAME` compares such a piece from the state before it, and
+  `join.py NAME:FROM` one that begins while a man is being loaded.
 
 Ours leaves out what it does otherwise on purpose: Legend's condition for both sides, the level beside a coach, substitutions for a coached side.

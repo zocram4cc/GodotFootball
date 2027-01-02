@@ -1,12 +1,14 @@
 #!/usr/bin/env python3
-"""join.py NAME...: a piece whose start state was kept while another thread of PES's was making room in memory ends at once; here it is compared from the state before it"""
+"""join.py NAME[:FROM]...: a piece whose start state was kept while another thread of PES's was making room in memory ends at once; here it is compared from the
+state before it. So is the one that begins at FROM: in the middle of loading a man who comes on, say"""
 import os,re,subprocess,sys
 H = os.environ['PES_REAL_WORK']; os.chdir(H); PROG=H+'/pes_match_real'
 for name in sys.argv[1:]:
+    name,*begins=name.split(':'); begins={int(b) for b in begins}
     d='seg/'+name; L=open(d+'/result.txt').read().rstrip('\n').split('\n'); P=[tuple(map(int,re.match(r'\s*(\d+)\.\.\s*(\d+).*exit (-?\d+)',l).groups())) for l in L[:-1]]; out=[]; i=0
     while i<len(P):
         a,b,x=P[i]
-        if i+1<len(P) and P[i+1][2]!=0 and x==0:
+        if i+1<len(P) and (P[i+1][2]!=0 and x==0 or P[i+1][0] in begins):
             b=P[i+1][1]; j='%s/join%06d'%(d,a); os.makedirs(j,exist_ok=True)
             z=subprocess.Popen(['zstd','-dcf','rec/%s.zst'%name],stdout=subprocess.PIPE); subprocess.run(['./split',j,str(a),str(b)],stdin=z.stdout,stdout=subprocess.DEVNULL); z.wait()
             st='states/'+name if a==0 else j+'/w'
