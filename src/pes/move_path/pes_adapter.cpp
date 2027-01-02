@@ -135,7 +135,7 @@ class Room : public pes::move_path::Clear {
     return Ask<float>(pes_fn_140A4DDC0, At<uint64_t>(asker_ + kAskerTeams), Slot(kOneAt), course);
   }
   uint32_t OtherSideBase() override { return At<uint32_t>(At<uint64_t>(asker_ + kAskerMan) + kManSide) == 0 ? 11 : 0; }
-  bool IsOnThePitch(uint32_t player) override { return At<uint8_t>(match_ + pes::touch::kMatchOnPitch + player) != 0; }
+  bool IsOnThePitch(uint32_t player) override { return (uint32_t(player) <= 21 && At<uint8_t>(match_ + pes::touch::kMatchOnPitch + player) != 0); }
   Vec3 PlaceIn(uint32_t player, uint32_t ticks) override {
     const pes::touch::Motion& m = Motion(player);
     const float t = float(ticks);

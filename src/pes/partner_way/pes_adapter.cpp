@@ -61,7 +61,7 @@ class Move {
     second_ = Ask<int32_t>(pes_fn_140A62690, ai_, side_);
   }
   uint32_t Mate(int k) const { return side_ * kTeamSize + uint32_t(k); }
-  bool IsOnThePitch(uint32_t man) const { return At<uint8_t>(match_ + kOnPitch + man) != 0; }
+  bool IsOnThePitch(uint32_t man) const { return (uint32_t(man) <= 21 && At<uint8_t>(match_ + kOnPitch + man) != 0); }
   bool IsOneOfTheThree(uint32_t man) const { return man == man_ || int64_t(man) == first_ || int64_t(man) == second_; }
   bool IsFree(int k) const { return At<int32_t>(side_object_ + kRoles + k * 4) == 0; }
   int Motion(uint32_t man) { return At<int8_t>(Ask<uint64_t>(pes_fn_140A48910, Main(), man) + 1); }

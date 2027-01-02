@@ -56,7 +56,7 @@ void MarkAtSetPiece(PesState& s, Marking& marking, const Side& side, uint8_t cou
   if (!pes::CallFromPesFrame<bool>(s, pes_fn_140A533A0, teams, 0)) return;
   const auto call_team = [&](int which) { return pes::CallFromPesFrame<uint64_t>(s, pes_fn_140A48A30, Main(), which); };
   const auto opponents = [&] { return side.side <= 1 ? side.side == 0 : 0; };
-  const auto on_pitch = [&](uint32_t man) { return At<uint8_t>(match + kMatchOnThePitch + man) != 0; };
+  const auto on_pitch = [&](uint32_t man) { return (uint32_t(man) <= 21 && At<uint8_t>(match + kMatchOnThePitch + man) != 0); };
   const uint64_t shape = call_team(ours) + kTeamShape;
   const auto kept_up = [&](uint32_t man) { return pes::CallFromPesFrame<bool>(s, pes_fn_140A41CC0, shape, teams, man); };
   const auto aerial = [&](uint32_t man) {  // height, jump and heading

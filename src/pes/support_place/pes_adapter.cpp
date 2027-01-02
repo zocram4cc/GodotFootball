@@ -208,7 +208,7 @@ void StrikerForTheCross(PesState& s) {
   const auto role_at = [&](int which) { return At<pes::Role>(team + kTeamRoles + 4 * which); };
   const auto on_pitch = [&](int which) {
     const uint64_t match = At<uint64_t>(Main() + kMainMatch);
-    return At<uint8_t>(match + kMatchOnPitch + side * kTeamSize + which) != 0;
+    return uint32_t(side * kTeamSize + which) <= 21 && At<uint8_t>(match + kMatchOnPitch + side * kTeamSize + which) != 0;
   };
   const auto choice = place::StrikerChoice{At<uint8_t>(team + kTeamStrikerChoice)};
   const bool may = place::IsStrikerWhoMayGo(own, man - side * kTeamSize, choice, role_at, on_pitch);
