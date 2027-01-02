@@ -71,23 +71,24 @@ int LongChance(const Carrier& he, int room, const Numbers& numbers) {
 }
 
 bool MayBreakThrough(const Situation& at, const Numbers& n) {
+  // here and below `!(a > b)` and `!(a < b)` are PES's sides for a NaN
   return at.attack >= n.breakthrough.from_attack && (at.goal.in_range || at.up_the_pitch > at.box_line) && (!at.goal.in_front || at.goal.close) && !at.team_flag &&
-         at.turned_away <= n.turned_from_goal;
+         !(at.turned_away > n.turned_from_goal);
 }
 
 bool MayLookForTheShot(const Situation& at, bool shot_is_blocked, const Numbers& n) {
   constexpr int kWide = 3;
   if (at.attack >= n.middle_shot.before_attack) return false;
-  if (at.goal.sector == kWide ? at.up_the_pitch < at.box_line : !at.goal.in_range) return false;
-  return !shot_is_blocked && at.turned_away <= n.turned_from_goal;
+  if (at.goal.sector == kWide ? !(at.up_the_pitch >= at.box_line) : !at.goal.in_range) return false;
+  return !shot_is_blocked && !(at.turned_away > n.turned_from_goal);
 }
 
 bool MayCurveIt(const Situation& at, bool on_his_side, const Numbers& n) {
-  return at.attack >= n.curve_shot.from_attack && at.goal.angle <= 0 && !at.team_flag && on_his_side;
+  return at.attack >= n.curve_shot.from_attack && !(at.goal.angle > 0) && !at.team_flag && on_his_side;
 }
 bool HasTheCurl(const Carrier& he) { return he.listed.Has(kLongRangeCurler) || he.listed.Has(kIncisiveRun); }
 
-bool MayPassThrough(const Situation& at, const Numbers& n) { return !at.goal.in_range && at.up_the_pitch <= at.box_line - n.pass_through.before_the_box; }
+bool MayPassThrough(const Situation& at, const Numbers& n) { return !at.goal.in_range && !(at.up_the_pitch > at.box_line - n.pass_through.before_the_box); }
 
 bool TooEarlyToCross(const Carrier& he, const Situation& at, const EarlyCross& cross) {
   constexpr int kWide = 3;
