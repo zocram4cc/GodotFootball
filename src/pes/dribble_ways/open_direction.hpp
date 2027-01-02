@@ -6,6 +6,7 @@
 #include <cmath>
 
 #include "../carrier_memory.hpp"
+#include "../windows_math.hpp"
 #include "angle.hpp"
 #include "numbers.hpp"
 
@@ -82,7 +83,7 @@ void FindTheLeastDangerousDirection(He& he, const Numbers& n, float course, floa
       const float cost = he.DangerAt(at, weight) + lean;
       const float distance = out - n.step;
       const float counts = at_least > cost ? at_least : cost;
-      danger = danger + counts * std::pow((n.falloff_length - distance) / n.falloff_length, power);
+      danger = danger + counts * windows::powf((n.falloff_length - distance) / n.falloff_length, power);
     }
     if (best > danger) {
       he.SetBestDirection(angle);
