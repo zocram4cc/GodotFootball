@@ -159,34 +159,63 @@ MADE_UP(1406AECF0) { c.Call(c.Room(0xE0)); }
 MADE_UP(14051C000) { c.Call(c.Room(16), c.Int(0, 255)); }
 
 // Along the ball's way when he need not hurry (a ball that hardly moves, or any kind above 1): PES then has the quick way without asking.
-MADE_UP(14058BD90) {
+MADE_UP_AT(14058BD90, 14058BD90) {
   const uint64_t kind = c.Room(4, 0), speed = c.Room(12, 0);
   c.Poke(kind, int32_t(c.Int(0, 2)));
   if (c.Chance(0.3)) c.Poke(speed, c.Float(0, 0.5f));
   c.Call(c.Arg(1), c.Arg(2), c.Arg(3), c.Arg(4), speed, c.ArgFloat(6), kind, c.Arg(8), c.Arg(9), c.Arg(10), c.Arg(11), c.Arg(12), c.Arg(13));
 }
 
+// Stands him deep in his box by the pitch's lines, at the ball, free now and no strike taken off it: the test of the ball going over his line
+// that PES asks only then (0x140585995) is reached, with their first man soon or late.
+void pes_fn_140A57800(PesState& s);
+static void StandsDeep(pes::made_up::Case& c, uint64_t he) {
+  const uint32_t me = pes::At<uint32_t>(he + 4);
+  const int side = me >= 11 && me < 22;
+  const uint64_t analysis = pes::At<uint64_t>(pes::At<uint64_t>(he + 0x38) + 0x18), pitch = pes::At<uint64_t>(c.Main() + 0x2AA8);
+  const uint64_t ball = pes::Call<uint64_t>(c.s, pes_fn_140A57800, pes::At<uint64_t>(c.Main() + 0x40));
+  const uint64_t motion = c.Motion(int(me));
+  c.Poke(pitch, c.Float(0, 50));  // half the length
+  c.Poke(pitch + 0x10, -1000.f);
+  c.Poke(pitch + 0x18, 0.f);
+  c.Poke(pitch + 0x1C, 1000.f);
+  c.Poke(c.Record(int(me)) + 0x142C, int32_t(0));
+  c.Poke(motion + 0x55C, pes::At<float>(ball));
+  c.Poke(motion + 0x564, pes::At<float>(ball + 8));
+  for (const uint64_t step : {0x574, 0x578, 0x57C}) c.Poke(motion + step, 0.f);
+  c.Poke(c.Team(side) + 0x254, int8_t(c.One({-1, 1})));
+  c.Poke(analysis + 0x251FA + uint64_t(side), uint8_t(0));  // not a ball in the box
+  for (int k = 0; k < 22; ++k) {
+    c.Poke(analysis + 0x2470C + 8 * uint64_t(k) + 4, 0.f);
+    c.Poke(analysis + 0x24840 + 8 * uint64_t(k) + 4, c.Float(0, 200));
+  }
+}
+
 // May he clear: a ball over the line at any frame round the 1.8 seconds PES allows (the 108th of 60 a second still counts).
-MADE_UP(140585020) {
-  const uint64_t over = c.Room(4, 0), how = c.Room(1, 0);
+MADE_UP_AT(140585020, 140585020) {
+  const uint64_t he = c.Arg(1), memory = c.Arg(2), over = c.Room(4, 0), how = c.Room(1, 0);
   c.Poke(over, int32_t(9 * c.Int(0, 30)));
-  c.Call(c.Arg(1), c.Arg(2), over, how);
+  if (c.Chance(0.5)) {
+    c.Poke(over, int32_t(0));  // he does not meet it
+    StandsDeep(c, he);
+  }
+  c.Call(he, memory, over, how);
 }
 
 // Where a plan heads: every kind of plan (5 looks to the side he attacks) and none at all.
-MADE_UP(14211E650) {
+MADE_UP_AT(14211E650, 14211E650) {
   c.Poke(c.Arg(1) + 0xC4, int32_t(c.Int(0, 9)));
   c.Call(c.Arg(1), c.Arg(2));
 }
 
 // The other kind of long ball: PES judges the run of the man it is for.
-MADE_UP(1421240B0) { c.Call(c.Int(0, 21), c.Arg(2), 1, c.Arg(4)); }
+MADE_UP_AT(1421240B0, 1421240B0) { c.Call(c.Int(0, 21), c.Arg(2), 1, c.Arg(4)); }
 
 // The long pass of the keeper: between two mates who may both get it, PES asks their places a second time.
-MADE_UP(142132020) { c.Call(c.Arg(1), c.Int(0, 1), c.Arg(3)); }
+MADE_UP_AT(142132020, 142132020) { c.Call(c.Arg(1), c.Int(0, 1), c.Arg(3)); }
 
 // Whether the goalkeeper takes a field man's order: late in the match's period 3 or any other, where the clock decides.
-MADE_UP(140509890) {
+MADE_UP_AT(140509890, 140509890) {
   const uint64_t match = pes::At<uint64_t>(c.Main() + 0x270);
   c.Poke(match + 0x1168, int32_t(c.One({3, 5})));
   c.Call(c.Arg(1), c.Int(0, 1));
