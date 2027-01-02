@@ -5,13 +5,14 @@
 
 namespace pes::carrier_passes {
 
+// A NaN stays one, as in PES.
 float Rise(float x, const Band& band) {
-  if (!(x > band.from)) return 0;
-  return x < band.to ? (x - band.from) / (band.to - band.from) : 1;
+  if (x <= band.from) return 0;
+  return x >= band.to ? 1 : (x - band.from) / (band.to - band.from);
 }
 float Fall(float x, const Band& band) {
-  if (!(x > band.from)) return 1;
-  return x < band.to ? (x - band.to) / (band.from - band.to) : 0;
+  if (x <= band.from) return 1;
+  return x >= band.to ? 0 : (x - band.to) / (band.from - band.to);
 }
 
 int OpennessOf(float room, const Numbers& numbers) {
@@ -38,10 +39,11 @@ float DifficultyOf(const Passer& he, float distance, float from_his_facing, cons
 
 float RoomLeft(float along, float off, float counts, float difficulty, const Numbers& numbers) {
   const auto& n = numbers.lane;
-  const float way = std::max(along - n.own_width, 0.0f);
+  const auto above_zero = [](float x) { return x > 0 ? x : 0.0f; };  // 0 for a NaN, as PES's maxss
+  const float way = above_zero(along - n.own_width);
   float reach = std::min(along * n.reach_at_most, way * way * n.reach_grows) * (counts * counts);
   if (difficulty > 1) reach *= difficulty + 1;
-  return std::max(off - n.own_width, 0.0f) / reach * n.percent;
+  return above_zero(off - n.own_width) / reach * n.percent;
 }
 
 }  // namespace pes::carrier_passes
