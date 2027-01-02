@@ -335,7 +335,7 @@ bool Defends(const Analysis& analysis, int player) {
   constexpr uint8_t kAway = 88;  // INF: PES's number for a man who is off the pitch
   const uint64_t body = analysis.Body(player);
   if (!analysis.IsOnThePitch(player) || At<uint8_t>(body + 0x01) == kAway) return false;
-  return At<uint8_t>(body + 0x03) != kAway || std::abs(At<Vec3>(analysis.Motion(player) + kMotionPosition).z) <= At<float>(analysis.Field() + kFieldHalfWidth);
+  return At<uint8_t>(body + 0x03) != kAway || !(std::abs(At<Vec3>(analysis.Motion(player) + kMotionPosition).z) > At<float>(analysis.Field() + kFieldHalfWidth));
 }
 
 // (analysis)
