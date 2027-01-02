@@ -43,7 +43,7 @@ bool SlowBall(PesState& s, int32_t& frames, uint8_t& flag, const int32_t& from_f
   }
   const uint64_t ball = At<uint64_t>(Main() + kMainBall);
   const float slow = kPes.slow_metres / (Ask<float>(s, pes_fn_141E532D0) * kPes.seconds_per_hour);
-  if (slow <= Ask<float>(s, pes_fn_140A57650, ball, from_frame)) return false;
+  if (!(slow > Ask<float>(s, pes_fn_140A57650, ball, from_frame))) return false;  // a speed that is not a number too, as in PES
   const int8_t kind = At<int8_t>(Ask<uint64_t>(s, pes_fn_140A48910, Main(), he.player) + kClipKind);
   if (Ask<bool>(s, pes_fn_140A6E450, int64_t(kind))) {
     const uint32_t me = he.player;
