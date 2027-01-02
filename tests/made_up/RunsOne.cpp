@@ -607,3 +607,48 @@ MADE_UP_AT(1405276C0, 1405276C0) { Shake(c); c.CallAsGiven(); }  // way_cut
 MADE_UP_AT(14059BA60, 14059BA60) { Shake(c); c.CallAsGiven(); }  // chance_main
 MADE_UP_AT(140A4D660, 140A4D660) { Shake(c); c.CallAsGiven(); }  // long_ball_loose
 MADE_UP_AT(14210E880, 14210E880) { Shake(c); c.CallAsGiven(); }  // thought_command
+
+// --- A man's plan drifted with the ball out wide: (what the manager handed out, the plan, which of its places). ---
+
+MADE_UP_AT(14062C5A0, 1406315B0) {
+  const uint64_t context = c.Arg(2), main = c.Main();
+  const int64_t side = pes::At<uint32_t>(context + 0x10) != 0, slot = c.Int(0, 10);
+  const uint64_t plan = c.Room(0x40, 0), team = Ask(c, pes_fn_140A48A30, main, side);
+  const uint64_t analysis = pes::At<uint64_t>(pes::At<uint64_t>(context) + 0x18);
+  const float way = float(pes::At<int8_t>(team + 0x254));
+  c.Poke<int32_t>(plan, int32_t(slot));
+  const float ax = c.Float(-50.0f, 30.0f), az = c.One<float>({-1.0f, 1.0f}) * c.Float(5.0f, 30.0f);
+  Place(c, plan + 0x4, ax, az, 1.0f);
+  for (int which = 0; which < 3; ++which) Place(c, plan + 0x1C + 12 * which, ax, az, 15.0f);
+  c.Poke<uint8_t>(plan + 0x36, uint8_t(c.Chance(0.9)));
+  const int64_t note = c.Int(0, 1), mark = c.One<int64_t>({0, 0, 1, 2, 3});
+  c.Poke<int32_t>(team + 0x87D0 + 8 * slot, int32_t(note));
+  c.Poke<uint8_t>(team + 0x87D4 + 8 * slot, uint8_t(mark));
+  c.Poke<uint8_t>(team + 0x8768 + 20 * note, uint8_t(c.One<int64_t>({mark + 1, mark + 1, 5})));
+  Place(c, analysis + 0x2482C, way * ax, way * c.One<float>({az, -az, 3.0f}), c.One<float>({1.0f, 12.0f}));
+  const float held_x = way * ax + c.Float(-8.0f, 8.0f), held_z = way * az + c.Float(-8.0f, 8.0f);
+  Place(c, Think(c, side * 11 + slot) + 0x12B0, held_x, held_z, 0.0f);
+  Place(c, Body(c, side * 11 + slot) + 0x55C, held_x, held_z, c.One<float>({0.0f, 4.0f, 15.0f}));
+  c.Call(context, plan, c.Int(0, 2));
+}
+
+// --- Can he reach the ball by the goal line: (the man's context, man, how far ahead, where the tick goes; flag out, kind). ---
+
+MADE_UP_AT(140590C90, 140970E40) {
+  const uint64_t context = c.Arg(1), main = c.Main();
+  const int64_t man = c.Int(0, 21);
+  const uint64_t tick = c.Room(8), flag = c.Room(8);
+  const uint64_t ball_at = Ask(c, pes_fn_140A57800, pes::At<uint64_t>(main + 0x40));
+  const float bx = pes::At<float>(ball_at), bz = pes::At<float>(ball_at + 8);
+  Place(c, Body(c, man) + 0x55C, bx, bz, c.One<float>({0.3f, 2.0f, 8.0f}));
+  c.Poke<float>(pes::At<uint64_t>(main + 0x2AA8), c.One<float>({52.5f, std::fabs(bx), std::fabs(bx) + 2.0f}));
+  c.Call(context, man, c.Float(-2.0f, 20.0f), tick, flag, c.Int(0, 1));
+}
+
+// --- The records' walks with nothing in the list. (out, first, last, function) ---
+
+MADE_UP(14063BFD0) {
+  const uint64_t out = c.Room(0x28), record = c.Room(24), function = c.Room(0x28, 0);
+  c.Poke<uint64_t>(function + 0x20, uint64_t(c.Int(0, 1000)));
+  c.Call(out, record, record, function);
+}
