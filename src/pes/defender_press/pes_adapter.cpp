@@ -48,6 +48,8 @@ constexpr uint64_t kTeamCarrierSide = 0x6EC;      // 0, 1: the way to block runs
 constexpr uint64_t kTeamCuts = 0x620, kTeamLetsGoOf = 0xC1C, kTeamPlaces = 0x4B4C;
 constexpr uint64_t kTeamSandwiches = 0xB716, kTeamWishes = 0xB774, kTeamOnlyRuns = 0xB748;
 constexpr uint64_t kTeamPressReasons = 0xB88C, kTeamStaysWithHisMan = 0xB8C4;  // the last INF
+constexpr uint64_t kTeamReasonThreeMan = 0x4B10;
+constexpr int kReasonThree = 3;  // nothing read here writes it
 constexpr int kOnlyRuns = 0x24;
 constexpr uint64_t kThinksOrder = 0x20, kPlayerSkills = 0x40;
 constexpr int kTrackBack = 23, kPressesInPairs = 5;  // the first a skill, the second among what a team's level allows
@@ -537,6 +539,7 @@ class SecondMan : Defence {
     const int reason = ReasonOf(number);
     if (reason == kAtHisHeels && ManAtHisHeels() != me) return false;
     if (IsPlayer(Goer()) && (BallIsHigh() || Goer() != FirstByOrder())) return false;
+    if (reason == kReasonThree && p_.first != At<uint32_t>(team_ + kTeamReasonThreeMan)) return true;
     if (MustStay(me, reason)) return false;
     if (reason == kAtHisHeels) {
       const uint32_t carrier = Carrier();
