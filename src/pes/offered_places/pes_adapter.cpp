@@ -49,7 +49,7 @@ float ShiftWithTheCarrier(PesState& s, uint32_t holder, uint64_t settings, uint8
     if (0 > bearing) bearing += 6.2831855f;
     bearing *= 57.295776f;
   }
-  const float turn = 0 <= Ask<float>(s, pes_fn_14043A0A0, kPes.sine_degrees, bearing) ? -1.0f : 1.0f;
+  const float turn = 0 > Ask<float>(s, pes_fn_14043A0A0, kPes.sine_degrees, bearing) ? 1.0f : -1.0f;  // PES's side for a number that is not one
   return shift * (turn * float(int8_t(way)));
 }
 
