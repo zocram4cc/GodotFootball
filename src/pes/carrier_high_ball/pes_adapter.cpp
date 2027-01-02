@@ -70,7 +70,7 @@ class Volley {
     Hold(6, ahead);
     const float now = Ask<float>(pes_fn_140A8F890, his + kMotionPosition, AddressOf(t_.senses->ball));
     const float squared = metres * metres;
-    return !(squared < ahead) && !(squared < now);
+    return ahead <= squared && now <= squared;
   }
   bool IsRuledOutByHisGoalView() { return Ask<bool>(pes_fn_1406997A0, t_.view + kViewGoal); }  // OPEN what it asks
 
@@ -110,7 +110,7 @@ class Volley {
   bool IsRunningForward(uint32_t, float degrees) {
     constexpr float kSlowest_mPerS = 0.6944444f;  // 2.5 km/h; dividing gives another last bit
     const float runs = Ask<float>(pes_fn_140458740, mate_motion_, kSlowest_mPerS / Ask<float>(pes_fn_141E532D0));
-    return !(degrees < std::abs(Ask<float>(pes_fn_14043A0A0, At<float>(team_ + kTeamHeading), runs)));
+    return std::abs(Ask<float>(pes_fn_14043A0A0, At<float>(team_ + kTeamHeading), runs)) <= degrees;
   }
   // Already on his way: 0x140A58320 answers neither 0 nor 2, and it answers 4 or he is fast (OPEN what it answers).
   bool IsOnHisWay(uint32_t, float kmh) {
