@@ -48,7 +48,7 @@ class Question {
     const auto& n = n_.wait;
     const float wins_it = Rise(m_.ball_winning, n.ball_winning), reaction = n.reaction_s - wins_it * wins_it * n.reaction_s;
     if (m_.last.is_shot || (m_.last.is_pass_3 && m_.ball.height_18 > n.shot_from_height))
-      return reaction + (Kmh(m_.ball.speed_on_the_ground) <= n.fast_shot ? t_.wait_s.shot : t_.wait_s.fast_shot);
+      return reaction + (Kmh(m_.ball.speed_on_the_ground) > n.fast_shot ? t_.wait_s.fast_shot : t_.wait_s.shot);
     return m_.last.is_pass && m_.last.side == side_ ? t_.wait_s.mates : reaction + t_.wait_s.theirs;
   }
 
@@ -60,7 +60,7 @@ class Question {
     const float one_post = Bearing(m_.ball.now, {m_.pitch.goal_x, 0, m_.pitch.half_goal}), other_post = Bearing(m_.ball.now, {m_.pitch.goal_x, 0, -m_.pitch.half_goal});
     const float width = AngleBetween(one_post, other_post);
     const float middle = Wrapped(Wrapped(one_post) + width * 0.5f);
-    return AngleBetween(middle, m_.ball.heading) < width + n_.shot.beside_the_goal && Kmh(m_.ball.speed_on_the_ground) >= n_.shot.faster_than;
+    return AngleBetween(middle, m_.ball.heading) < width + n_.shot.beside_the_goal && !(n_.shot.faster_than > Kmh(m_.ball.speed_on_the_ground));
   }
 
   // --- the others
@@ -96,13 +96,13 @@ class Question {
     switch (mate.wants) {
       case kPlaysLong: case kCrosses: case kCrossesEarly: case kPlaysShort: case kPlaysThrough: case kIsToShoot: case kSwitchesSides: break;
       case kClears:
-        if (mate.squared_from_him <= n.clearing_mate_squared) break;
+        if (!(mate.squared_from_him > n.clearing_mate_squared)) break;
         return false;
       default: return false;
     }
     const float his = OnTheGround(he_.at, m_.ball.as_the_teams_see_it);
-    if (n.near_the_ball <= his || n.near_later_squared <= SquaredOnTheGround(he_.at, m_.ball.soon)) return true;
-    return OnTheGround(mate.at, m_.ball.as_the_teams_see_it) + n.near_the_ball <= his;
+    if (!(n.near_the_ball > his) || !(n.near_later_squared > SquaredOnTheGround(he_.at, m_.ball.soon))) return true;
+    return !(OnTheGround(mate.at, m_.ball.as_the_teams_see_it) + n.near_the_ball > his);
   }
 
   // --- a loose ball
@@ -133,23 +133,23 @@ class Question {
     const float to_ball = Bearing(he_.at, m_.ball.soon);
     const float past_him = AngleBetween(m_.ball.heading, Bearing(m_.ball.now, Ahead(he_, float(int(m_.ticks_per_second * n_.soon_s + 0.5f)))));
     const bool runs_elsewhere = he_.order == kWaits || AngleBetween(BearingOf(m_.way), to_ball) > n.runs_to_it;
-    const bool stands_in_its_way = AngleBetween(he_.facing, to_ball) >= n.looks_away && past_him <= n.in_its_way;
-    return (stands_in_its_way || !runs_elsewhere) && m_.ball.now.y <= n.ball_height;
+    const bool stands_in_its_way = !(AngleBetween(he_.facing, to_ball) < n.looks_away) && !(past_him > n.in_its_way);
+    return (stands_in_its_way || !runs_elsewhere) && !(m_.ball.now.y > n.ball_height);
   }
 
   bool MateHasIt(const Man& mate) const {
     const auto& n = n_.mates;
     if (Dribbles(mate.action) || (mate.action == kFirstTouch && !mate.touch_is_done) || (Kicks(mate.action) && !mate.kick_is_done) || mate.action == kFeints) return true;
     const float mates = SquaredOnTheGround(mate.at, m_.ball.as_the_teams_see_it), his = SquaredOnTheGround(he_.at, m_.ball.as_the_teams_see_it);
-    if (n.mate_near_squared <= mates || n.mate_near_squared <= SquaredOnTheGround(mate.at, m_.ball.soon)) return false;
-    return !(his <= n.he_is_there_squared && his + n.clearly_nearer_squared <= mates);
+    if (!(n.mate_near_squared > mates) || !(n.mate_near_squared > SquaredOnTheGround(mate.at, m_.ball.soon))) return false;
+    return his > n.he_is_there_squared || his + n.clearly_nearer_squared > mates;
   }
 
   bool OpponentIsBetterPlaced(const Man& opponent) const {
     const auto& n = n_.mates;
     const Vec3& ball = m_.ball.as_the_teams_see_it;
     const float theirs = OnTheGround(opponent.at, ball), his = OnTheGround(he_.at, ball);
-    if (n.rival_near <= theirs || !(n.he_is_near < his || theirs < his + n.nearer_by)) return false;
+    if (!(n.rival_near > theirs) || !(n.he_is_near < his || theirs < his + n.nearer_by)) return false;
     const float theirs_soon = OnTheGround(opponent.at, m_.ball.soon);
     return theirs_soon < n.rival_near_later || theirs_soon < OnTheGround(he_.at, m_.ball.soon);
   }
@@ -163,10 +163,11 @@ class Question {
       return *order > kPlainOrders || std::ranges::find(kMayTakeIt, *order & kKindOfOrder) == std::end(kMayTakeIt);
 
     const auto& n = n_.keeper;
-    if (m_.ticks_per_second * n.comes_within_s <= m_.his_ticks) return IsInTheBox(he_.at, n.inside_the_side);
-    const Vec3& there = m_.keeper.ball_when_he_gets_there;
-    if (!IsInTheBox(there, n.inside_the_side_later)) return false;
-    const bool is_at_his_feet = m_.his_ticks <= m_.ticks_per_second * n.at_his_feet_s && m_.his_squared_distance <= n.at_his_feet_squared && there.y <= n.low;
+    // Far from it, it is where he stands that counts; near, where the ball will be when he gets there.
+    const bool is_far = !(m_.ticks_per_second * n.comes_within_s > m_.his_ticks);
+    const Vec3& there = is_far ? he_.at : m_.keeper.ball_when_he_gets_there;
+    if (!IsInTheBox(there, is_far ? n.inside_the_side : n.inside_the_side_later)) return false;
+    const bool is_at_his_feet = !(m_.his_ticks > m_.ticks_per_second * n.at_his_feet_s) && !(m_.his_squared_distance > n.at_his_feet_squared) && !(there.y > n.low);
     return !is_at_his_feet;
   }
   bool IsInTheBox(const Vec3& at, float inside_the_side) const {
@@ -213,7 +214,7 @@ class Question {
   bool ShieldsIt(const Man& opponent) const {
     const auto& n = n_.feet;
     if (!(AngleBetween(opponent.facing, he_.facing) < n.same_way)) return true;
-    if (AngleBetween(Bearing(opponent.at, m_.ball.next), Bearing(opponent.at, he_.at)) > n.on_his_side) return true;
+    if (!(AngleBetween(Bearing(opponent.at, m_.ball.next), Bearing(opponent.at, he_.at)) <= n.on_his_side)) return true;
     const float ticks = float(m_.ticks_to_touch * n.ahead_percent / 100);
     return !(OnTheGround(Ahead(he_, ticks), m_.ball.at_a_quarter) <= OnTheGround(Ahead(opponent, ticks), m_.ball.at_a_quarter));
   }
@@ -227,8 +228,8 @@ class Question {
   bool KeepsHimOff(const Vec3& opponent_then) const {
     const float near = n_.feet.opponent_near;
     if (!t_.feet.use) return OnTheGround(opponent_then, m_.ball.at_touch) < near;
-    const bool stays_low = std::abs(m_.ball.rises) < PerTick(t_.feet.ball_rises_kmh) && m_.ball.at_touch.y < t_.feet.ball_height;
-    return stays_low && t_.feet.reach * t_.feet.reach < SquaredOnTheGround(he_.at, m_.ball.at_touch) && SquaredOnTheGround(opponent_then, m_.ball.at_touch) < near * near;
+    const bool stays_low = !(std::abs(m_.ball.rises) >= PerTick(t_.feet.ball_rises_kmh)) && !(m_.ball.at_touch.y >= t_.feet.ball_height);
+    return stays_low && !(t_.feet.reach * t_.feet.reach >= SquaredOnTheGround(he_.at, m_.ball.at_touch)) && !(SquaredOnTheGround(opponent_then, m_.ball.at_touch) >= near * near);
   }
   float PerTick(float kmh) const { return kmh * 1000 / (m_.ticks_per_second * 3600); }
 
@@ -239,7 +240,7 @@ class Question {
 
   bool RunsToTheBall() const {
     const float runs = BearingOf(m_.way);
-    return AngleBetween(runs, Bearing(he_.at, m_.ball.at_touch)) < n_.feet.runs_to_it && AngleBetween(runs, he_.facing) < n_.feet.runs_as_he_looks;
+    return !(AngleBetween(runs, Bearing(he_.at, m_.ball.at_touch)) >= n_.feet.runs_to_it) && !(AngleBetween(runs, he_.facing) >= n_.feet.runs_as_he_looks);
   }
 
   // The ball and the opponent straight before him, and the opponent looks at him.
