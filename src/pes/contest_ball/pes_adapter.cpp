@@ -225,7 +225,7 @@ class Contest {
     const int how = d > kNumbers.far_m ? 2 : d > kNumbers.near_m ? 1 : 0;
     uint16_t needs = Ask<uint16_t>(pes_fn_1406B3D60, At<uint64_t>(query_ + kQueryActions), 13, how);
     if (needs == 0) needs = 17;
-    const auto of_second = [&](float share) { return uint32_t(int64_t(float(Ask<uint32_t>(pes_fn_141E532E0)) * share)); };
+    const auto of_second = [&](float share) { return uint32_t(pes::Cvtt32(float(Ask<uint32_t>(pes_fn_141E532E0)) * share)); };
     uint32_t margin = of_second(kNumbers.margin_0);
     if (level_ == 1) margin = of_second(kNumbers.margin_1);
     else if (level_ == 2) margin = of_second(kNumbers.margin_2);
