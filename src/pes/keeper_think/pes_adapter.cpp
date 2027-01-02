@@ -188,7 +188,7 @@ class Keeper {
   // The tick at which the ball crosses the goal line, if it does before PES's own guess of when (a diver has a little longer).
   bool FollowTheBallToTheLine(const Numbers& n) {
     const uint64_t shot = analysis_ + kAnalysisShot + (side_ < 2 ? (side_ ^ 1) * 0x58 : 0);
-    uint32_t last = uint32_t(int32_t(At<float>(shot + 4)));
+    uint32_t last = uint32_t(int64_t(At<float>(shot + 4)));
     diving_ = MotionAction() == kKeeperSavingMove || At<uint8_t>(record_ + kDiving) != 0;
     if (diving_) last += Ask<uint32_t>(pes_fn_141E532E0) / 10;
     for (uint32_t tick = 1; tick <= last && tick <= uint32_t(n.ticks_looked_ahead); ++tick) {
