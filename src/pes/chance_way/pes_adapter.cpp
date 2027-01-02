@@ -291,7 +291,7 @@ class BesideTheDefender : Search {
     if (!NotBeyond(line_, me.x, kNumbers.line_near_margin_m)) {
       const float wide = Pitch(kPitchWideBeyond);
       const uint64_t team = Team(side_);
-      if (!(std::fabs(me.z) <= wide) &&
+      if (std::fabs(me.z) > wide &&
           !Ask<bool>(pes_fn_140A4E720, match_ai_, player_, At<float>(team + kTeamWayFaced), kNumbers.wide_man_angle_deg, kNumbers.wide_man_reach,
                      uint8_t(0), uint8_t(1), 0.0f))
         return false;
@@ -345,7 +345,7 @@ class BesideTheDefender : Search {
     if (!(above_off < kNumbers.defender_across_max_m) || !(below_off < kNumbers.defender_across_max_m)) return false;
     if (kNumbers.defenders_apart_min_m > std::fabs(above.z - below.z)) return false;
     if (above.z > me.z && me.z > below.z) return false;
-    chosen = std::fabs(me.z - below.z) <= std::fabs(me.z - above.z) ? below : above;
+    chosen = std::fabs(me.z - below.z) > std::fabs(me.z - above.z) ? above : below;
     return !(pes::chance_way::DistanceSquared(me.x, me.z, chosen.x, chosen.z) > kNumbers.defender_to_man_max_m2);
   }
 
@@ -358,10 +358,10 @@ class BesideTheDefender : Search {
       const Vec3& at = At<Vec3>(Body(other) + kBodyPlace);
       if (kNumbers.between_across_min_m > std::fabs(defender.z - at.z)) continue;
       if (!NotBeyond(me.x, at.x, 0.0f)) continue;
-      if (!(at.z > high.z) && low.z <= at.z) return false;
+      if (!(at.z > high.z) && !(low.z > at.z)) return false;
     }
     const float length = Pitch(kPitchHalfLength_probe);
-    if (!(std::fabs(high.z) < length) || !(std::fabs(low.z) < length)) return false;
+    if (std::fabs(high.z) >= length || std::fabs(low.z) >= length) return false;
     uint8_t lane = Ask<uint8_t>(pes_fn_140A71560, length, AddressOf(high));
     const uint8_t last = Ask<uint8_t>(pes_fn_140A71560, length, AddressOf(low));
     if (int32_t(std::fabs(float(int32_t(last) - int32_t(lane)))) <= 0) return false;
@@ -397,7 +397,7 @@ class BesideTheDefender : Search {
 
       // The ball's direction, swept from the way the team faces toward the defender, until one meets the man's way at a good spot.
       float direction = way_faced_;
-      if (!(AngleBetween(way_faced_, direction) < sweep_limit)) continue;
+      if (AngleBetween(way_faced_, direction) >= sweep_limit) continue;
       do {
         if (!(AngleBetween(holder_heading, direction) > kNumbers.sweep_heading_max_deg) && GoodMeeting(match, direction, on_my_way, goal_line)) {
           const float distance = pes::chance_way::DistanceSquared(me.x, me.z, place.x, place.z);
@@ -409,7 +409,7 @@ class BesideTheDefender : Search {
           break;
         }
         direction = Ask<float>(pes_fn_140A92950, direction, to_defender, kNumbers.sweep_step_deg);
-      } while (AngleBetween(way_faced_, direction) < sweep_limit);
+      } while (!(AngleBetween(way_faced_, direction) >= sweep_limit));
     }
     return found;
   }
