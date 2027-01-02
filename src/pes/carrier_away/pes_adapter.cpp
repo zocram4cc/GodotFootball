@@ -49,7 +49,7 @@ bool IsGettingAway(PesState& s, uint64_t teams, int32_t me) {
   const Vec3& now = Course(s, motion, out);
   const float speed = std::sqrt(now.z * now.z + now.x * now.x);
   const float least = kPes.run_metres / (Ask<float>(s, pes_fn_141E532D0) * kPes.seconds_per_hour);
-  if (!(least <= speed)) return false;
+  if (least > speed) return false;  // a speed that is not a number goes on, as in PES
   return !Ask<bool>(s, pes_fn_140A53DA0, teams, me, motion + kPlace, heading, kPes.behind_angle, kPes.behind_length, 0.0f);
 }
 
