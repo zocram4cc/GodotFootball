@@ -3,6 +3,7 @@
 #include <algorithm>
 #include <array>
 #include <cmath>
+#include <limits>
 
 #include "../angles.hpp"
 #include "../pes_call.hpp"
@@ -222,7 +223,7 @@ class Reader {
     for (int i = 0; i < kTeamSize; ++i)
       if (Action(i) == kTakesPartInTheRestart) {
         const float x = direction_ * At<Vec3[kTeamSize]>(shape_.team + kTeamPlaces)[i].x;
-        rearmost = rearmost ? std::min(*rearmost, x) : x;
+        rearmost = std::min(rearmost.value_or(std::numeric_limits<float>::infinity()), x);  // PES's minss: a man with a NaN x does not count
       }
     return rearmost;
   }

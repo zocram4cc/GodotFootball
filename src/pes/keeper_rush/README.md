@@ -37,9 +37,10 @@ parts of it.
 - For a ball that lies still behind the line, PES divides by zero and takes the answer for "goes into the goal".
 - Whether a ball at an opponent's feet is far to the side is compared with the goal area's distance from the middle line (47 m), so it never is.
 
-## Still translated
+## Asked of other modules
 
-A ball one of our own men has (`1421153C0`), whether a ball is high (`1405083A0`), when his hands reach it (`140507770`).
+A ball one of our own men has (`1421153C0`) and whether a ball is high (`1405083A0`, both [keeper_asks](../keeper_asks/README.md)), and when his hands reach it
+(`140507770`, [head_height_time](../head_height_time/README.md)).
 
 ## Proof
 

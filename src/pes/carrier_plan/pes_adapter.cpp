@@ -70,7 +70,7 @@ float Bearing(PesState& s, const Vec3& from, const Vec3& to) {
   Call(s, pes_fn_140474C40, AddressOf(from), AddressOf(bearing), AddressOf(to));
   return bearing;
 }
-Vec3 GoalHeAttacks(const PlanThought& t) { return {int(t.he->forward) == 1 ? FieldAt(kFieldHalfLength) : -FieldAt(kFieldHalfLength), 0, 0}; }
+Vec3 GoalHeAttacks(const PlanThought& t) { return {uint8_t(int(t.he->forward)) == 1 ? FieldAt(kFieldHalfLength) : -FieldAt(kFieldHalfLength), 0, 0}; }
 
 Situation SituationOf(PesState& s, const PlanThought& t) {
   return {.goal = GoalSeen(t),

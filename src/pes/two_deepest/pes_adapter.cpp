@@ -26,7 +26,7 @@ class Asked : public pes::two_deepest::Match {
     std::memset(reinterpret_cast<void*>(list_ + kPlaces), 10, pes::two_deepest::kPlayers);
   }
 
-  bool IsOnThePitch(uint32_t player) override { return At<uint8_t>(match_ + pes::touch::kMatchOnPitch + player) != 0; }
+  bool IsOnThePitch(uint32_t player) override { return (uint32_t(player) <= 21 && At<uint8_t>(match_ + pes::touch::kMatchOnPitch + player) != 0); }
   float Along(uint32_t player) override {
     const uint64_t motion = pes::CallFromPesFrame<uint64_t>(s_, pes_fn_140A48A10, pes::touch::Main(), player);
     return float(forward_) * At<pes::touch::Motion>(motion).at.x;

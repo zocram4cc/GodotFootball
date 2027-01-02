@@ -8,7 +8,7 @@
 
 // PES's functions these call.
 #define PES_FUNCTIONS(X)                                                                                                                  \
-  X(140A3E190) X(140A3E890) X(140A3E8C0) X(140A48A30) X(140A57800) X(140A60530) X(140A62EA0) X(140A6CBD0) X(140A6CD70)          \
+  X(140A3E190) X(140A3E890) X(140A3E8C0) X(140A48A30) X(140A57800) X(140A60530) X(140A62EA0) X(140A62FE0) X(140A6CBD0) X(140A6CD70)          \
   X(141E532D0) X(141E532E0)
 #define DECLARE(va) void pes_fn_##va(PesState& s);
 PES_FUNCTIONS(DECLARE)
@@ -24,7 +24,7 @@ enum { RAX = 0, RCX = 1, RDX = 2, R8 = 8, R9 = 9 };
 
 constexpr uint64_t kMatchMain = 0x1436F3DC8, kMainBall = 0x40, kMainMatch = 0x270, kMainField = 0x2AA8, kMatchFrame = 0x1198;
 constexpr uint64_t kFieldHalfLength = 0x00, kFieldGoalHalfWidth = 0x08, kTeamAttacks = 0x254, kTeamsBallEvents = 0xE0;
-constexpr int kEventsKept = 8, kPlayers = 22;
+constexpr int kEventsKept = 8, kTeamSize = 11, kPlayers = 22;
 
 struct Event {
   int32_t kind;
@@ -61,20 +61,28 @@ void Answer(PesState& s, bool answer) { s.gpr[RAX] = (s.gpr[RAX] & ~uint64_t{0xF
 void FindScorer(PesState& s) {
   const uint64_t to = s.gpr[RCX], teams = At<uint64_t>(s.gpr[RDX]), events = At<uint64_t>(teams + kTeamsBallEvents), main = At<uint64_t>(kMatchMain);
   Touches touches(s, events, kEventsKept);
-  const auto has_left = [&](const Event& event) {
+  // Him by his place in the teams' list, which the own-goal test asks about.
+  const auto list = [&](const Event& event, Touch& touch) {
     uint64_t man;
     std::memcpy(&man, &event.man, sizeof man);
-    return Call<uint32_t>(s, pes_fn_140A62EA0, teams, man) >= kPlayers;
+    const int index = Call<int32_t>(s, pes_fn_140A62EA0, teams, man);
+    const uint64_t listed = Call<uint64_t>(s, pes_fn_140A62FE0, teams, uint32_t(index));
+    std::memcpy(&touch.listed, &listed, sizeof listed);
+    touch.listed_side = index >= kTeamSize && index < kPlayers;
   };
-  for (int i = 0; i < kEventsKept; ++i) touches.touch[i].has_left = touches.touch[i].by_a_man && has_left(*touches.event[i]);
+  for (int i = 0; i < kEventsKept; ++i)
+    if (touches.touch[i].by_a_man) list(*touches.event[i], touches.touch[i]);
   const Event& last = At<Event>(Call<uint64_t>(s, pes_fn_140A3E890, events));
   const uint64_t field = At<uint64_t>(main + kMainField);
   Situation at = {.touches = touches.touch, .half_length = At<float>(field + kFieldHalfLength), .goal_half_width = At<float>(field + kFieldGoalHalfWidth),
                   .ball_x = At<float>(Call<uint64_t>(s, pes_fn_140A57800, At<uint64_t>(main + kMainBall))),
                   .frames_per_second = Call<float>(s, pes_fn_141E532D0), .now = At<uint32_t>(At<uint64_t>(main + kMainMatch) + kMatchFrame)};
-  for (const int side : {0, 1}) at.forward[side] = At<int8_t>(Call<uint64_t>(s, pes_fn_140A48A30, main, side) + kTeamAttacks);
+  for (const int side : {0, 1, 2}) {
+    const uint64_t team = Call<uint64_t>(s, pes_fn_140A48A30, main, side);  // for side 2: the two teams' own object
+    at.forward[side] = team ? At<int8_t>(team + kTeamAttacks) : 0;
+  }
   Touch last_touch = Read(s, last);
-  last_touch.has_left = has_left(last);
+  list(last, last_touch);
   const int goal = WhoScored(at, last_touch);
   Copy(to, goal == kLastTouch ? last : *touches.event[goal]);
   Answer(s, true);

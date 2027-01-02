@@ -16,11 +16,11 @@ bool IsInReach(const Reach& at, const Will& will, Reason reason, const Numbers& 
   const bool top = will.level == 6, all_out = will.gegenpress || (will.chases_the_game && will.long_enough);
   float within = will.chases_the_game || will.gegenpress ? n.within_all_out : at.tight_marking ? n.within_tight_marking : will.most_aggressive ? n.within_aggressive : n.within;
   if (at.already_he) within += n.already_he_adds;
-  if (!(at.from_the_carrier <= within) || !(all_out || at.is_past_the_carrier)) return false;
+  if (at.from_the_carrier > within || !(all_out || at.is_past_the_carrier)) return false;  // PES turns away only one farther: a NaN goes on
   float near = within;
   if (will.attack_level >= 3) near = std::max(within, n.near_enough_aggressive);
   else if (reason != kShutIn) near = top || will.most_aggressive ? n.near_enough_aggressive : n.near_enough;
-  return at.from_the_carrier <= near || at.carrier_runs_at_him || all_out;
+  return !(at.from_the_carrier > near) || at.carrier_runs_at_him || all_out;
 }
 
 Line LineOfTheSecond(Line first, bool help_is_wanted) {

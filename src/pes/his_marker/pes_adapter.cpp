@@ -22,7 +22,7 @@ void WhoMarksHim(PesState& s) {
   s.gpr[RSP] += kEntryBelow;
   const uint64_t on_pitch = At<uint64_t>(pes::carrier::Main() + kMatchSettings) + kOnPitch;
   s.gpr[RAX] = WhoMarks(man, other, &At<const int32_t>(team + kTeamMarks),
-                        [&](uint32_t opponent) { return At<uint8_t>(on_pitch + opponent) != 0; });
+                        [&](uint32_t opponent) { return opponent <= 21 && At<uint8_t>(on_pitch + opponent) != 0; });
 }
 
 }  // namespace

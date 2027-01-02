@@ -89,7 +89,7 @@ class Match {
   }
   uint64_t Pads() const { return At<uint64_t>(Main() + kMainPads); }
   bool IsSteeredByHand(uint32_t player) { return Call<bool>(s_, pes_fn_140479470, Pads(), player); }
-  const Distances& NearestTo(uint32_t player) const { return At<Distances>(analysis_ + kAnalysisNearest + (IsPlayer(player) ? player * kNearestBytes : 0)); }
+  const Distances& NearestTo(uint32_t player) const { return At<Distances>(analysis_ + kAnalysisNearest + (int32_t(player) < 22 ? int64_t(int32_t(player)) * int64_t(kNearestBytes) : 0)); }
 
   PesState& s_;
   const uint64_t teams_;

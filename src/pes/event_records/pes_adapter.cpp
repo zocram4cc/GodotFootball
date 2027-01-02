@@ -52,8 +52,8 @@ struct Unpack {
 };
 void TwoBytes(PesState& s) {
   const Unpack u(s);
-  const uint8_t second = u.Byte(5);
-  u.Put(0, u.Byte(4)), u.Put(1, second);
+  u.Put(0, u.Byte(4));
+  u.Put(1, u.Byte(5));  // read after the first write, as PES has it
 }
 // Kind 7 only; empty for the others.
 void UnpackSeven(PesState& s) {
@@ -133,8 +133,9 @@ void HoursOf(PesState& s) { s.gpr[RAX] = uint32_t(int64_t(s.x_f32(0))) / kMinute
 // (seconds, room for hours, room for minutes)
 void HoursAndMinutes(PesState& s) {
   const uint32_t minutes = uint32_t(int64_t(s.x_f32(0))) / kMinute_s;
+  At<uint32_t>(s.gpr[R8]) = minutes;  // PES's scratch, then the hours: one room for both ends up with the hours' remainder
   At<uint32_t>(s.gpr[RDX]) = minutes / kMinute_s;
-  At<uint32_t>(s.gpr[R8]) = minutes % kMinute_s;
+  At<uint32_t>(s.gpr[R8]) %= kMinute_s;
 }
 float KickOffTime(bool is_switched) { return At<float>(is_switched ? kWithSwitch_s : kWithout_s); }
 void KickOffTimeOfDay(PesState& s) { AnswerFloat(s, KickOffTime(uint8_t(s.gpr[RCX]) != 0)); }

@@ -27,7 +27,7 @@ constexpr uint64_t kMainMatch = 0x270, kOnPitch = 0x1748, kKeptSet = 0xB8E8, kKe
 class Match final : public pes::place_free::Match {
  public:
   Match(PesState& s, uint64_t teams, uint64_t orders, uint64_t on_pitch) : s_(s), teams_(teams), orders_(orders), on_pitch_(on_pitch) {}
-  bool OnPitch(uint32_t man) override { return At<uint8_t>(on_pitch_ + man) != 0; }
+  bool OnPitch(uint32_t man) override { return man <= 21 && At<uint8_t>(on_pitch_ + man) != 0; }
   bool MayGo(int k) override {
     const uint32_t who = At<uint32_t>(Record(k, 1));
     return CallFromPesFrame<bool>(s_, pes_fn_1405A4790, teams_, who, 0, uint8_t{1}, uint8_t{0});

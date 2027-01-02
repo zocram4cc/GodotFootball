@@ -158,7 +158,7 @@ class Mask : public Asked {
  private:
   float Forward() const { return float(int8_t(forward_)); }
   float BallX() const { return At<float>(ball_); }
-  bool IsOnThePitch(uint32_t player) const { return At<uint8_t>(match_ + kMatchOnPitch + player) != 0; }
+  bool IsOnThePitch(uint32_t player) const { return (uint32_t(player) <= 21 && At<uint8_t>(match_ + kMatchOnPitch + player) != 0); }
 
   bool TheMomentIsRight() {
     const uint32_t passer = Call<uint32_t>(s_, pes_fn_1405969B0, c_.match_ai, c_.side);

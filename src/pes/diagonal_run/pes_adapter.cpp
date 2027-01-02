@@ -80,7 +80,7 @@ class PesMatch : public Match {
 
   bool SwitchedOn(int which) override { return Ask<bool>(pes_fn_140CA1A50, which); }
   int PlayingRules() override { return At<int32_t>(At<uint64_t>(Main() + kMainRules) + kPlayingRulesAt); }
-  bool OnThePitch(uint32_t man) override { return At<uint8_t>(At<uint64_t>(Main() + kMainRules) + kOnPitch + man) != 0; }
+  bool OnThePitch(uint32_t man) override { return (uint32_t(man) <= 21 && At<uint8_t>(At<uint64_t>(Main() + kMainRules) + kOnPitch + man) != 0); }
   const Pitch& ThePitch() override { return At<Pitch>(At<uint64_t>(Main() + kMainPitch)); }
   float FramesPerSecond() override { return Ask<float>(pes_fn_141E532D0); }
   float Speed(float kmh) override { return Ask<float>(pes_fn_1404C8DC0, kmh); }
@@ -318,7 +318,7 @@ class PesMatch : public Match {
   uint64_t BodyOf(uint32_t man) { return Ask<uint64_t>(pes_fn_140A48A10, Main(), man); }
   uint64_t Record(uint32_t man) { return Ask<uint64_t>(pes_fn_140A48910, Main(), man); }
   uint64_t Data(uint32_t man) { return Ask<uint64_t>(pes_fn_140A489F0, Main(), man); }
-  uint64_t NearestOf(uint32_t man) const { return Analysis() + kNearest + (int32_t(man) < 22 ? kNearestBytes * uint64_t(man) : 0); }
+  uint64_t NearestOf(uint32_t man) const { return Analysis() + kNearest + (int32_t(man) < 22 ? kNearestBytes * uint64_t(int64_t(int32_t(man))) : 0); }
   uint64_t Entry(uint64_t list, int k) const { return uint32_t(c_->side) < 2 ? list + 8 * (c_->side * 11 + k) : list; }
   uint64_t Stack(uint64_t at) const { return s_.gpr[RSP] + at; }
   template <typename T>

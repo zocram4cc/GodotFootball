@@ -8,7 +8,7 @@ The caller names a man and a place to start from. The pitch's width is cut into 
 are looked at, each at the depth of the opponents' offside line.
 
 A lane is worth how open the analysis says it is (`0x140A7B2C0`, OPEN what it counts). It is worth 100 instead when one of six ways in says yes
-(`0x1405A6DE0`, `0x1405A60F0`, `0x1405A73C0`, `0x1405A65A0`, `0x1405A7960`, `0x1405A7520`; still translated, OPEN what each is), or when the team
+(`0x1405A6DE0`, `0x1405A60F0`, `0x1405A73C0`, `0x1405A65A0`, `0x1405A7960`, `0x1405A7520`; of these only `0x1405A73C0` is still PES's; OPEN what each is), or when the team
 has noted a place within 7 m across of it (OPEN what is noted; asked before the sixth way). The caller caps the worth.
 
 A lane is passed over when the man would have to turn more than 45° from where he faces (unless the caller says any way), or when it is within 6 m

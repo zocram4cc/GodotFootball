@@ -54,7 +54,7 @@ class PesMatch final : public pes::cross_men::Match {
   uint32_t BallHolder() override { return Ask<uint32_t>(pes_fn_140A627E0, teams_, 0); }
   uint32_t NextOnBall() override { return At<uint32_t>(analysis_ + kAnalysisNextOnBall); }
   uint32_t CrossingMan(int side) override { return Ask<uint32_t>(pes_fn_1405969B0, teams_, side); }
-  bool OnPitch(uint32_t man) override { return At<uint8_t>(At<uint64_t>(Main() + pes::carrier::kMainMatch) + kMatchOnPitch + man) != 0; }
+  bool OnPitch(uint32_t man) override { return (uint32_t(man) <= 21 && At<uint8_t>(At<uint64_t>(Main() + pes::carrier::kMainMatch) + kMatchOnPitch + man) != 0); }
   float LineOfSide44(int side) override { return At<float>(analysis_ + kAnalysisLine44 + side * kAnalysisSideBytes); }
 
   int8_t Forward(int side) override { return At<int8_t>(Team(side) + kTeamForward); }

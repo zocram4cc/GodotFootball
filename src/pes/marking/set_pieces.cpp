@@ -56,7 +56,7 @@ void MarkAtSetPiece(PesState& s, Marking& marking, const Side& side, uint8_t cou
   if (!pes::CallFromPesFrame<bool>(s, pes_fn_140A533A0, teams, 0)) return;
   const auto call_team = [&](int which) { return pes::CallFromPesFrame<uint64_t>(s, pes_fn_140A48A30, Main(), which); };
   const auto opponents = [&] { return side.side <= 1 ? side.side == 0 : 0; };
-  const auto on_pitch = [&](uint32_t man) { return At<uint8_t>(match + kMatchOnThePitch + man) != 0; };
+  const auto on_pitch = [&](uint32_t man) { return (uint32_t(man) <= 21 && At<uint8_t>(match + kMatchOnThePitch + man) != 0); };
   const uint64_t shape = call_team(ours) + kTeamShape;
   const auto kept_up = [&](uint32_t man) { return pes::CallFromPesFrame<bool>(s, pes_fn_140A41CC0, shape, teams, man); };
   const auto aerial = [&](uint32_t man) {  // height, jump and heading
@@ -100,7 +100,7 @@ void MarkAtSetPiece(PesState& s, Marking& marking, const Side& side, uint8_t cou
       if (!on_pitch(man) || (given >> k & 1) || marking.available[k] == 0 || (without_history && marking.marks_before[k] != 255) ||
           marking.marks[k] != 255)
         continue;
-      const Ranking& near = At<Ranking>(At<uint64_t>(teams + kTeamsAnalysis) + kAnalysisNearest + kNearestBytes * uint64_t(man));
+      const Ranking& near = At<Ranking>(At<uint64_t>(teams + kTeamsAnalysis) + kAnalysisNearest + kNearestBytes * uint64_t(int64_t(int32_t(man))));
       float value = near.of[his >= uint32_t(kTeamSize)][near.rank[his]].value;
       if (At<uint32_t>(shape + kShapeManOut) == man) value += n.man_out;
       if (markers.rank[man] < n.best_held_back) value += n.held_back;

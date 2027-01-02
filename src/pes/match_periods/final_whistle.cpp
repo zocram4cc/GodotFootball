@@ -14,8 +14,9 @@ constexpr const WhistleNumbers& n = kWhistle;
 
 float Third(const Moment& now) { return now.half_length / 3; }
 float UpThePitch(const Moment& now, const restart::Spot& spot) { return float(now.forward) * spot.x; }
-bool IsInABox(const Moment& now) { return std::abs(now.ball.x) >= now.box_line && std::abs(now.ball.z) <= now.box_half_width; }
-bool MovesTowardsTheCentre(const Moment& now) { return now.ball.x < 0 ? now.ball_moves_x >= 0 : now.ball_moves_x < 0; }
+// The negated comparisons here and below send a NaN PES's way.
+bool IsInABox(const Moment& now) { return !(std::abs(now.ball.x) < now.box_line) && !(std::abs(now.ball.z) > now.box_half_width); }
+bool MovesTowardsTheCentre(const Moment& now) { return now.ball.x < 0 ? !(now.ball_moves_x < 0) : now.ball_moves_x < 0; }
 bool IsPlayer(int player) { return player >= 0 && player < 22; }
 bool IsDuel(const Touch& touch) { return touch.kind >= n.first_duel_kind && touch.kind <= n.last_duel_kind; }
 
@@ -31,7 +32,7 @@ bool IsNoAttack(const Moment& now, int32_t& frames_away) {
     frames_away = 0;
     return false;
   }
-  if (UpThePitch(now, now.ball) >= Third(now)) return false;
+  if (!(UpThePitch(now, now.ball) < Third(now))) return false;
   if (PlaysOutOfItsHalf(now)) return true;
   frames_away += now.forward;
   return std::abs(frames_away) > int(n.no_attack_s * now.frames_per_second);
@@ -45,10 +46,10 @@ bool CrossesOwnThird(const Moment& now) {
 
 // A long ball away from a goal that takes a while to come down.
 bool IsClearance(const Moment& now) {
-  const float home = now.first_at_ball[0], away = now.first_at_ball[1], first = away <= home ? away : home;
+  const float home = now.first_at_ball[0], away = now.first_at_ball[1], first = !(away > home) ? away : home;
   if (!(first > float(now.frames_per_second) * n.clearance_flies_s) || now.last.frames_ago <= now.frames_per_second) return false;
   if (IsInABox(now) || !MovesTowardsTheCentre(now) || !(first < n.clearance_flies_at_most_frames)) return false;
-  const int first_side = away <= home;
+  const int first_side = !(away > home);
   return std::abs(now.ball_then.x) < now.half_length && first_side == now.last.side &&
          std::abs(home - away) < float(now.frames_per_second) * n.clearance_is_fought_for_s && UpThePitch(now, now.ball_then) < now.box_line - n.before_the_box_m;
 }
@@ -76,12 +77,13 @@ bool IsNothingGoingOn(const Moment& now, uint32_t& unplayed) {
   if (now.next == Restart::kNone) {
     if (now.holder_forward) {
       const bool moves = std::sqrt(now.ball_moves_z * now.ball_moves_z + now.ball_moves_x * now.ball_moves_x) != 0;
-      const bool is_attack = moves && float(now.holder_forward) * now.ball.x >= 0 && now.frames_since_kick < n.attack_s * now.frames_per_second;
+      const bool is_attack = moves && !(float(now.holder_forward) * now.ball.x < 0) && now.frames_since_kick < n.attack_s * now.frames_per_second;
       unplayed = is_attack ? 0 : unplayed + 1;
     } else {
-      if (IsInABox(now)) ++unplayed;  // PES counts a loose ball there twice
+      // PES counts a loose ball in a box twice.
+      if (std::abs(now.ball.x) >= now.box_line && std::abs(now.ball.z) <= now.box_half_width) ++unplayed;
       const bool is_on_its_way = now.last.kind >= n.first_kick_kind && now.last.kind <= n.last_kick_kind;
-      if (!is_on_its_way) unplayed = now.ball.y >= n.high_ball_m ? 0 : unplayed + 1;
+      if (!is_on_its_way) unplayed = now.ball.y < n.high_ball_m ? unplayed + 1 : 0;
     }
   }
   return unplayed > n.nothing_s * now.frames_per_second;

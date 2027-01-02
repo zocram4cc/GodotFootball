@@ -1,5 +1,7 @@
 // A frame without a think: whether what he was told last still goes, and how a man who is held back slows. PES's rules; no address of PES's here.
 #pragma once
+#include <cstdint>
+
 #include "../pes_names.hpp"
 #include "numbers.hpp"
 
@@ -41,9 +43,11 @@ inline bool StillAtIt(const Going& he) {
 }
 
 // How fast a man held back may still go after so many frames: the pace of his last order, 0 to 3 and over, brought down.
-inline int HeldBackPace(int pace, int age, int ticks_a_second, const Numbers& n = kPes) {
-  if (age < int(float(ticks_a_second) * n.held_back_slows_after_s + 0.5f)) return pace;
-  const int most = age < int(float(ticks_a_second) * n.held_back_slows_more_after_s + 0.5f) ? 2 : 1;
+// `ticks_a_second` is asked each time, as PES asks it.
+template <class Rate>
+int HeldBackPace(int pace, uint32_t age, Rate&& ticks_a_second, const Numbers& n = kPes) {
+  if (age < uint32_t(int64_t(ticks_a_second() * n.held_back_slows_after_s + 0.5f))) return pace;
+  const int most = age < uint32_t(int64_t(ticks_a_second() * n.held_back_slows_more_after_s + 0.5f)) ? 2 : 1;
   return pace > most ? most : pace;
 }
 

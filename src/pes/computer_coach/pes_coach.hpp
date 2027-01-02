@@ -186,7 +186,8 @@ class Coach {
   }
 
   int WhoComesOn(int goes_off, Change::Kind why) {
-    if (goes_off < 0 || goes_off >= kTeamSize) return kNobody;
+    // As PES: signed below eleven, then the man's number within the match's (a place below nought can pass for the second side).
+    if (goes_off >= kTeamSize || uint32_t(bench_.side) * kTeamSize + uint32_t(goes_off) > 21) return kNobody;
     const Position needed = why == Change::kForAGoalkeeper ? Position::kGoalkeeper : PositionOf(goes_off, 0);
     Rated best{};
     best.place = kNobody;

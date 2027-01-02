@@ -21,8 +21,8 @@ class Match {
 inline int32_t FramesToKey(Match& match, float speed) {
   const int16_t time = int16_t(uint16_t(((match.KeyWord() >> 10) & 1023) - kNumbers.bias));
   float fps = match.FpsAsFloat();
-  if (!(0.0f < speed)) speed = 1.0f;
-  if (!(0.0f < fps)) fps = match.FpsAsFloat();
+  if (0.0f >= speed) speed = 1.0f;
+  if (0.0f >= fps) fps = match.FpsAsFloat();
   const float per_sixtieth = fps / kNumbers.sixtieths;
   return int32_t(float(time) * kNumbers.key_ticks / speed * per_sixtieth + 0.5f);
 }

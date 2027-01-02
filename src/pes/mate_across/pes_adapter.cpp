@@ -32,7 +32,7 @@ class Ask final : public across::Asks {
   }
   bool IsAMate(int number) override {
     const int m = side_ * 11 + number;
-    return At<uint8_t>(match_ + kMatchOnPitch + m) != 0 && m != man_;
+    return (uint32_t(m) <= 21 && At<uint8_t>(match_ + kMatchOnPitch + m) != 0) && m != man_;
   }
   int Order(int number) override { return At<int32_t>(team_ + kTeamOrders + 4 * number); }
   float Ranked(int number) override {

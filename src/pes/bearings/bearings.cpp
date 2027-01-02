@@ -57,6 +57,7 @@ float Bearing(float from_along, float from_across, float to_along, float to_acro
 
 float TurnBetween(float from, float to) { return Into180(Into0To360(to) - Into0To360(from)); }
 float Apart(float other, float bearing) { return std::fabs(Into180(bearing - Into0To360(other))); }
+float ApartFrom(float bearing, float other) { return std::fabs(Into180(Into0To360(other) - bearing)); }
 
 float StepAlong(float bearing, float length) {
   // PES takes 0 as 360.

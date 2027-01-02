@@ -486,7 +486,7 @@ void ChooseFacingMan(PesState& s, uint64_t self, uint64_t context) {
   const auto main = [] { return At<uint64_t>(kMatchMain); };
   if (!CallFromPesFrame<bool>(s, pes_fn_140A55D40, pads, side, 3)) return;
   const uint64_t match = At<uint64_t>(main() + kMainMatch);
-  if (At<uint8_t>(match + kMatchPlay) != kInPlay) return;
+  if (At<int32_t>(match + kMatchPlay) != kInPlay) return;
   uint32_t nobody = kNobody;
   if (CallFromPesFrame<bool>(s, pes_fn_140A53F90, teams(), AddressOf(nobody))) return;
   if (CallFromPesFrame<bool>(s, pes_fn_140A63950, teams(), side, kFace.gegenpress, kNobody)) return;
@@ -521,7 +521,7 @@ void ChooseFacingMan(PesState& s, uint64_t self, uint64_t context) {
     const uint64_t move = CallFromPesFrame<uint64_t>(s, pes_fn_140A48910, main(), before);
     if (CallFromPesFrame<bool>(s, pes_fn_140529D30, move) ||
         !CallFromPesFrame<bool>(s, pes_fn_140A53D30, teams(), before, ball, AddressOf(way), AddressOf(range), kFace.keep_reach, 0.0f) ||
-        At<uint8_t>(match + kMatchPlay) != kInPlay || !CallFromPesFrame<bool>(s, pes_fn_140479470, pads, before))
+        At<int32_t>(match + kMatchPlay) != kInPlay || !CallFromPesFrame<bool>(s, pes_fn_140479470, pads, before))
       before = kNobody;
   }
 

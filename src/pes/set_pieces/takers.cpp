@@ -110,9 +110,10 @@ int BestFor(Task task, std::span<const Man> men, int not_this_place) {
   for (int place = 0; place < int(men.size()); ++place) {
     const Man& man = men[place];
     if (!man.may_be_chosen || place == not_this_place) continue;
-    if (man.role_now == Role::kGoalkeeper && task != Task::kLongFreeKick) continue;
+    // PES keeps the goalkeeper out of tasks 1 to 5 only, and has no ability for a number of no task: 0 for every man.
+    if (man.role_now == Role::kGoalkeeper && task != Task::kLongFreeKick && uint32_t(task) < kTasks) continue;
     if (man.role_now == Role::kStriker && is_corner) continue;
-    const int ability = man.ability[int(task)];
+    const int ability = uint32_t(task) < kTasks ? man.ability[int(task)] : 0;
     if (best == kNobody || ability > his_ability) best = place, his_ability = ability;
   }
   return best;

@@ -19,15 +19,17 @@ struct Man {
 struct Touch {
   Kind kind = Kind::kNothing;
   bool by_a_man = false;
-  bool has_left = false;  // he is no longer on the pitch
   Man man;
+  Man listed;  // him as PES's teams list him: nobody (side 2, number 255) when he is not on them
+  int listed_side = 0;  // of his place in that list, 0 for nobody
   uint32_t frame = 0;
   float x = 0, z = 0;  // where the ball was, metres
   bool is_marked = false;  // INF: PES sets it on a shot that will go in
 };
 struct Situation {
   std::span<const Touch> touches;  // PES remembers eight
-  float forward[2] = {};  // each side's attacking direction along the pitch
+  float forward[3] = {};  // each side's attacking direction along the pitch; the third is what PES reads for any other side
+  float Forward(int side) const { return forward[uint32_t(side) < 2 ? side : 2]; }
   float half_length = 0, goal_half_width = 0;  // metres
   float ball_x = 0, frames_per_second = 0;
   uint32_t now = 0;

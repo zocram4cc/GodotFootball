@@ -43,7 +43,7 @@ class PesMatch : public Match {
         pitch_(At<uint64_t>(Main() + kMainPitch)), motion_(Call<uint64_t>(s, pes_fn_140A48910, Main(), who.player)),
         team_(Call<uint64_t>(s, pes_fn_140A48A30, Main(), uint32_t(who.side))), carrier_(Call<uint32_t>(s, pes_fn_140A627E0, ai_, 0)) {}
 
-  bool IsOnThePitch() override { return At<uint8_t>(match_ + kOnPitch + who_.player) != 0; }
+  bool IsOnThePitch() override { return (uint32_t(who_.player) <= 21 && At<uint8_t>(match_ + kOnPitch + who_.player) != 0); }
   bool IsHeldWithoutLeave() override {
     const uint64_t cursors = At<uint64_t>(Main() + kMainCursors);
     for (uint64_t k = 0; k < kCursors; ++k) {

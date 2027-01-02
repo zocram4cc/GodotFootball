@@ -30,7 +30,7 @@ float DefenderDepth(const Man& man, const Edges& line, const Team& team, const B
 
 float MidfielderDepth(const Man& man, const Edges& line, const Ball& ball) {
   if (!man.IsInside()) return Middle(line);
-  const float x = PartOfTheWay(Middle(line), line.rear, DropsForWideBall(man, ball));
+  const float x = PartOfTheWay(Middle(line), line.rear, std::max(0.0f, DropsForWideBall(man, ball)));  // PES's maxss: a NaN ball, no drop
   return man.counter_target ? x + kCounterTarget_m : x;
 }
 
@@ -40,7 +40,7 @@ float ForwardDepth(const Man& man, const Edges& line, const Team& team) {
     up = (man.is_outermost_near_ball ? kWingerNearBall : kWingerFarFromBall) * up;
   if (man.counter_target) up = 1;
   const float x = PartOfTheWay(line.rear, line.front, up);
-  return man.leads_the_line && team.attack_level != 0 ? std::max(-team.circle_radius, x) : x;
+  return man.leads_the_line && team.attack_level != 0 ? std::max(x, -team.circle_radius) : x;
 }
 
 float DepthInLine(const Man& man, const Edges& line, const Team& team, const Ball& ball) {
@@ -108,7 +108,7 @@ Foremost ForemostOf(std::span<const Man> men, const Lines& lines, const Team& te
     } else if (man.line == kMidfielders && man.IsInside()) {
       const float middle = Middle(line);
       const float behind_ball = ball.x < middle ? Rise(std::abs(middle - ball.x), {0, std::abs(middle - line.rear)}) * kFluidBehindBall : 0;
-      foremost.midfielders = std::max(foremost.midfielders, PartOfTheWay(middle, line.rear, std::max(DropsForWideBall(man, ball), behind_ball)));
+      foremost.midfielders = std::max(foremost.midfielders, PartOfTheWay(middle, line.rear, std::max(behind_ball, DropsForWideBall(man, ball))));
     }
   }
   return foremost;

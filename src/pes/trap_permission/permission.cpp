@@ -81,7 +81,7 @@ class Question {
   bool IsSlowerThanHe(const Man& opponent) const {
     const auto& n = n_.other;
     return !(OnTheGround(opponent.at, m_.ball.next) < OnTheGround(he_.at, m_.ball.next)) && !(AngleBetween(he_.facing, opponent.facing) > n.facing_apart) &&
-           opponent.to_contact >= int(m_.ticks_per_second * n.contact_s + 0.5f);
+           opponent.to_contact >= int(int64_t(m_.ticks_per_second * n.contact_s + 0.5f));
   }
 
   bool PlaysItSooner(const Man& mate) const {
@@ -131,7 +131,7 @@ class Question {
   bool CanReachIt() const {
     const auto& n = n_.mates;
     const float to_ball = Bearing(he_.at, m_.ball.soon);
-    const float past_him = AngleBetween(m_.ball.heading, Bearing(m_.ball.now, Ahead(he_, float(int(m_.ticks_per_second * n_.soon_s + 0.5f)))));
+    const float past_him = AngleBetween(m_.ball.heading, Bearing(m_.ball.now, Ahead(he_, float(uint32_t(int64_t(m_.ticks_per_second * n_.soon_s + 0.5f))))));
     const bool runs_elsewhere = he_.order == kWaits || AngleBetween(BearingOf(m_.way), to_ball) > n.runs_to_it;
     const bool stands_in_its_way = !(AngleBetween(he_.facing, to_ball) < n.looks_away) && !(past_him > n.in_its_way);
     return (stands_in_its_way || !runs_elsewhere) && !(m_.ball.now.y > n.ball_height);

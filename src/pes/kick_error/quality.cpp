@@ -102,7 +102,10 @@ float EffortOfShot(const Kick& kick) {
   const auto& e = n.effort;
   float gauge = Rise(kick.gauge, e.gauge);
   const float height = Sine(Rise(kick.elevation_exact, e.shot_elevation) * kQuarterTurn);
-  if (kick.is_aimed_by_user) gauge = std::max(gauge, Rise(kick.target_height, {kBallRadius, kick.goal_height * e.aimed_height_of_goal}));
+  if (kick.is_aimed_by_user) {
+    const float high = Rise(kick.target_height, {kBallRadius, kick.goal_height * e.aimed_height_of_goal});
+    gauge = gauge > high ? gauge : high;  // a NaN height is taken, as by PES's maxss
+  }
   if (kick.style == Style::kChipShot) return 1 - Sine(Clamped(gauge * kQuarterTurn, 0, kQuarterTurn) * e.chip_turn);
   if (kick.style == Style::kControlledShot) return 1 - gauge * e.controlled_by_gauge - height * e.controlled_by_height;
   return 1 - gauge * e.by_gauge - height * e.by_height;
@@ -118,7 +121,10 @@ float EffortOfPass(const Kick& kick) {
   const auto& pass = PassOf(kick.style);
   const float farther = kick.skill * e.speed_by_skill;
   float tried = Rise(kick.speed, {farther + pass.speed.from, farther + pass.speed.to});
-  if (kick.chosen.height_band == 0) tried = std::max(tried, Rise(kick.elevation_exact, e.pass_elevation));
+  if (kick.chosen.height_band == 0) {
+    const float high = Rise(kick.elevation_exact, e.pass_elevation);
+    tried = tried > high ? tried : high;
+  }
   return 1 - tried * (Clamped(1 - kick.skill * e.loss_less_for_skill, 0, 1) * pass.loss);
 }
 
@@ -158,7 +164,7 @@ FirstTime FirstTimeOf(const Kick& kick) {
   const float high = Rise(kick.height, by.height);
   const float awkward = (1 - Sine(along * kQuarterTurn + kQuarterTurn)) * (((1 - fast) * high + fast) * by.height_more + by.height_least);
   const float loss = lacks * by.loss_without_skill + by.loss;
-  const float twice = std::min(fast + fast, 1.0f);
+  const float twice = std::min(1.0f, fast + fast);  // here and below, the order is for PES's minss and maxss: a NaN
   const float direction = (1 - Sine(fast * kQuarterTurn) * loss) * (1 - (twice + twice) * awkward * loss);
   const float elevation = 1 - (lacks * by.elevation_loss_without_skill + by.elevation_loss) * (1 - awkward) * Rise(speed, by.elevation_speed);
   return {direction, elevation * direction};
@@ -170,7 +176,7 @@ float Together(float a, float b, float c, float d) {
   std::sort(std::begin(qualities), std::end(qualities), std::greater<>());
   float all = 1;
   for (const float quality : qualities) {
-    const float higher = std::max(all, quality), lower = std::min(all, quality);
+    const float higher = std::max(quality, all), lower = std::min(quality, all);
     all = (higher * lower + lower) * 0.5f;
   }
   return all;
@@ -201,7 +207,7 @@ float Hampered(const Kick& kick) {
   constexpr int kFeint = 110;
   if (!kick.is_open_play) return 0;
   const bool is_header = kick::IsHeader(kick.part);
-  float hampered = is_header ? std::min(kick.hampered * by.header_more, 1.0f) : kick.hampered;
+  float hampered = is_header ? std::min(1.0f, kick.hampered * by.header_more) : kick.hampered;
   hampered = hampered * hampered;
   if (kick.chosen.kind == kFeint) hampered = hampered * by.fake;
 

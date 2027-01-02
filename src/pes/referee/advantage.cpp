@@ -56,14 +56,16 @@ unsigned TimeLeft(unsigned left, unsigned ticks_per_second, bool fouled_side_has
 bool LooksAtTheRace(unsigned pes_number) { return pes_number == 0 || pes_number == 4 || pes_number > 7; }
 
 bool OtherSideWinsIt(const Race& race, unsigned left) {
-  if (!(race.fouling_to_ball < race.fouled_to_ball)) return false;
+  // The two tests of the distances to the ball differ only for a NaN.
+  if (race.fouling_to_ball >= race.fouled_to_ball) return false;
   if (race.fouled_to_expected >= race.fouling_to_expected + kClearlyFirst_m) return true;
-  return left < kNearlyOver && race.fouled_to_expected > race.fouling_to_expected;
+  return left < kNearlyOver && race.fouled_to_ball > race.fouling_to_ball && race.fouled_to_expected > race.fouling_to_expected;
 }
 
-bool WhistleWaits(FoulKind kind, int offside_degree, const Attack& attack) {
-  if (kind != FoulKind::kDirect && !(kind == FoulKind::kOffside && offside_degree == kTightOffside)) return false;
-  return attack.since_last_event < kEventSettles || attack.heads_for_goal || attack.shot || attack.about_to_shoot;
+bool WhistleMayWait(FoulKind kind, int offside_degree) {
+  return kind == FoulKind::kDirect || (kind == FoulKind::kOffside && offside_degree == kTightOffside);
 }
+
+bool IsStillSettling(unsigned since_last_event) { return since_last_event < kEventSettles; }
 
 }  // namespace pes::referee

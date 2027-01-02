@@ -38,10 +38,10 @@ anew every frame he thinks: he **stands off** (PES's DELAY) or **goes at him** (
 - "Early in the second half" compares the match's minute with 60, so it means its first 15 minutes.
 - For the third setting of Pressing (not in the game's menu, INF) only the ball's place decides.
 
-## Still translated
+## Asked of other modules
 
-Who the carrier is (`0x14062AC40`), three motion classes (`0x140A6E050`, `0x140A6E1C0`, `0x140A6E3F0`), the tactics and instructions readers, the match clock
-(`0x140A74DB0`), and the caller `0x14092A340`.
+Who the carrier is (`0x14062AC40`, [their_man](../their_man/README.md)), three motion classes (`0x140A6E050`, `0x140A6E1C0`, `0x140A6E3F0`) and the tactics and instructions
+readers ([order_traits](../order_traits/README.md)), the match clock (`0x140A74DB0`, [match_minute](../match_minute/README.md)), and the caller `0x14092A340` ([think](../think/README.md)).
 
 ## Proof
 

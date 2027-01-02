@@ -83,7 +83,7 @@ Movement Rebound(const Movement& ball, const Surface& surface) {
   const Vec3 body_slip = (surface.velocity - pushed) * pushes;
 
   const Vec3 spin_of_body = SpinFromSlip(body_slip, surface.push_normal) * surface.body;
-  const Vec3 spin_of_ball = Cross(surface.normal, after) / kBallRadius_m * n.spin_per_slip / std::max(surface.body, 1.0f);
+  const Vec3 spin_of_ball = Cross(surface.normal, after) / kBallRadius_m * n.spin_per_slip / std::max(1.0f, surface.body);  // PES's maxss: a NaN body divides by 1
   return {pushed * surface.body + after, ball.spin * surface.spin + (spin_of_ball + spin_of_body)};
 }
 
@@ -100,7 +100,7 @@ Movement Strike(const Movement& meant, const Stray& stray) {
   const Vec3 spin = SpinFromSlip(velocity - ball.velocity, line) + foot.spin_along;
   ball.spin = AsKickerSees(Turned(TurnBetween(line, kAhead), spin));
 
-  const float most = std::max(Length(meant.spin) + n.spin_most_over_meant, n.spin_most_least);
+  const float most = std::max(n.spin_most_least, Length(meant.spin) + n.spin_most_over_meant);  // PES's maxss: a NaN gives the least
   const float squared = Dot(ball.spin, ball.spin);
   if (squared > most * most) {  // PES takes the speed down with the spin
     const float part = most / std::sqrt(squared);

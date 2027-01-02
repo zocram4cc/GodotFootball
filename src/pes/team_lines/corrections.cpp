@@ -20,7 +20,7 @@ void DropWithTheCoveringMan(Lines& lines, std::span<const CoveringMan> covering,
   if (deepest >= rear) return;
   const float most = who == CoveringMan::kDefender ? kCoverDrop_m : std::abs(rear - back_line_now) / tuning.cover_drop_divisor;
   const float before = rear;
-  rear = std::max(-pitch.goal_area, std::abs(before - deepest) >= most ? before - most : deepest);
+  rear = std::max(std::abs(before - deepest) >= most ? before - most : deepest, -pitch.goal_area);
   if (who == CoveringMan::kMidfielder) return;
   const float dropped = std::abs(rear - before);
   lines.midfielders.rear -= dropped;

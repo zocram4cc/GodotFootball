@@ -84,8 +84,9 @@ class LineWithoutTheBall {
     const float from_line = std::abs(team_.back_line - now_.ball_x);
     const float near = now_.just_kicked_off ? Fall(from_line, {kNearLineKickOff_m, kFarFromLineKickOff_m}) : Fall(from_line, {kNearLine_m, kFarFromLine_m});
     const float by_line = now_.ball_x < team_.back_line ? tuning_.closes_up_near_ball : near * tuning_.closes_up_near_ball;
-    const float closed = std::max(by_line, Fall(now_.ball_x, {-pitch_.box, kDeepBallEnds_m}));
-    return now_.restart == Restart::kFreeKick ? std::max(kClosedAtFreeKick, closed) : closed;
+    const float deep = Fall(now_.ball_x, {-pitch_.box, kDeepBallEnds_m});
+    const float closed = by_line > deep ? by_line : deep;  // PES's maxss: a NaN ball is handed on
+    return now_.restart == Restart::kFreeKick ? (kClosedAtFreeKick > closed ? kClosedAtFreeKick : closed) : closed;
   }
 
   float WidthLeft() const {
@@ -143,7 +144,8 @@ Across ForwardsWithoutTheBall(int men, Across drawn, const Team& team, const Mom
     return InsideTheTouchLines({left, left + width}, pitch.touch_line);
   }
   const bool fluid = team.fluid_formation && tuning.follows_the_drawing && now.in_play;
-  const float half = std::max(float(men - 1) * tuning.least_gap, fluid ? std::min((drawn.right - drawn.left) * kHalf, kFluidForwards_m) : kForwards_m);
+  // Each pair in this order for PES's minss and maxss: a NaN drawn width gives the most, a NaN gap the drawn one.
+  const float half = std::max(fluid ? std::min(kFluidForwards_m, (drawn.right - drawn.left) * kHalf) : kForwards_m, float(men - 1) * tuning.least_gap);
   return InsideTheTouchLines(MovedOver(half, pitch.touch_line * kForwardsReach, wide), pitch.touch_line);
 }
 

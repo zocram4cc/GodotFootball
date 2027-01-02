@@ -31,7 +31,7 @@ float WhereTheMenAre(std::span<const float> men, float line);
 void StayWithTheMen(Lines& lines, float defenders_are, float ball_goes_to, bool by_hand);
 void PushUp(Lines& lines, float back_line, float ball_x);
 // `looks_away`: degrees between the look of the man on the ball and his attack.
-void Deepen(Lines& lines, float back_line, float ball_x, float box, float looks_away);
+void Deepen(Lines& lines, float back_line, float ball_x, float box, float half_length, float looks_away);
 
 // --- The men
 

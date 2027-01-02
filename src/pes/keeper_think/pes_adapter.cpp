@@ -3,6 +3,7 @@
 #include <cstdint>
 #include <cstring>
 
+#include "../bands.hpp"
 #include "../carrier_memory.hpp"
 #include "../pes_replace.hpp"
 #include "think.hpp"
@@ -187,7 +188,7 @@ class Keeper {
   // The tick at which the ball crosses the goal line, if it does before PES's own guess of when (a diver has a little longer).
   bool FollowTheBallToTheLine(const Numbers& n) {
     const uint64_t shot = analysis_ + kAnalysisShot + (side_ < 2 ? (side_ ^ 1) * 0x58 : 0);
-    uint32_t last = uint32_t(int32_t(At<float>(shot + 4)));
+    uint32_t last = uint32_t(int64_t(At<float>(shot + 4)));
     diving_ = MotionAction() == kKeeperSavingMove || At<uint8_t>(record_ + kDiving) != 0;
     if (diving_) last += Ask<uint32_t>(pes_fn_141E532E0) / 10;
     for (uint32_t tick = 1; tick <= last && tick <= uint32_t(n.ticks_looked_ahead); ++tick) {
@@ -331,9 +332,7 @@ class Keeper {
     const float other = -half != z || goal_x != x ? Bearing(goal_x - x, -half - z) : 0;
     const float goal = std::abs(Ask<float>(pes_fn_14043A0A0, one, other));
     const float across = std::abs(Ask<float>(pes_fn_14043A0A0, line_, goalward_));
-    const float much = !(n.off_goalward_from_deg < across)  ? 0
-                       : !(across < n.off_goalward_to_deg) ? 1
-                                                           : (across - n.off_goalward_from_deg) / (n.off_goalward_to_deg - n.off_goalward_from_deg);
+    const float much = pes::Rise(across, {n.off_goalward_from_deg, n.off_goalward_to_deg});
     const float cone = goal / (much * n.cone_divisor_more + n.cone_divisor);
     const float least = n.cone_least_deg > cone ? n.cone_least_deg : cone;
     cone_ = n.cone_most_deg < least ? n.cone_most_deg : least;

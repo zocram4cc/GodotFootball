@@ -96,7 +96,7 @@ class Mask {
     Survey();
     for (int man = 0; man < kTeamSize; ++man) {
       const uint32_t player = uint32_t(c_.side * kTeamSize + man);
-      if (!At<uint8_t>(Match() + kMatchOnPitch + player) ) continue;
+      if ((uint32_t(player) > 21 || !At<uint8_t>(Match() + kMatchOnPitch + player)) ) continue;
       if (Weigh(man, player, may_run)) marked_ |= 1u << man;
     }
     return marked_;
@@ -117,7 +117,7 @@ class Mask {
   void KeepTheOneWhoSetOff() {
     for (int man = 0; man < kTeamSize; ++man) {
       const uint32_t player = uint32_t(c_.side * kTeamSize + man);
-      if (!At<uint8_t>(Match() + kMatchOnPitch + player)) continue;
+      if ((uint32_t(player) > 21 || !At<uint8_t>(Match() + kMatchOnPitch + player))) continue;
       if (At<int32_t>(TeamOf() + kTeamStates + 4 * man) != kChance) continue;
       if (At<uint32_t>(TeamOf() + kTeamRecords + kTeamRecordBytes * man) != kRecordSetOff) continue;
       Note(kSetOff) = player;

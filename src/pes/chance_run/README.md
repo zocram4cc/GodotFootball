@@ -1,11 +1,11 @@
 # The chance run: where to, what it is worth, when it stops
 
 A chance run is PES's forward run into space (action `0x1E`), one of the runs the [manager](../runs/README.md) offers. Three of its four functions are
-written by hand here; who may make one (`0x140606CD0`) is still translated.
+written by hand here; who may make one (`0x140606CD0`) is [chance_who](../chance_who/README.md).
 
 ## Where he goes, and which kind of run it is (`0x140602600`)
 
-A tree over builders of places (still translated); the first that finds one wins and notes the kind:
+A tree over builders of places (one of them, the plain place `0x14059F9A0`, is still PES's); the first that finds one wins and notes the kind:
 
 1. a first case of its own (`0x14060A750`);
 2. the man who already set off goes on; three named men stay as they are;
@@ -31,7 +31,7 @@ kinds and their flags mean is OPEN.
 
 In this order: he stops if somebody takes him on a pad; if he has the ball (and is not trapping it); if `0x140A51320` of the match's AI is above 1
 while he takes a pass. Else he goes on for at least 0.2 s from the start, and goes on if his think holds `0x13` (`+0xC0`, OPEN). Else the rule
-shared with the counter, second-line and line-break runs decides (`0x140688C00`, still translated).
+shared with the counter, second-line and line-break runs decides (`0x140688C00`, [run_stop](../run_stop/README.md)).
 
 ## Proof
 

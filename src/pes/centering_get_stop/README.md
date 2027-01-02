@@ -1,6 +1,6 @@
 # When the centering-get run stops (`0x14061A640`)
 
-PES's run to get on the end of a cross (action `0x26`). This is only its stop test; who makes the run is still translated. Written by hand.
+PES's run to get on the end of a cross (action `0x26`). This is only its stop test; who makes the run is [centering_get_choose](../centering_get_choose/README.md). Written by hand.
 
 He stops when play has stopped, the ball is lost, or nobody is left who has or is after it. He keeps going while he is being passed to (a pass of kind 8
 or 9 from the carrier or the man at the ball) or the way to him is free (`0x1405A7FE0`, `0x1405A7BE0`). Then, in this order:

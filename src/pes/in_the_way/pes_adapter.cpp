@@ -28,7 +28,7 @@ class PesMatch final : public pes::in_the_way::Match {
       : s_(s), teams_(teams), flag_(flag), match_(At<uint64_t>(Main() + pes::carrier::kMainMatch)),
         team_(Ask<uint64_t>(pes_fn_140A48A30, Main(), side)) {}
 
-  bool OnPitch(uint32_t man) override { return At<uint8_t>(match_ + kMatchOnPitch + man) != 0; }
+  bool OnPitch(uint32_t man) override { return (uint32_t(man) <= 21 && At<uint8_t>(match_ + kMatchOnPitch + man) != 0); }
   bool InTheWay(uint32_t man) override { return Ask<bool>(pes_fn_1405A4830, teams_, man, 0, flag_); }
   bool MovedAside(uint32_t man, float margin) override { return Ask<bool>(pes_fn_140A4C9A0, teams_, man, margin); }
   void TicksOf(uint32_t number, uint32_t& from, uint32_t& to) override {

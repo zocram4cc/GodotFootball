@@ -36,9 +36,14 @@ inline float Squared(float x, float z) { return z * z + x * x; }
 
 class Man {
  protected:
-  Man(PesState& s, const Thought& t)
+  struct NoTickRate {};  // for a function of PES's that does not ask for the rate at its start
+  Man(PesState& s, const Thought& t, NoTickRate)
       : s_(s), he_(*t.he), senses_(*t.senses), plans_(*t.plans), teams_(t.teams), view_(t.view), analysis_(At<uint64_t>(teams_ + kTeamsAnalysis)),
-        passes_(At<Passes>(view_ + kViewPasses)), goal_(GoalOf(view_)), ticks_(Call<uint32_t>(s, pes_fn_141E532E0)), ticks_s_(Call<float>(s, pes_fn_141E532D0)) {}
+        passes_(At<Passes>(view_ + kViewPasses)), goal_(GoalOf(view_)), ticks_(0), ticks_s_(0) {}
+  Man(PesState& s, const Thought& t) : Man(s, t, NoTickRate{}) {
+    ticks_ = Call<uint32_t>(s, pes_fn_141E532E0);
+    ticks_s_ = Call<float>(s, pes_fn_141E532D0);
+  }
 
   uint32_t Me() const { return uint32_t(he_.player); }
   uint32_t Mate(int nth) const { return uint32_t(SideOf(Me()) * kTeamSize + nth); }
@@ -49,8 +54,8 @@ class Man {
   uint64_t Motion(uint32_t player) { return Call<uint64_t>(s_, pes_fn_140A48A10, Main(), player); }
   uint64_t Team(int side) { return Call<uint64_t>(s_, pes_fn_140A48A30, Main(), side); }
   const Vec3& Place(uint32_t player) { return At<Vec3>(Motion(player) + kMotionPosition); }
-  Vec3 PlaceIn(uint32_t player, uint32_t ticks) {
-    const uint64_t motion = Motion(player);
+  Vec3 PlaceIn(uint32_t player, uint32_t ticks) { return PlaceFrom(Motion(player), ticks); }
+  static Vec3 PlaceFrom(uint64_t motion, uint32_t ticks) {
     const Vec3 &at = At<Vec3>(motion + kMotionPosition), &v = At<Vec3>(motion + kMotionVelocity);
     const float t = float(ticks);
     return {t * v.x + at.x, t * v.y + at.y, t * v.z + at.z};
