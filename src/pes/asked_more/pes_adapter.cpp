@@ -372,11 +372,19 @@ void MarkingDistances(PesState& s) {
   copy(0x8, both ? 0x44 : 0x40);
   if (both) copy(0xC, 0x1C);
 }
-// At a set piece, or when told to, the marks are looked at again. PES asks a switch first (40, 0x140CA1A50), which is always on. (the side's part, team, told)
+// At a set piece, or when told to, the marks are looked at again. PES asks a switch first (40, 0x140CA1A50: always on). With it off, every man of the
+// team who has a number a man and a nought kept for him has his mark taken off instead. (the side's part, team, told)
 void RefreshMarks(PesState& s) {
   const StackRoom room(s, 0x38);
   const uint64_t side = s.gpr[RCX], team = s.gpr[RDX], ai = At<uint64_t>(side);
   const bool told = uint8_t(s.gpr[R8]) != 0;
+  constexpr int kMarksAgain = 40, kKept = 0x224, kOfTheMan = 0x558, kNoMan = 255;
+  if (!CallFromPesFrame<bool>(s, pes_fn_140CA1A50, kMarksAgain)) {
+    for (int k = 0; k < 11; ++k)
+      if (At<uint32_t>(team + kOfTheMan + 4 * k) <= kLastPlayer && At<float>(team + kKept + 4 * k) == 0.0f)
+        CallFromPesFrame(s, pes_fn_140A428C0, team, k, kNoMan);
+    return;
+  }
   if (CallFromPesFrame<bool>(s, pes_fn_140A533A0, ai, uint8_t{0}) || told) CallFromPesFrame(s, pes_fn_140535190, side, team);
 }
 // Thinks one of his thoughts anew and hands it over if it is old enough to act on. (his brain, which, what he knows, room for the answer)
