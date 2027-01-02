@@ -490,6 +490,13 @@ MADE_UP_AT(14068DE30, 14068DE30) { NoNumberCase(c); }
 MADE_UP_AT(1405A1CC0, 1405A1CC0) { NoNumberCase(c); }
 MADE_UP_AT(140617CA0, 140617CA0) { NoNumberCase(c); }  // which post: the gap between the two best is no number
 
+// (match AI, passer, area): how good an area is to play into, with men who are nowhere along the pitch: they are in no area.
+MADE_UP_AT(14059A790, 14059A790) {
+  for (int man = 0; man < 22; ++man)
+    if (const uint64_t body = c.Motion(man); body && c.Chance(0.2)) c.Poke(body + 0x55C, kNan);
+  c.CallAsGiven();
+}
+
 // (the teams, a man, his team's record or 0): the number his chance is held against is none: PES answers yes.
 MADE_UP_AT(140A54220, 140A54220) {
   const uint32_t man = uint32_t(c.Arg(2));

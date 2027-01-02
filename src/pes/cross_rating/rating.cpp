@@ -9,7 +9,7 @@ float Sign(float value) { return 0.0f <= value ? 1.0f : -1.0f; }
 
 bool IsInside(const Area& area, const Place& at) {
   const float half_x = area.long_x * 0.5f, half_z = area.wide_z * 0.5f;
-  if (at.x <= area.x - half_x || area.x + half_x <= at.x) return false;
+  if (!(at.x > area.x - half_x && area.x + half_x > at.x)) return false;  // no number is outside, as PES
   if (at.z <= area.z - half_z) return false;
   return area.z + half_z > at.z;
 }
@@ -55,6 +55,7 @@ int ForTheMates(Asks& ask, const Place& expected, int mark, const Numbers& numbe
 }
 
 bool IsTheAreaCovered(Asks& ask, const Place& expected, const Numbers& numbers) {
+  ask.IsTheirKeeper(-1);  // PES asks who keeps their goal before it looks at anyone
   for (int place = 0; place < 11; ++place) {
     int man = 0;
     if (!ask.Opponent(place, man)) break;
