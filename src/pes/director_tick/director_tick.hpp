@@ -10,7 +10,7 @@ namespace pes::director_tick {
 template <typename He>
 void LookAtTheManOfTheStoppage(He& he, const Numbers& n) {
   if (he.MatchState() != n.running) return;
-  if (n.latest_time < he.Time()) return;
+  if (!(n.latest_time >= he.Time())) return;  // also for a time that is not a number
   const float across = he.Across();
   if (!he.HasAMan()) return;
   he.TakeTheMan();
@@ -21,7 +21,7 @@ void LookAtTheManOfTheStoppage(He& he, const Numbers& n) {
     he.SetBlend(he.HisOwnView());
     return;
   }
-  if (0.f <= he.HisX()) return;
+  if (!(he.HisX() < 0.f)) return;
   he.OpenTheScope();
   he.SetViewKind(he.Asks(n.asked_first) ? 3 : 2);
   he.SetViewMode(2);
