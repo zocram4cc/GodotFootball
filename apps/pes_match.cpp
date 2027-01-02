@@ -83,7 +83,11 @@ namespace {
 
 constexpr uint64_t kKernelFrame = 0x141B55FB0;                           // the caller of kGraphRun, which readies the graph first
 constexpr uint64_t kGraphWorkers = 0x78;                                 // graph: how many workers share the next run (0: the caller does it all)
+#ifdef PES_CHECK  // every call compared: a frame may run both sides of thousands, on a busy PC
+constexpr unsigned kFrameLimit_s = 600;
+#else
 constexpr unsigned kFrameLimit_s = 20;  // a frame takes milliseconds, the first one reads its pages from the disk: one that takes this long loops
+#endif
 constexpr uint64_t kSceneCameraKey = 0x14213A180;  // the first function only a goal's scene reaches: a camera key between two others
 
 constexpr int kNoMatch = 3;  // what --teams and --menu exit with for such a state
