@@ -103,7 +103,7 @@ bool NoCrossComing(Match& match, bool held) {
     if (opponent.player >= kPlayers || opponent.distance2 > kNear2) return true;
     const Vec3 other = match.Position(opponent.player);
     if (std::fabs(other.z) > std::fabs(his.z) || !IsFarther(forward, his.x, other.x, kBehindHim_m)) continue;
-    marked = std::fabs(TurnFromTo(heading, match.Bearing(his, other))) <= kGoalSide_deg;
+    marked = !(std::fabs(TurnFromTo(heading, match.Bearing(his, other))) > kGoalSide_deg);
   }
   if (!marked) return true;
   if (forward * at.x > his.x * forward && std::fabs(his.x - at.x) > kFartherForward_m) return true;

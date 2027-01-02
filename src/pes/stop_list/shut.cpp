@@ -92,9 +92,9 @@ bool CoveredAheadOfTheBall(Match& match) {
   const float box_half = match.ThePitch().box_half_width;
   match.FindPlace();
   const Vec3 place = match.Place();
-  if (!(box_half + kWider_m <= std::fabs(at.z))) {
+  if (box_half + kWider_m > std::fabs(at.z)) {
     if (std::fabs(at.z - ball.z) > kFromBallAcross_m || box_half - kInsideTheBox_m > std::fabs(at.z)) return false;
-    if (!(std::fabs(at.z - place.z) <= kPlaceOff_m) && SignOf(place.z - at.z) == SignOf(0.0f - at.z)) return false;
+    if (std::fabs(at.z - place.z) > kPlaceOff_m && SignOf(place.z - at.z) == SignOf(0.0f - at.z)) return false;
   }
   if (kAlong_m > std::fabs(at.x - ball.x)) return false;
   if (!IsFarther(match.Forward(), ball.x, at.x, 0.0f)) return false;
@@ -128,8 +128,8 @@ bool WaitedBehindAShutWay(Match& match, bool cut_off) {
   const int going = match.ThinkGoing(man), motion = match.DoingNow(man);
   if (going >= kWaiting && motion != kStanding) return false;
   const Vec3 at = match.Position(man), ball = match.Ball();
-  if (!(kBall2 <= Apart2(at, ball))) return false;
-  if (!(match.ThePitch().box_half_width - kInsideTheBox_m <= std::fabs(at.z))) return false;
+  if (kBall2 > Apart2(at, ball)) return false;
+  if (match.ThePitch().box_half_width - kInsideTheBox_m > std::fabs(at.z)) return false;
   if (kAlong_m > std::fabs(at.x - ball.x)) return false;
   if (!IsFarther(match.Forward(), ball.x, at.x, 0.0f)) return false;
   const uint32_t opponent = match.NearestOpponent();

@@ -17,7 +17,7 @@ bool WideOfABallInTheMiddle(Match& match) {
   const float along = std::fabs(at.x);
   float share = 0.0f;
   if (pitch.box_line < along) share = along < pitch.penalty_mark ? (along - pitch.box_line) / (pitch.penalty_mark - pitch.box_line) : 1.0f;
-  return kAcross_m - share * kLess_m <= std::fabs(ball.z - at.z);
+  return !(kAcross_m - share * kLess_m > std::fabs(ball.z - at.z));
 }
 
 // No unless the ball is past the penalty mark and he is past the box line. Over at once when he is on the ball's side of the pitch, inside the ball
@@ -63,7 +63,7 @@ bool PlaceWiderThanTheBall(Match& match) {
   const Vec3 place = match.Place();
   if (SignOf(ball.z) != SignOf(place.z)) return false;
   if (std::fabs(ball.z) > std::fabs(place.z) || std::fabs(at.z) > std::fabs(place.z)) return false;
-  return pitch.goal_area_half_width + kOutsideTheGoalArea_m <= std::fabs(place.z);
+  return !(pitch.goal_area_half_width + kOutsideTheGoalArea_m > std::fabs(place.z));
 }
 
 }  // namespace pes::stop_list

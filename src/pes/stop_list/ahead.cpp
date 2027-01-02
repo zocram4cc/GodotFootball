@@ -75,7 +75,7 @@ bool OutWideWhenTheBallIsReached(Match& match) {
   if (pitch.goal_area_half_width - kInsideTheGoalArea_m > std::fabs(then.z)) return false;
   if (SignOf(ball.z) != SignOf(then.z)) return false;
   if (!IsFarther(forward, ball.x, then.x, kBehind_m)) return false;
-  return kFromTheMiddle_m <= std::fabs(match.Position(man).z);
+  return !(kFromTheMiddle_m > std::fabs(match.Position(man).z));
 }
 
 // Over at once when 0x14068CB80 says so (INF: another has the counter). Else no before 2.2 s of the run or 17 m or more short of the offside line.
@@ -110,13 +110,13 @@ bool AnotherCounterRunnerHasIt(Match& match) {
       match.IsBeyondOffsideLine(kNearTheLine_m))
     return false;
   const float going_to = SignOf(match.Aim(man).z - at.z);
-  if (std::fabs(at.z) <= pitch.box_half_width - kInsideTheBox_m) return false;
+  if (!(std::fabs(at.z) > pitch.box_half_width - kInsideTheBox_m)) return false;
   for (uint32_t rank = 0; rank < kTeamSize; ++rank) {
     const uint32_t mate = match.MateByForwardness(rank);
     if (mate >= kPlayers || mate == man || mate == passer) continue;
     const Vec3 other = match.Position(mate);
     if (SignOf(other.z) != SignOf(at.z) || SignOf(other.z - at.z) != going_to || std::fabs(at.z) > std::fabs(other.z)) continue;
-    if (std::fabs(plan.z) <= std::fabs(match.PlannedPlace(mate % kTeamSize).z)) return match.IsBeyondOffsideLineFor(mate, kMateShort_m);
+    if (!(std::fabs(plan.z) > std::fabs(match.PlannedPlace(mate % kTeamSize).z))) return match.IsBeyondOffsideLineFor(mate, kMateShort_m);
   }
   return false;
 }

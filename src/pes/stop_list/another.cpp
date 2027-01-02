@@ -117,7 +117,7 @@ bool AnotherHasJustPlayedIt(Match& match) {
   const uint32_t man = match.Man();
   const Vec3 at = match.Position(man), ball = match.Ball();
   const float apart2 = Apart2(at, ball);
-  if (kFar2 <= apart2) return true;
+  if (!(kFar2 > apart2)) return true;
   if (kNear2 > apart2) return false;
   if (match.IsBeyondOffsideLine(kShortOfTheLine_m)) return false;
   if (match.TeamFramesUntilAtBall(man) > kFrames) return false;

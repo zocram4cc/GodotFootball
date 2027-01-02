@@ -32,7 +32,7 @@ bool ManOnTheBallLooksElsewhere(Match& match) {
   if (passer >= kPlayers || match.IsAKick(match.DoingNow(passer))) return true;
   if (kTurnedAway_deg > std::fabs(TurnFromTo(match.Facing(passer), from_ball))) return false;
   const float going = match.Bearing(match.Position(passer), match.Aim(passer));
-  return kTurnedAway_deg <= std::fabs(TurnFromTo(going, from_ball));
+  return !(kTurnedAway_deg > std::fabs(TurnFromTo(going, from_ball)));
 }
 
 // No when: more than 3 m short of the offside line; not 14 m ahead of the ball; the line from the ball to him, the way he runs or the next point of
@@ -59,7 +59,7 @@ bool OpponentRunsWithHim(Match& match) {
   if (aside(match.Course(opponent))) return false;
   const float mine = GroundLength(match.Velocity(man));
   const float his = GroundLength(match.Velocity(opponent));
-  if (mine <= his) return true;
+  if (!(mine > his)) return true;
   return std::fabs(mine - his) <= match.PerTick(kAsFast_km_h);
 }
 
@@ -98,7 +98,7 @@ bool StraightBeyondTheBall(Match& match) {
   if (opponent.player >= kPlayers || match.IsMarkedMan()) return false;
   const float nearest2 = match.NearestOfOtherSide().distance2;
   if (std::fabs(at.x - ball.x) > kFarAlong_m && kMarked2 > nearest2) return true;
-  return nearest2 <= kFree2;
+  return !(nearest2 > kFree2);
 }
 
 // No when: nobody has the ball, he is more than 11 m from the man who has it, the ball 32 m or more from the middle of their goal, the line to that
@@ -116,7 +116,7 @@ bool InTheWayToGoal(Match& match) {
   const float goal_x = match.Forward() * pitch.half_length;
   const Vec3 ball = match.Ball();
   const float x = ball.x - goal_x;
-  if (!(ball.z * ball.z + x * x < kShootingRange2)) return false;
+  if (ball.z * ball.z + x * x >= kShootingRange2) return false;
   const Vec3 middle{goal_x, 0.0f, 0.0f};
   const float to_middle = WayTo(match, ball, middle);
   const float heading = match.Heading();

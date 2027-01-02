@@ -34,7 +34,7 @@ bool DribblerSprintsAway(Match& match, bool cut_off) {
   const float speed = Length(match.Velocity(passer));
   if (match.PerTickOf(kSprint_km_h) > speed) return false;
   if (kOffTheWay_deg > std::fabs(TurnFromTo(going, match.Heading()))) return false;
-  return kAlong_m <= std::fabs(at.x - match.Ball().x);
+  return !(kAlong_m > std::fabs(at.x - match.Ball().x));
 }
 
 // No unless a ball to him would be cut off, 3 s into the run, he lies within 45° of the team's way as seen from the ball, runs and makes for a point
@@ -58,7 +58,7 @@ bool WaitedTooLongShutOff(Match& match, bool cut_off) {
   const uint32_t passer = match.SidesManOnTheBall(match.Side());
   if (passer >= kPlayers) return true;
   const float to_him = match.BearingBetween(passer, man);
-  return kTurnedAway_deg <= std::fabs(TurnFromTo(match.Facing(passer), to_him));
+  return !(kTurnedAway_deg > std::fabs(TurnFromTo(match.Facing(passer), to_him)));
 }
 
 // Never over on a PES pitch. PES asks which area the ball is in and a state of his side (no unless the state is 1 or the area 0), waits 2.5 s of the
@@ -68,7 +68,7 @@ bool TooFarFromTheBall(Match& match) {
   const bool first_area = match.IsInTheFirstArea(match.Ball());
   if (match.SideState() != kStateOne && !first_area) return false;
   if (uint32_t(match.RunAge()) < Frames(match, kRunAge_s)) return false;
-  return kFar <= std::sqrt(Apart2(match.Position(match.Man()), match.Ball()));
+  return !(kFar > std::sqrt(Apart2(match.Position(match.Man()), match.Ball())));
 }
 
 // No unless the ball is past a line 5 m short of the box line and his motion takes him as wide as 3 to 6 m inside the box's width or wider (3 m at
@@ -85,7 +85,7 @@ bool RunningWideOfTheBox(Match& match) {
   const uint32_t man = match.Man();
   const Vec3 aim = match.Aim(man);
   if (pitch.box_half_width - (share * kMoreInside_m + kInside_m) > std::fabs(aim.z)) return false;
-  return kAcross_m <= std::fabs(ball.z - match.Position(man).z);
+  return !(kAcross_m > std::fabs(ball.z - match.Position(man).z));
 }
 
 // Over when: his side plays that tactic, its man on the ball faces 90° or more away from him, and he is from 24 to 32 m from the ball.
@@ -100,7 +100,7 @@ bool TikiTakaCallsHimBack(Match& match) {
   const Vec3 his = match.Position(passer);
   const float facing = match.Facing(passer);
   if (kTurnedAway_deg > std::fabs(TurnFromTo(facing, match.Bearing(his, at)))) return false;
-  return kNear2 <= apart2;
+  return !(kNear2 > apart2);
 }
 
 // No before 1 s of the run; no when 0x140A50250 counts above 0 and 0x140A64030 says yes; no unless he is on a second-line run. Over when he is more

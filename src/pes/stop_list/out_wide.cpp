@@ -21,7 +21,7 @@ bool NextToTheBallOutWide(Match& match) {
   const Vec3 at = match.Position(match.Man());
   if (std::fabs(at.x - ball.x) > kBesideAlong_m || std::fabs(at.z - ball.z) > kBesideAcross_m) return false;
   if (pitch.goal_area_half_width > std::fabs(at.z)) return false;
-  return pitch.penalty_mark + kPastTheMark_m <= at.x * forward;
+  return !(pitch.penalty_mark + kPastTheMark_m > at.x * forward);
 }
 
 // No unless the ball and he are both in PES's crossing area and within 12 m of each other, the ball is past the box line and he is no more than 3 m
@@ -59,7 +59,7 @@ bool AnotherIsTheNearerChoice(Match& match) {
   for (uint32_t mate = first; mate < first + kTeamSize; ++mate) {
     if (!match.IsOnThePitch(mate) || mate == man || mate == passer) continue;
     if (std::fabs(TurnFromTo(facing, match.BearingBetween(passer, mate))) > kInView_deg) continue;
-    if (kMateNear2 >= match.DistanceSquared(passer, mate)) return true;
+    if (!(match.DistanceSquared(passer, mate) > kMateNear2)) return true;
   }
   return false;
 }

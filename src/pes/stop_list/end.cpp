@@ -55,7 +55,7 @@ bool NoAngleToBeFound(Match& match) {
   if (uint32_t(match.RunAge()) < Frames(match, kRunAge_s)) return false;
   const float forward = match.Forward();
   const Vec3 ball = match.Ball(), at = match.Position(man);
-  if (!(forward * ball.x <= forward * at.x)) return false;
+  if (forward * ball.x > forward * at.x) return false;
   match.FindPlace();
   const float to_place = WayTo(match, ball, match.AdjustedPlace());
   if (match.IsInTheBallsArcs(to_place)) return false;
@@ -116,7 +116,7 @@ bool TeamMateStandsBetween(Match& match) {
     Vec3 second;
     if (!again || !CrossesTheBallsLine(match, man, again, second)) continue;
     if (SignOf(crossing.z - ball.z) != SignOf(second.z - ball.z) || std::fabs(crossing.z - second.z) > kAcross_m) continue;
-    if (Apart2(other, second) <= his2) return true;
+    if (!(Apart2(other, second) > his2)) return true;
   }
   return false;
 }
@@ -129,7 +129,7 @@ bool InTheBallsChannel(Match& match) {
   const Pitch pitch = match.ThePitch();
   const float forward = match.Forward();
   if (pitch.penalty_mark > forward * ball.x) return false;
-  if (!(std::fabs(ball.z) <= pitch.box_half_width) || pitch.goal_area_half_width > std::fabs(ball.z)) return false;
+  if (std::fabs(ball.z) > pitch.box_half_width || pitch.goal_area_half_width > std::fabs(ball.z)) return false;
   const uint32_t man = match.Man();
   const uint32_t ticks = Frames(match, kSoon_s);
   const Vec3 at = match.Position(man), move = match.MovePerTick(man);
@@ -152,7 +152,7 @@ bool PlaceAcrossTheGoal(Match& match) {
   const Vec3 place = match.Place();
   if (SignOf(place.z) == SignOf(ball.z)) return false;
   if (pitch.goal_area_half_width > std::fabs(place.z)) return false;
-  return kAcross_m <= std::fabs(ball.z - place.z);
+  return !(kAcross_m > std::fabs(ball.z - place.z));
 }
 
 // No unless the place found for him is no more than 2 m inside the box's width or wider, and he can be at the ball within 20 frames. Decided by the
@@ -163,7 +163,7 @@ bool OverlapTakesTheRoom(Match& match) {
   match.FindPlace();
   const Vec3 place = match.Place();
   const Pitch pitch = match.ThePitch();
-  if (!(pitch.box_half_width - kInsideTheBox_m <= std::fabs(place.z))) return false;
+  if (pitch.box_half_width - kInsideTheBox_m > std::fabs(place.z)) return false;
   const uint32_t man = match.Man();
   if (man < kPlayers && match.TeamSoonest(man) > kFrames) return false;
   const float forward = match.Forward();
