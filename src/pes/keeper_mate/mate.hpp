@@ -98,7 +98,7 @@ bool IsWhereTheTacticWantsHim(He& he, const LongNumbers& n, uint32_t mate) {
 template <class He>
 bool IsNotWingToWing(He& he, uint32_t mate) {
   const float mine = he.Place().z, his = he.Where(mate).z;
-  if (std::fabs(mine) <= he.Wide() || std::fabs(his) <= he.Wide()) return true;
+  if (!(std::fabs(mine) > he.Wide()) || !(std::fabs(his) > he.Wide())) return true;
   return SideOfTheField(mine) == SideOfTheField(his);
 }
 
@@ -106,8 +106,8 @@ bool IsNotWingToWing(He& he, uint32_t mate) {
 template <class He>
 bool IsOpenFromOutWide(He& he, const LongNumbers& n, uint32_t mate) {
   const float mine = he.Place().z, his = he.Where(mate).z;
-  if (std::fabs(mine) <= he.Wide() + n.wide_slack) return true;
-  if (he.Wide() <= std::fabs(his)) return SideOfTheField(his) == SideOfTheField(mine);
+  if (!(std::fabs(mine) > he.Wide() + n.wide_slack)) return true;
+  if (!(he.Wide() > std::fabs(his))) return SideOfTheField(his) == SideOfTheField(mine);
   return he.Forward() * he.Where(mate).x > 0.f;
 }
 
@@ -148,8 +148,10 @@ uint32_t LongPassMate(He& he, const LongNumbers& n, bool urgent) {
       best = mate;
       continue;
     }
-    // PES asks here whether he is more than 10 m higher, which after the 5 m above he never is.
-    if (!(n.level > std::fabs(higher))) continue;
+    // PES asks both for their places again, and whether he is more than 10 m higher, which after the 5 m above he never is.
+    const float his_again = he.HowFarUp(mate, forward);
+    const float apart = his_again - he.HowFarUp(best, forward);
+    if (!(n.level > std::fabs(apart))) continue;
     const int his = he.Attribute(best, n.attribute);
     if (he.Attribute(mate, n.attribute) - his > n.attribute_better) best = mate;
   }

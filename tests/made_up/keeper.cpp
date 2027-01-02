@@ -181,3 +181,6 @@ MADE_UP(14211E650) {
 
 // The other kind of long ball: PES judges the run of the man it is for.
 MADE_UP(1421240B0) { c.Call(c.Int(0, 21), c.Arg(2), 1, c.Arg(4)); }
+
+// The long pass of the keeper: between two mates who may both get it, PES asks their places a second time.
+MADE_UP(142132020) { c.Call(c.Arg(1), c.Int(0, 1), c.Arg(3)); }
