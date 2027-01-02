@@ -20,7 +20,7 @@ bool IsHeTheOne(He& he, const Numbers& n, int man) {
 template <typename He>
 void FollowTheMan(He& he, const Numbers& n, int team, int man) {
   he.TakeHisPoint(man);
-  if (0.f > he.PointHeight()) {
+  if (!(he.PointHeight() >= 0.f)) {  // here and below: a height that is not a number counts as under the ground, as in PES
     if (!he.Changed() && man != he.Own()) he.Drop();
     return;
   }
@@ -37,7 +37,7 @@ void FollowTheMan(He& he, const Numbers& n, int team, int man) {
   const int left = ticks - he.TicksOfMan(man);
   he.KeepTheTime(left >= 0 ? left : 0);
   he.KeepThePoint();
-  if (0.f > he.SecondPointHeight(he.HisPoint())) {
+  if (!(he.SecondPointHeight(he.HisPoint()) >= 0.f)) {
     he.KeepTheSecondTime(-1);
     return;
   }
