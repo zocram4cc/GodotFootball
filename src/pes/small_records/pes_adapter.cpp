@@ -50,8 +50,8 @@ void ClearMove(Step& step) {
 // A move of a kind, with the value kept at a place.
 void MoveOf(PesState& s, int what) {
   auto& step = At<Step>(s.gpr[RCX]);
-  const float value = At<float>(s.gpr[RDX]);
   ClearMove(step);
+  const float value = At<float>(s.gpr[RDX]);  // after the clearing, as PES has it, should it lie in the step
   step.what = what, step.value = value;
 }
 void MoveFourOrFive(PesState& s) { MoveOf(s, uint8_t(s.gpr[R8]) != 0 ? 5 : 4); }
@@ -113,7 +113,8 @@ void SpeedClassOfClipAt(PesState& s) {
     return;
   }
   const float speed = ClipAt(clips, uint8_t(s.gpr[RDX])).speed;
-  s.gpr[RAX] = speed > kRuns ? 4 : speed > kJogs ? 3 : speed > kWalks ? 2 : speed > kStands ? 1 : 0;
+  // The negations: a speed that is no number is the fastest to PES.
+  s.gpr[RAX] = !(speed <= kRuns) ? 4 : !(speed <= kJogs) ? 3 : speed > kWalks ? 2 : speed > kStands ? 1 : 0;
 }
 // (the clips, the order he carries out)
 void SetKindOfClip(PesState& s) {
