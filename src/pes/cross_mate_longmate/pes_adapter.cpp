@@ -8,7 +8,7 @@
 #include "cross_mate.hpp"
 
 #define PES_FUNCTIONS(X) X(140A92D40) X(140481B00) X(14063C560) X(140698CC0) X(140698D10) X(142118D20) X(142118C90) X(1421085B0) X(141587AA0) \
-  X(14063D1C0) X(1421B7D40) X(14063E9F0) X(14063D8A0) X(142123290)
+  X(14063D1C0) X(1421B7D40) X(14063E9F0) X(14063D8A0) X(142123290) X(140A489F0) X(1406996F0) X(140699820) X(1406997A0) X(140699710)
 #define DECLARE(va) void pes_fn_##va(PesState& s);
 PES_FUNCTIONS(DECLARE)
 #undef DECLARE
@@ -20,7 +20,6 @@ using pes::At;
 using pes::Call;
 using pes::CallFromPesFrame;
 using pes::cross_mate::Numbers;
-using pes::cross_mate::SeesTheGoal;
 
 enum { RAX = 0, RCX = 1, RDX = 2, RSP = 4 };
 constexpr uint64_t kFrameMay = 0x318, kFrameMan = 0x48;  // PES's stack below its caller's: what it calls runs there
@@ -41,7 +40,7 @@ struct Lane {
 class Receiver : Man {
  public:
   Receiver(PesState& s, const Thought& t, uint32_t man)
-      : Man(s, t), man_(man), side_(uint32_t(SideOf(Me()))), team_(Team(int(side_))), at_(PlaceIn(man, 0)) {}
+      : Man(s, t, NoTickRate{}), man_(man), side_(uint32_t(SideOf(Me()))), team_(Team(int(side_))), at_(PlaceFrom(HisMotion(), 0)) {}
 
   bool CanBeGotTo() { return Call<int32_t>(s_, pes_fn_142118D20, view_ + kViewPasses, Nth(man_)) == kCanGetIt; }
   float DegreesFromTheWayOfTheAttack() {
@@ -57,13 +56,20 @@ class Receiver : Man {
   float SquaredFromTheBall() const { return Squared(senses_.ball.x - at_.x, senses_.ball.z - at_.z); }
   float PassDifficulty() { return At<PassTo>(Call<uint64_t>(s_, pes_fn_142118C90, view_ + kViewPasses, Nth(man_))).difficulty; }
   float DegreesFromWhereTheCarrierFaces() { return Call<float>(s_, pes_fn_140481B00, AddressOf(senses_.facing), bearing_); }
-  SeesTheGoal GoalHeSees() {
+  // PES's goal view of him from where he is, which its four questions then read.
+  void LookAtTheGoal() {
+    constexpr uint64_t kViewOwnGoal = 0x10C;  // INF
     const uint32_t other = side_ < 2 ? side_ ^ 1 : 0;
     const uint64_t record = analysis_ + kAnalysisNearest + (man_ < kPlayers ? man_ * kNearestOfOneMan : 0);
     opponent_ = &At<Nearest>(record + (other < 2 ? other * kNearestOfOneSide : 0));
-    const Goal goal = GoalSeenBy(man_, 0);
-    return {goal.distance, (goal.flags & 1) != 0, goal.sector, goal.depth};
+    Call(s_, pes_fn_140698CC0, AddressOf(seen_));
+    Call(s_, pes_fn_14063C560, AddressOf(player_), teams_, man_);
+    Call(s_, pes_fn_140698D10, AddressOf(seen_), teams_, AddressOf(player_), AddressOf(at_), view_ + kViewOwnGoal, 0);
   }
+  bool IsAtTheGoal() { return Call<bool>(s_, pes_fn_1406996F0, AddressOf(seen_)); }
+  bool IsCloseToTheGoal() { return Call<bool>(s_, pes_fn_140699820, AddressOf(seen_)); }
+  bool IsInRangeOfTheGoal() { return Call<bool>(s_, pes_fn_1406997A0, AddressOf(seen_)); }
+  bool IsInFrontOfTheGoal() { return Call<bool>(s_, pes_fn_140699710, AddressOf(seen_)); }
   bool IsTheNearestOpponentFartherThan(float squared) const { return opponent_->player < kPlayers && opponent_->squared_distance > squared; }
   bool IsTheLaneToTheGoalFreeFor(const Numbers& n) {
     Found found;
@@ -73,6 +79,7 @@ class Receiver : Man {
     const float half = FieldAt(kFieldHalfLength);
     const Vec3 goal{int8_t(int32_t(he_.forward)) == 1 ? half : -half, 0, 0};
     const Vec3 from = at_;
+    ticks_s_ = Call<float>(s_, pes_fn_141E532D0);
     const uint32_t ticks = TicksIn(n.lane_ahead_s);
     Call(s_, pes_fn_14063D1C0, AddressOf(found), teams_, Me(), side_, AddressOf(from), AddressOf(goal), n.lane_length_m, n.lane_width_m,
          uint8_t{0}, ticks, uint8_t{0}, uint32_t(0xFFFFFFFF));
@@ -83,16 +90,37 @@ class Receiver : Man {
   }
 
  private:
+  // PES asks for the motion of the man on the ball first and for this man's thought after his motion, and reads neither.
+  uint64_t HisMotion() {
+    Motion(Me());
+    const uint64_t motion = Motion(man_);
+    Call(s_, pes_fn_140A489F0, Main(), man_);
+    return motion;
+  }
+
   const uint32_t man_, side_;
   const uint64_t team_;
   const Vec3 at_;
   float bearing_ = 0;
   const Nearest* opponent_ = nullptr;
+  struct alignas(16) {
+    uint8_t bytes[0x60];
+  } player_;
+  struct alignas(16) {
+    uint8_t unknown_000[0x16C];
+    Goal goal;
+  } seen_;
 };
 
 class CrossersMates : Man {
  public:
-  CrossersMates(PesState& s, uint64_t thought, uint8_t flag) : Man(s, At<Thought>(thought)), thought_(thought), flag_(flag) {}
+  // PES looks up the man on the ball and the two teams at the start, and reads nothing of them.
+  CrossersMates(PesState& s, uint64_t thought, uint8_t flag) : Man(s, At<Thought>(thought), NoTickRate{}), thought_(thought), flag_(flag) {
+    const int side = SideOf(Me());
+    Motion(Me());
+    Team(side);
+    Team(side ^ 1);
+  }
   uint32_t MateAt(int nth) const { return Mate(nth); }
   bool IsTheCarrier(uint32_t man) const { return man == Me(); }
   // PES passes a flag on that 0x142123290 never reads.

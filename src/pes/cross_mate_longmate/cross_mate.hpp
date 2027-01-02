@@ -9,18 +9,6 @@ namespace pes::cross_mate {
 
 inline constexpr uint32_t kNoMate = 0xFF;
 
-// What PES's goal view says of a man: how he sees the goal from where he is. The sector (0 in front) and the depth (0 nearest) are PES's.
-struct SeesTheGoal {
-  float distance;  // negative: no view at all
-  bool at_it;      // PES's flag for a man right at the goal
-  int sector, depth;
-
-  bool IsAtIt() const { return distance >= 0 && at_it; }
-  bool IsInFrontOfIt() const { return distance >= 0 && (at_it || (depth < 3 && sector < 3 && sector == 0)); }
-  bool IsCloseToIt() const { return distance >= 0 && (at_it || (depth < 3 && sector < 3 && depth <= 0)); }
-  bool IsInRangeOfIt() const { return distance >= 0 && (at_it || (depth < 3 && sector < 3 && depth <= 1)); }
-};
-
 // A man may get a cross, when PES's passes say he can be got to, and
 //   the ball does not have to go to him within 60 degrees of the way his team attacks (a cross goes across or back),
 //   he is at least 10 m from the ball, the pass is not too hard, and the man on the ball is not turned more than 135 degrees from him;
@@ -33,10 +21,10 @@ bool MayGetACross(Him& he, const Numbers& n) {
   if (n.ball_farther_m * n.ball_farther_m > he.SquaredFromTheBall()) return false;
   if (he.PassDifficulty() > n.pass_difficulty) return false;
   if (he.DegreesFromWhereTheCarrierFaces() > n.turned_deg) return false;
-  const SeesTheGoal goal = he.GoalHeSees();
-  if (goal.IsAtIt()) return true;
-  if (goal.IsCloseToIt() && goal.IsInFrontOfIt()) return true;
-  if (!goal.IsInRangeOfIt() || !goal.IsInFrontOfIt()) return false;
+  he.LookAtTheGoal();
+  if (he.IsAtTheGoal()) return true;
+  if (he.IsCloseToTheGoal() && he.IsInFrontOfTheGoal()) return true;
+  if (!he.IsInRangeOfTheGoal() || !he.IsInFrontOfTheGoal()) return false;
   if (!he.IsTheNearestOpponentFartherThan(n.opponent_farther_m * n.opponent_farther_m)) return false;
   return he.IsTheLaneToTheGoalFreeFor(n);
 }
@@ -48,7 +36,11 @@ uint32_t ManForTheCross(Team& team) {
   for (int nth = 0; nth < 11; ++nth) {
     const uint32_t man = team.MateAt(nth);
     if (man >= 22 || team.IsTheCarrier(man) || !team.MayGetACross(man)) continue;
-    if (best >= 22 || team.Height(best) < team.Height(man)) best = man;
+    if (best < 22) {
+      const auto so_far = team.Height(best);  // PES asks for the best one's first
+      if (!(so_far < team.Height(man))) continue;
+    }
+    best = man;
   }
   return best;
 }
