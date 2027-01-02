@@ -3,14 +3,10 @@
 
 #include <algorithm>
 
+#include "../bands.hpp"
+
 namespace pes::foul {
 namespace {
-
-// 0 up to `from`, 1 from `to` on, a straight line between.
-float Share(float value, float from, float to) {
-  if (!(from < value)) return 0;
-  return value < to ? (value - from) / (to - from) : 1;
-}
 
 constexpr float kAnglePoints = 40, kLungeAnglePoints = 20, kHardJostleAnglePoints = 2;
 constexpr float kFromTheSide = 40, kFromBehind = 180, kSlideFromBehind = 160, kShoulderFrom = 150;
@@ -34,8 +30,8 @@ constexpr int kWarningCounts = 3;  // a third of the warned foul's points
 // A slide from behind counts as one from the side if he runs the victim's way and not at him.
 float SlideAngle(float from_behind, const SlideWay& way) {
   if (from_behind <= kSlideTurnsTo) return from_behind;
-  const float past_him = Share(way.off_the_victim, kOffTheVictim, kFarOffTheVictim);
-  const float same_run = way.off_his_run <= kSameRun ? 1 : way.off_his_run < kOtherRun ? (way.off_his_run - kOtherRun) / (kSameRun - kOtherRun) : 0;
+  const float past_him = Rise(way.off_the_victim, {kOffTheVictim, kFarOffTheVictim});
+  const float same_run = Fall(way.off_his_run, {kSameRun, kOtherRun});
   return from_behind + same_run * past_him * kPercent * (kSlideTurnsTo - from_behind) / kPercent;
 }
 
@@ -45,13 +41,13 @@ uint8_t AnglePoints(const Approach& a, const SlideWay& slide) {
   const bool lunge = a.is_tackle && a.tackle == Tackle::kLunge, shoulder = a.is_tackle && a.tackle == Tackle::kShoulder;
   float most = kAnglePoints, share;
   if (a.challenge == Challenge::kSlide) {
-    share = Share(SlideAngle(a.from_behind, slide), kFromTheSide, kSlideFromBehind);
+    share = Rise(SlideAngle(a.from_behind, slide), {kFromTheSide, kSlideFromBehind});
   } else if (a.challenge == Challenge::kJostle) {
     if (a.jostles_hard) most = kHardJostleAnglePoints;
-    share = a.jostles_hard ? Share(a.from_behind, kFromTheSide, kFromBehind) : 0;
+    share = a.jostles_hard ? Rise(a.from_behind, {kFromTheSide, kFromBehind}) : 0;
   } else {
     if (lunge) most = kLungeAnglePoints;
-    share = Share(a.from_behind, shoulder ? kShoulderFrom : kFromTheSide, kFromBehind);
+    share = Rise(a.from_behind, {shoulder ? kShoulderFrom : kFromTheSide, kFromBehind});
   }
   if (a.victim != Victim::kFalls) {
     if (a.victim != Victim::kStaggers || lunge) most *= kUnhurt;
@@ -61,7 +57,7 @@ uint8_t AnglePoints(const Approach& a, const SlideWay& slide) {
 }
 
 uint8_t SpeedPoints(float closing_kmh, bool victim_falls, bool jostle) {
-  uint8_t points = uint8_t(Share(closing_kmh, kSlow_kmh, kFast_kmh) * kSpeedPoints);
+  uint8_t points = uint8_t(Rise(closing_kmh, {kSlow_kmh, kFast_kmh}) * kSpeedPoints);
   if (victim_falls) points = std::max(points, kFallAtLeast);
   return jostle ? points / kJostleSlower : points;
 }
@@ -82,12 +78,12 @@ uint8_t ActionPoints(const Action& a) {
 }
 
 uint8_t MissedBallPoints(float off_the_ball, float off_the_man, bool victim_falls) {
-  uint8_t points = uint8_t(Share(off_the_ball, kPastTheBall, kFarPastTheBall) * kMissedPoints);
-  if (!points) points = uint8_t(Share(off_the_man, kPastTheMan, kFarPastTheMan) * kMissedPoints);
+  uint8_t points = uint8_t(Rise(off_the_ball, {kPastTheBall, kFarPastTheBall}) * kMissedPoints);
+  if (!points) points = uint8_t(Rise(off_the_man, {kPastTheMan, kFarPastTheMan}) * kMissedPoints);
   return victim_falls ? points : points / 2;
 }
 
-uint8_t WithFarBall(uint8_t points, float from_ball_m) { return uint8_t(Share(from_ball_m, kBallNear_m, kBallFar_m) * kFarBallPoints + float(points)); }
+uint8_t WithFarBall(uint8_t points, float from_ball_m) { return uint8_t(Rise(from_ball_m, {kBallNear_m, kBallFar_m}) * kFarBallPoints + float(points)); }
 
 Level LevelOf(uint8_t points, bool in_the_box) {
   const int from = in_the_box ? kFoulInTheBoxFrom : kFoulFrom;
