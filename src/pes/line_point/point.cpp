@@ -33,14 +33,14 @@ void PointOnTheLine(Match& match, Vec3& out, uint32_t man) {
     case kDrawnIn: {
       const float half = match.GoalAreaHalfWidth();
       const float across = std::abs(ahead.z);
-      if (!(half <= across)) {
+      if (half > across) {  // a place that is no number goes on, as PES
         out.z = ahead.z;
         break;
       }
       const float held = across < half ? across : half;
       const float far = held + kNumbers.wide_of_goal_area_m;
       float share = 0.0f;
-      if (half < across) share = across < far ? (across - half) / (far - half) : 1.0f;
+      if (!(half >= across)) share = !(across >= far) ? (across - half) / (far - half) : 1.0f;
       const float sign = 0.0f > ahead.z ? -1.0f : 1.0f;
       out.z = (sign * held) * (share * 100.0f) / 100.0f + 0.0f;
       break;

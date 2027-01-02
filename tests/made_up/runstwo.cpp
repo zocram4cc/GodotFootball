@@ -497,6 +497,18 @@ MADE_UP_AT(14059A790, 14059A790) {
   c.CallAsGiven();
 }
 
+// (out, the match's AI, man): the point on the line with his motion no number, and every lane asked of him.
+MADE_UP_AT(14059B180, 14059B180) {
+  const uint32_t man = uint32_t(c.Arg(3));
+  if (man > 21) return;
+  const uint64_t team = c.Team(int(man / 11));
+  if (!team) return;
+  c.Poke(team + 0xA2A0 + 4 * (man % 11), int32_t{30});
+  c.Poke(team + 0x290 + 0x40 * (man % 11), int32_t(c.Int(0, 5)));
+  c.Poke(team + 0x2A4 + 0x40 * (man % 11), c.One<float>({1.0f, -1.0f}));
+  NoNumberCase(c);
+}
+
 // (the teams, a man, his team's record or 0): the number his chance is held against is none: PES answers yes.
 MADE_UP_AT(140A54220, 140A54220) {
   const uint32_t man = uint32_t(c.Arg(2));
