@@ -102,7 +102,10 @@ float EffortOfShot(const Kick& kick) {
   const auto& e = n.effort;
   float gauge = Rise(kick.gauge, e.gauge);
   const float height = Sine(Rise(kick.elevation_exact, e.shot_elevation) * kQuarterTurn);
-  if (kick.is_aimed_by_user) gauge = std::max(gauge, Rise(kick.target_height, {kBallRadius, kick.goal_height * e.aimed_height_of_goal}));
+  if (kick.is_aimed_by_user) {
+    const float high = Rise(kick.target_height, {kBallRadius, kick.goal_height * e.aimed_height_of_goal});
+    gauge = gauge > high ? gauge : high;  // a NaN height is taken, as by PES's maxss
+  }
   if (kick.style == Style::kChipShot) return 1 - Sine(Clamped(gauge * kQuarterTurn, 0, kQuarterTurn) * e.chip_turn);
   if (kick.style == Style::kControlledShot) return 1 - gauge * e.controlled_by_gauge - height * e.controlled_by_height;
   return 1 - gauge * e.by_gauge - height * e.by_height;
@@ -118,7 +121,10 @@ float EffortOfPass(const Kick& kick) {
   const auto& pass = PassOf(kick.style);
   const float farther = kick.skill * e.speed_by_skill;
   float tried = Rise(kick.speed, {farther + pass.speed.from, farther + pass.speed.to});
-  if (kick.chosen.height_band == 0) tried = std::max(tried, Rise(kick.elevation_exact, e.pass_elevation));
+  if (kick.chosen.height_band == 0) {
+    const float high = Rise(kick.elevation_exact, e.pass_elevation);
+    tried = tried > high ? tried : high;
+  }
   return 1 - tried * (Clamped(1 - kick.skill * e.loss_less_for_skill, 0, 1) * pass.loss);
 }
 
