@@ -51,7 +51,7 @@ class Run {
   bool HasRoom(uint32_t man, float heading, float cone_deg, float within_m) {
     return Ask<bool>(pes_fn_140A4E720, teams_, man, heading, cone_deg, within_m, uint8_t(0), uint8_t(1), 0.0f);
   }
-  static bool Active(uint64_t state, uint32_t man) { return At<uint8_t>(state + man + 0x1748) != 0; }
+  static bool Active(uint64_t state, uint32_t man) { return (uint32_t(man) <= 21 && At<uint8_t>(state + man + 0x1748) != 0); }
   // Opponent k of `team`, when he is on the pitch and his kind is not 0
   bool Opponent(uint64_t state, uint32_t team, uint32_t k, uint32_t& man) {
     man = (team < 2 ? team ^ 1 : 0) * kTeamSize + k;

@@ -42,7 +42,7 @@ class Ask final : public picture_of::Asks {
     CallFromPesFrame(s_, pes_fn_140A81BB0, picture_, CallFromPesFrame<uint64_t>(s_, pes_fn_140A57720, ball_));
   }
   bool TeamStartsFlagged(int team) override { return At<uint8_t>(Team(team) + kTeamByte140) > 0; }
-  bool IsOnThePitch(int man) override { return At<uint8_t>(match_ + kMatchOnPitch + man) != 0; }
+  bool IsOnThePitch(int man) override { return (uint32_t(man) <= 21 && At<uint8_t>(match_ + kMatchOnPitch + man) != 0); }
   void TakeAbsent(int man) override { CallFromPesFrame(s_, pes_fn_140A81C40, picture_, man, 255); }
   void TakeMan(int team, int number) override {
     const int man = team * 11 + number;

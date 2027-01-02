@@ -102,7 +102,7 @@ class PesMatch final : public pes::go_for_ball::Match {
   float BallObjectHeight() override { return At<float>(ball_ + 4); }
   float Reach(uint32_t man) override { return Ask<float>(pes_fn_14044E0D0, analysis_, man); }
   int32_t RankedMan(int side, uint32_t nth) override { return At<int32_t>(analysis_ + kAnalysisRanking + (side * 11 + nth) * 8); }
-  bool OnPitch(uint32_t man) override { return At<uint8_t>(match_ + kMatchOnPitch + man) != 0; }
+  bool OnPitch(uint32_t man) override { return (uint32_t(man) <= 21 && At<uint8_t>(match_ + kMatchOnPitch + man) != 0); }
   bool Masked(int side, int which, uint32_t man) override {
     const uint32_t mask = At<uint32_t>(analysis_ + kAnalysisMasks + (side * 4 + which) * 4);
     return mask != 0 && (mask >> (man & 31) & 1);

@@ -90,7 +90,7 @@ struct Shape {
   float OfTuning(uint64_t offset) const { return At<float>(tuning + offset); }  // basePosition.o
   bool SwitchedOn(uint64_t offset) const { return At<uint8_t>(tuning + offset) != 0; }
   int Player(int place) const { return side * kTeamSize + place; }
-  bool IsOnThePitch(int place) const { return At<uint8_t>(match + kMatchOnPitch + Player(place)) != 0; }
+  bool IsOnThePitch(int place) const { return (uint32_t(Player(place)) <= 21 && At<uint8_t>(match + kMatchOnPitch + Player(place)) != 0); }
   bool InPlay() const { return At<int32_t>(match + kMatchPlay) == kInPlay; }
   int AttackLevel() const { return At<int32_t>(team + kTeamAttackLevel); }
   int ComLevel() const {

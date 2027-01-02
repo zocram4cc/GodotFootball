@@ -83,7 +83,7 @@ class PesMatch final : public pes::run_searches::Match {
 
   const Vec3& Place(uint32_t man) override { return At<Vec3>(Motion(man) + kMotionPosition); }
   float Facing(uint32_t man) override { return At<float>(Motion(man) + kMotionFacing); }
-  bool OnPitch(uint32_t man) override { return At<uint8_t>(At<uint64_t>(Main() + pes::carrier::kMainMatch) + kMatchOnPitch + man) != 0; }
+  bool OnPitch(uint32_t man) override { return (uint32_t(man) <= 21 && At<uint8_t>(At<uint64_t>(Main() + pes::carrier::kMainMatch) + kMatchOnPitch + man) != 0); }
   uint8_t Depth247BE(uint32_t man) override { return At<uint8_t>(analysis_ + kAnalysisDepth + man); }
   bool InTheWayToGoal(uint32_t man) override { return Ask<bool>(pes_fn_1405A4830, teams_, man, 0, uint8_t(1)); }
   const Vec3& PointOf76240(uint32_t man) override { return At<Vec3>(Ask<uint64_t>(pes_fn_140A76240, Motion(man))); }

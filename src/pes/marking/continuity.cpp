@@ -46,7 +46,7 @@ void GiveBackOrHandOn(PesState& s, Marking& marking, const Side& side, uint64_t 
   const auto frames = [&](float seconds) {
     return uint32_t(int64_t(pes::CallFromPesFrame<float>(s, pes_fn_141E532D0) * seconds + 0.5f));
   };
-  const auto is_on = [&](uint32_t man) { return At<uint8_t>(match + kMatchOnThePitch + man) != 0; };
+  const auto is_on = [&](uint32_t man) { return (uint32_t(man) <= 21 && At<uint8_t>(match + kMatchOnThePitch + man) != 0); };
 
   // The man at their ball; a pass or a shot of theirs names who played it.
   const uint32_t their_man = At<uint32_t>(call_team(opponents) + kTeamGoesForTheBall);

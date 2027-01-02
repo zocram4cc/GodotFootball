@@ -30,7 +30,7 @@ void Count(PesState& s, int32_t player, uint64_t event, uint64_t tally) {
   const uint64_t team = pes::CallFromPesFrame<uint64_t>(s, pes_fn_140A48A30, Main(), side);
   for (int man = 0; man < kTeamSize; ++man) {
     const int which = side * kTeamSize + man;
-    if (At<uint8_t>(match + kMatchOnPitch + which) && At<int32_t>(team + kTeamStates + 4 * man) == kState) return;
+    if ((uint32_t(which) <= 21 && At<uint8_t>(match + kMatchOnPitch + which)) && At<int32_t>(team + kTeamStates + 4 * man) == kState) return;
   }
   ++At<int32_t>(tally + kTally);
 }

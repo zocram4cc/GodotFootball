@@ -80,7 +80,7 @@ class PesMatch : public Match {
 
   bool SwitchedOn(int which) override { return Ask<bool>(pes_fn_140CA1A50, which); }
   int PlayingRules() override { return At<int32_t>(At<uint64_t>(Main() + kMainRules) + kPlayingRulesAt); }
-  bool OnThePitch(uint32_t man) override { return At<uint8_t>(At<uint64_t>(Main() + kMainRules) + kOnPitch + man) != 0; }
+  bool OnThePitch(uint32_t man) override { return (uint32_t(man) <= 21 && At<uint8_t>(At<uint64_t>(Main() + kMainRules) + kOnPitch + man) != 0); }
   const Pitch& ThePitch() override { return At<Pitch>(At<uint64_t>(Main() + kMainPitch)); }
   float FramesPerSecond() override { return Ask<float>(pes_fn_141E532D0); }
   float Speed(float kmh) override { return Ask<float>(pes_fn_1404C8DC0, kmh); }

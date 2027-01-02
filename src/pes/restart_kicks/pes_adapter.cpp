@@ -113,7 +113,7 @@ class Taker {
   uint32_t TicksPerSecond() { return Ask<uint32_t>(pes_fn_141E532E0); }
   float TicksPerSecondF() { return Ask<float>(pes_fn_141E532D0); }
   uint32_t Mate(int k) const { return uint32_t(he_.side * kTeamSize + k); }
-  bool IsOnThePitch(uint32_t man) const { return At<uint8_t>(match_ + kMatchOnPitch + man) != 0; }
+  bool IsOnThePitch(uint32_t man) const { return (uint32_t(man) <= 21 && At<uint8_t>(match_ + kMatchOnPitch + man) != 0); }
   bool CanReach(uint32_t number_in_the_team) { return Ask<uint32_t>(pes_fn_142118D20, Passes(), number_in_the_team) == kTeamSize; }
   bool BuildsUpShort() const { return he_.build_up == 1; }
   bool IsCalled() {
