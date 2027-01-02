@@ -339,8 +339,8 @@ class Defender : Match {
   bool HandSeesThePlace(const Vec3& place) {
     constexpr float kRuns = 8, kSees = 90, kSeesRunning = 65;
     const Way& run = At<Way>(Call<uint64_t>(s_, pes_fn_140A6C6D0, body_, AddressOf(scratch_), kSpeedFloor / FpsAsFloat()));
-    const bool runs = KmPerHour(std::sqrt(run.z * run.z + run.x * run.x)) >= kRuns;
-    return AngleBetween(Facing(body_), Bearing(Position(), place)) <= (runs ? kSeesRunning : kSees);
+    const bool runs = !(KmPerHour(std::sqrt(run.z * run.z + run.x * run.x)) < kRuns);
+    return !(AngleBetween(Facing(body_), Bearing(Position(), place)) > (runs ? kSeesRunning : kSees));
   }
 
   // The carrier does not have the ball under control, or he gets it anyway.
