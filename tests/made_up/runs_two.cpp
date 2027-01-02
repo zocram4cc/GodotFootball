@@ -456,3 +456,19 @@ MADE_UP_AT(142126B70, 14212B520) {
   c.Poke(analysis + 0x2470C + 88 * (1 - side) + 4, c.Chance(0.15) ? 4.0f : 100.0f);
   c.Call(t, uint64_t{0}, uint64_t{1}, uint64_t{0});
 }
+
+// (the run, what the manager handed out, the man, the spot): the man picked with a partner (+0x290, the partner +0x294) is not let through at once. The spot
+// is put beside a mate: refused, unless that mate is his partner.
+MADE_UP_AT(14060CB50, 14060CB50) {
+  const uint64_t run = c.Arg(1), ctx = c.Arg(2), spot = c.Room(16, 0);
+  const uint32_t man = uint32_t(c.Arg(3));
+  if (man > 21) return;
+  const uint32_t mate = man / 11 * 11 + (man % 11 + uint32_t(c.Int(1, 10))) % 11;
+  const uint64_t body = c.Motion(int(mate));
+  if (!body) return;
+  c.Poke(run + 0x28C, uint32_t{255}), c.Poke(run + 0x298, uint32_t{255});
+  c.Poke(run + 0x290, man), c.Poke(run + 0x294, c.Chance(0.5) ? mate : uint32_t{255});
+  c.Poke(spot, At<float>(body + 0x55C) + c.Float(-1.0f, 1.0f)), c.Poke(spot + 4, 0.0f);
+  c.Poke(spot + 8, At<float>(body + 0x564) + c.Float(-1.0f, 1.0f));
+  c.Call(run, ctx, man, spot);
+}
