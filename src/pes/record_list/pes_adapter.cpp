@@ -34,8 +34,7 @@ void CopyForward(PesState& s) {
                                                                          reinterpret_cast<const Record*>(s.gpr[RDX]),
                                                                          reinterpret_cast<Record*>(s.gpr[R8])));
 }
-void Release(PesState& s, uint64_t function) {
-  const uint64_t owned = At<uint64_t>(function);
+void Free(PesState& s, uint64_t owned) {
   if (owned != 0) CallFromPesFrame(s, pes_fn_140227930, owned);
 }
 // (out, first, last, function) -> out: the function over each record, then handed back emptied and freed.
@@ -44,10 +43,10 @@ void ForEach(PesState& s) {
   uint64_t record = s.gpr[RDX];
   s.gpr[RSP] -= kPassFrame;
   for (; record != last; record += sizeof(Record)) CallFromPesFrame(s, pes_fn_14063C5C0, function, record);
-  const uint64_t second = At<uint64_t>(function + kFunctionSecond);
+  const uint64_t owned = At<uint64_t>(function), second = At<uint64_t>(function + kFunctionSecond);
   for (int i = 0; i < 4; ++i) s.wr(out + i * 8, 0, 8);
   s.wr(out + kFunctionSecond, second, 8);
-  Release(s, function);
+  Free(s, owned);
   s.gpr[RSP] += kPassFrame;
   s.gpr[RAX] = out;
 }
@@ -60,7 +59,7 @@ void ForEachOfACopy(PesState& s) {
   for (uint64_t at = 0; at < kCopyBytes - 8; at += 8) s.wr(copy + at, 0, 8);
   s.wr(copy + kFunctionSecond, second, 8);
   CallFromPesFrame(s, pes_fn_14063BFD0, out, first, last, copy);
-  Release(s, function);
+  Free(s, At<uint64_t>(function));
   s.gpr[RSP] += kOwnFrame;
   s.gpr[RAX] = out;
 }
