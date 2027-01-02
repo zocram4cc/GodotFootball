@@ -18,7 +18,7 @@ struct Numbers {
 // The goalkeeper playing as a field man (0x140509890).
 struct FieldManNumbers {
   uint32_t freed_after_s = 3;  // (as a factor on the tick rate)
-  uint32_t early_below = 45, late_from = 120;  // OPEN: what the clock 0x140A6BD60 counts
+  uint32_t period_3_from = 45, late_from = 120;  // OPEN: what the clock 0x140A6BD60 counts
 };
 
 }  // namespace pes::keeper_give

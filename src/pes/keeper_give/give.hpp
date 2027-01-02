@@ -92,7 +92,7 @@ bool PlaysAsFieldMan(World& he, const FieldManNumbers& n = {}) {
     if (he.AimBeyondTheBox()) go_on = true;
   }
   if (!go_on) return false;
-  if (!(he.PeriodIs3() && he.Clock() < n.early_below) && he.Clock() < n.late_from) return false;
+  if (!(he.PeriodIs3() && he.Clock() >= n.period_3_from) && he.Clock() < n.late_from) return false;
   return he.LateSwitch();
 }
 

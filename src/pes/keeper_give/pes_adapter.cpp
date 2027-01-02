@@ -128,7 +128,7 @@ class FieldMan : Base {
   float SinceRestart() const { return float(uint64_t(At<uint32_t>(state_ + kStateFrame))); }
   float TicksPerSecondWhole() { return float(uint64_t(Ask<uint32_t>(pes_fn_141E532E0))); }
   bool SideSwitch() { return At<uint8_t>(Team() + kTeamSwitch255) != 0; }
-  bool AimBeyondTheBox() const { return !(float(direction_) * At<float>(analysis_ + kAnalysisAim) <= box_line_); }
+  bool AimBeyondTheBox() const { return float(direction_) * At<float>(analysis_ + kAnalysisAim) > box_line_; }
   bool PeriodIs3() const { return At<uint32_t>(state_ + kStatePeriod) == 3; }
   uint32_t Clock() {
     return Ask<uint32_t>(pes_fn_140A6BD60, Ask<uint64_t>(pes_fn_140A3C050, state_ + kStatePeriod));

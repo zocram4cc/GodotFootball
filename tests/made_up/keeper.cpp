@@ -184,3 +184,10 @@ MADE_UP(1421240B0) { c.Call(c.Int(0, 21), c.Arg(2), 1, c.Arg(4)); }
 
 // The long pass of the keeper: between two mates who may both get it, PES asks their places a second time.
 MADE_UP(142132020) { c.Call(c.Arg(1), c.Int(0, 1), c.Arg(3)); }
+
+// Whether the goalkeeper takes a field man's order: late in the match's period 3 or any other, where the clock decides.
+MADE_UP(140509890) {
+  const uint64_t match = pes::At<uint64_t>(c.Main() + 0x270);
+  c.Poke(match + 0x1168, int32_t(c.One({3, 5})));
+  c.Call(c.Arg(1), c.Int(0, 1));
+}
