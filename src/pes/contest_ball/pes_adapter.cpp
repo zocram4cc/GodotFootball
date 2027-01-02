@@ -170,7 +170,7 @@ class Contest {
     if (his_ball > kNumbers.opp_ball_m) return false;
     Vec3 between{mine_.x - theirs_.x, mine_.y - theirs_.y, mine_.z - theirs_.z};
     Ask(pes_fn_1404BCAD0, AddressOf(between), his_way * -1.0f);
-    if (!(kNumbers.beside_m > std::fabs(between.x)) || his_ball <= my_ball) return true;
+    if (!(kNumbers.beside_m > std::fabs(between.x)) || !(his_ball > my_ball)) return true;
     if (!(kNumbers.facing_ball_deg > std::fabs(Short(OnCircle(my_way) - facing_)))) return true;
     const float ball_way = At<float>(Ask<uint64_t>(pes_fn_140A57710, ball_));
     if (kNumbers.facing_ball_deg > std::fabs(Short(ball_way - facing_))) return false;
@@ -192,7 +192,7 @@ class Contest {
     const uint64_t turn = Ask<uint64_t>(pes_fn_140581CE0, AddressOf(angle), AddressOf(room), -1.0f);
     Ask(pes_fn_140591A10, AddressOf(way), turn);
     if (!(kNumbers.way_blocked_m > std::fabs(way.x))) return true;
-    return bz * bz + bx * bx <= oz * oz + ox * ox;
+    return !(bz * bz + bx * bx > oz * oz + ox * ox);
   }
 
   // 0x14096F9A0 may refuse a man of level 0.
@@ -209,11 +209,11 @@ class Contest {
     if (!Ask<bool>(pes_fn_140A6E3F0, int32_t(Kind(his_state_)))) return true;
     const uint64_t my_at = body_ + kBodyPosition, his_at = his_body_ + kBodyPosition;
     const float to_me = Bearing(his_at, my_at);
-    if (Ask<float>(pes_fn_140481B00, his_body_ + kBodyFacing, to_me) <= kNumbers.from_behind_deg) return true;
+    if (!(Ask<float>(pes_fn_140481B00, his_body_ + kBodyFacing, to_me) > kNumbers.from_behind_deg)) return true;
     const float allowed = level_ == 1 ? kNumbers.angle_one : level_ == 2 ? kNumbers.angle_two : kNumbers.angle_plain;
     const float from = OnCircle(Bearing(his_at, my_at));
-    if (allowed <= std::fabs(Short(from - to_target_))) return true;
-    return kNumbers.turned_deg < std::fabs(Short(to_target_ - At<float>(body_ + kBodyFacing)));
+    if (!(allowed > std::fabs(Short(from - to_target_)))) return true;
+    return !(kNumbers.turned_deg >= std::fabs(Short(to_target_ - At<float>(body_ + kBodyFacing))));
   }
 
   // Unless 0x140A4FEA0 finds the way free, some orders hold him back; and a man busy long enough cannot be reached in time.
@@ -222,7 +222,7 @@ class Contest {
     if (!Ask<bool>(pes_fn_140A6E340, int32_t(Kind(his_state_))) || At<uint16_t>(his_state_ + kStateAll) == 0) return true;
     const float d = Flat(mine_.x - At<float>(target_), mine_.z - At<float>(target_ + 8));
     const int32_t left = int32_t(At<uint16_t>(his_state_ + kStateAll)) - int32_t(At<uint16_t>(his_state_ + kStateDone));
-    const int how = !(d <= kNumbers.far_m) ? 2 : d > kNumbers.near_m ? 1 : 0;
+    const int how = d > kNumbers.far_m ? 2 : d > kNumbers.near_m ? 1 : 0;
     uint16_t needs = Ask<uint16_t>(pes_fn_1406B3D60, At<uint64_t>(query_ + kQueryActions), 13, how);
     if (needs == 0) needs = 17;
     const auto of_second = [&](float share) { return uint32_t(int64_t(float(Ask<uint32_t>(pes_fn_141E532E0)) * share)); };
@@ -244,7 +244,7 @@ class Contest {
     const auto long_since = [&] { return since_ > int32_t(Ask<uint32_t>(pes_fn_141E532E0) / 9u); };
     if (!free && where == 2 && long_since() && registry_ != 0 && At<float>(registry_ + 0x78) > factor_) return false;
     const float line = At<float>(analysis_ + kAnalysisLine40 + pes::shape::kLinesBytes * uint64_t(side_));
-    if (kNumbers.line_near_m <= std::fabs(line - At<float>(body_ + kBodyPosition)) || free) return true;
+    if (!(kNumbers.line_near_m > std::fabs(line - At<float>(body_ + kBodyPosition))) || free) return true;
     return !(long_since() && registry_ != 0 && At<float>(registry_ + 0x74) > factor_);
   }
 

@@ -99,13 +99,13 @@ class PesMatch final : public pes::run_searches::Match {
   uint8_t Record26(uint32_t man) override { return At<uint8_t>(Ask<uint64_t>(pes_fn_14124DAD0, Record(man)) + 0x26); }
   uint8_t Record34(uint32_t man) override { return At<uint8_t>(Ask<uint64_t>(pes_fn_14124DAD0, Record(man)) + 0x34); }
   Vec3 Velocity(uint32_t man) override {
-    constexpr float kSlowest_mPerS = 2.5f / 3.6f;
+    constexpr float kSlowest_mPerS = 0.6944444179534912f;  // PES's constant, one bit under 2.5 / 3.6
     const uint64_t motion = Motion(man);
     const float slowest = kSlowest_mPerS / TicksPerSecond();
     return At<Vec3>(Ask<uint64_t>(pes_fn_140A6C6D0, motion, Scratch(kScratchVector), slowest));
   }
   float RunsTo(uint32_t man) override {
-    constexpr float kSlowest_mPerS = 2.5f / 3.6f;
+    constexpr float kSlowest_mPerS = 0.6944444179534912f;  // PES's constant, one bit under 2.5 / 3.6
     const uint64_t motion = Motion(man);
     const float slowest = kSlowest_mPerS / TicksPerSecond();
     return Ask<float>(pes_fn_140458740, motion, slowest);
