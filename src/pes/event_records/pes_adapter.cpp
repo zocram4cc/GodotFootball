@@ -44,7 +44,6 @@ struct Unpack {
   explicit Unpack(PesState& s) : from(s.gpr[RCX]), to(s.gpr[RDX]) { s.gpr[RAX] = to; }
   uint8_t Byte(int at) const { return At<uint8_t>(from + at); }
   float Share(int at) const { return float(int(Byte(at))) / kShare; }
-  float Length(int at) const { return float(int(At<int16_t>(from + at))) / kHundredths; }  // at any byte
   float Whole(int at) const { return float(int(At<uint16_t>(from + at))); }
   void Put(int at, float value) const { At<float>(to + at) = value; }
   void Put(int at, uint8_t value) const { At<uint8_t>(to + at) = value; }
@@ -61,27 +60,50 @@ void UnpackSeven(PesState& s) {
   constexpr int kHighestKind = 0xF8, kSeven = 7;
   const int kind = u.Byte(0) >= kHighestKind ? 0 : u.Byte(0) & 0x7F;
   if (SizeOfKind(kind) != kSeven) return Zero(u.to, 20);
+  // In these readers the reads stand between the writes as in PES: the record may lie over the packed bytes.
   const float whole = u.Whole(4), share = u.Share(8);
-  const uint8_t nine = u.Byte(9), ten = u.Byte(10), eleven = u.Byte(11);
-  u.Put(0, whole), u.Put(4, share), u.Put(8, nine), u.Put(9, uint8_t(ten & 1)), u.Put(0x10, uint8_t(ten >> 1));
-  At<uint32_t>(u.to + 0xC) = eleven;
+  u.Put(0, whole);
+  const uint8_t nine = u.Byte(9);
+  const uint32_t rest = At<uint32_t>(u.from + 8);
+  u.Put(8, nine), u.Put(9, uint8_t(rest >> 16 & 1)), u.Put(0x10, uint8_t(rest >> 17 & 127));
+  At<uint32_t>(u.to + 0xC) = rest >> 24;
+  u.Put(4, share);
 }
 void UnpackSix(PesState& s) {
   const Unpack u(s);
-  u.Put(0x00, u.Whole(4)), u.Put(0x04, u.Share(6)), u.Put(0x08, u.Share(7)), u.Put(0x0C, u.Byte(8)), u.Put(0x0E, u.Byte(13)), u.Put(0x0D, u.Byte(12));
-  u.Put(0x10, u.Whole(9)), u.Put(0x14, u.Share(11));
+  const float whole = u.Whole(4), six = u.Share(6), seven = u.Share(7);
+  u.Put(0x00, whole);
+  const uint8_t eight = u.Byte(8);
+  const uint32_t rest = At<uint32_t>(u.from + 8);
+  u.Put(0x0C, eight), u.Put(0x04, six), u.Put(0x08, seven);
+  u.Put(0x0E, u.Byte(13));
+  u.Put(0x0D, u.Byte(12));
+  u.Put(0x10, float(int(rest >> 8 & 0xFFFF))), u.Put(0x14, float(int(rest >> 24)) / kShare);
 }
 void UnpackLengths(PesState& s) {
   const Unpack u(s);
-  u.Put(0x00, u.Share(4)), u.Put(0x04, u.Length(5)), u.Put(0x08, u.Length(7)), u.Put(0x0C, u.Length(9));
-  u.Put(0x10, u.Byte(11)), u.Put(0x11, u.Byte(12)), u.Put(0x12, uint8_t(u.Byte(13) & 0x7F));
+  const float share = u.Share(4);
+  const uint32_t four = At<uint32_t>(u.from + 4);
+  const uint16_t eight = At<uint16_t>(u.from + 8);
+  u.Put(0x00, share);
+  const uint8_t seven = u.Byte(7);
+  const uint32_t rest = At<uint32_t>(u.from + 8);
+  const auto length = [](uint32_t packed) { return float(int(int16_t(packed))) / kHundredths; };
+  u.Put(0x04, length(four >> 8));
+  u.Put(0x10, uint8_t(rest >> 24));
+  u.Put(0x08, length(seven | uint32_t(eight) << 8));
+  u.Put(0x11, u.Byte(12));
+  u.Put(0x12, uint8_t(At<uint32_t>(u.from + 0xC) >> 8 & 0x7F));
+  u.Put(0x0C, length(rest >> 8));
 }
 template <bool kWithLast>
 void UnpackDegrees(PesState& s) {
   const Unpack u(s);
   const uint16_t packed = At<uint16_t>(u.from + 4);  // nine bits of a bearing, seven of a share
-  u.Put(0, float(packed & 511)), u.Put(4, float(packed >> 9) / kShare), u.Put(8, u.Byte(6));
   if (kWithLast) u.Put(9, u.Byte(7));
+  u.Put(0, float(packed & 511));
+  u.Put(8, u.Byte(6));
+  u.Put(4, float(packed >> 9) / kShare);
 }
 void EmptyNote(PesState& s) { Zero(s.gpr[RCX], 16); }
 // (eleven notes, which; 11: all)
@@ -97,14 +119,20 @@ void EmptyNotes(PesState& s) {
 constexpr float kSixteenth_m = 0.0625f;
 float Packed(uint64_t at, int which) { return float(int(At<int16_t>(at + 2 * which))) * kSixteenth_m; }
 void UnpackPlace(PesState& s) {
-  const uint64_t at = s.gpr[RCX];
-  At<Place>(s.gpr[RDX]) = {Packed(at, 0), Packed(at, 1), Packed(at, 2)};
-  s.gpr[RAX] = s.gpr[RDX];
+  const uint64_t at = s.gpr[RCX], out = s.gpr[RDX];
+  const float x = Packed(at, 0), y = Packed(at, 1);
+  At<float>(out) = x;
+  const float z = Packed(at, 2);
+  At<float>(out + 4) = y, At<float>(out + 8) = z;
+  s.gpr[RAX] = out;
 }
 void UnpackPlaceOnTheGround(PesState& s) {
-  const uint64_t at = s.gpr[RCX];
-  At<Place>(s.gpr[RDX]) = {Packed(at, 0), 0.0f, Packed(at, 1)};
-  s.gpr[RAX] = s.gpr[RDX];
+  const uint64_t at = s.gpr[RCX], out = s.gpr[RDX];
+  const float x = Packed(at, 0);
+  At<uint32_t>(out + 4) = 0;
+  const float z = Packed(at, 1);
+  At<float>(out) = x, At<float>(out + 8) = z;
+  s.gpr[RAX] = out;
 }
 void EmptyPlace(PesState& s) { Zero(s.gpr[RCX], 6); }
 

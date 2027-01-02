@@ -147,8 +147,10 @@ void PathEnd(PesState& s) {
   s.gpr[RAX] = count == 0 ? path + 8 : PlaceOnPath(path, count);
 }
 void PathStartsAt(PesState& s) {
-  const Place at = At<Place>(s.gpr[RDX]);
-  At<Place>(s.gpr[RCX] + 8) = {at.along, 0.0f, at.across};
+  const uint64_t from = s.gpr[RDX], to = s.gpr[RCX] + 8;
+  if (from != to)  // number by number, as PES: the places may overlap
+    for (int k = 0; k < 3; ++k) At<uint32_t>(to + 4 * k) = At<uint32_t>(from + 4 * k);
+  At<uint32_t>(to + 4) = 0;
 }
 void ForgetPath(PesState& s) {
   const uint64_t path = s.gpr[RCX];
@@ -308,9 +310,18 @@ void MiddleOfCell(PesState& s) {
   struct Grid {
     float half_along, half_across, cell_along, cell_across;
   };
-  const Grid grid = At<Grid>(s.gpr[RCX]);
+  const uint64_t grid = s.gpr[RCX], out = s.gpr[RDX];
   const float column = float(int32_t(s.gpr[R8])), row = float(int32_t(s.gpr[R9]));
-  At<Place>(s.gpr[RDX]) = {column * grid.cell_along + grid.cell_along * 0.5f - grid.half_along, 0.0f, row * grid.cell_across + grid.cell_across * 0.5f - grid.half_across};
+  // PES's order of reads and writes (the grid may lie where the place goes), and it adds the turned-round half: a NaN's sign.
+  const float back = -At<float>(grid + offsetof(Grid, half_along));
+  At<float>(out) = back;
+  At<uint32_t>(out + 4) = 0;
+  const float aside = -At<float>(grid + offsetof(Grid, half_across));
+  At<float>(out + 8) = aside;
+  const float along = At<float>(grid + offsetof(Grid, cell_along));
+  At<float>(out) = column * along + along * 0.5f + back;
+  const float across = At<float>(grid + offsetof(Grid, cell_across));
+  At<float>(out + 8) = row * across + across * 0.5f + aside;
 }
 // (a board of rows of 33, the row, the column) -> the cell
 void CellOfBoard(PesState& s) {
