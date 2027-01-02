@@ -144,7 +144,8 @@ Across ForwardsWithoutTheBall(int men, Across drawn, const Team& team, const Mom
     return InsideTheTouchLines({left, left + width}, pitch.touch_line);
   }
   const bool fluid = team.fluid_formation && tuning.follows_the_drawing && now.in_play;
-  const float half = std::max(float(men - 1) * tuning.least_gap, fluid ? std::min((drawn.right - drawn.left) * kHalf, kFluidForwards_m) : kForwards_m);
+  // Each pair in this order for PES's minss and maxss: a NaN drawn width gives the most, a NaN gap the drawn one.
+  const float half = std::max(fluid ? std::min(kFluidForwards_m, (drawn.right - drawn.left) * kHalf) : kForwards_m, float(men - 1) * tuning.least_gap);
   return InsideTheTouchLines(MovedOver(half, pitch.touch_line * kForwardsReach, wide), pitch.touch_line);
 }
 

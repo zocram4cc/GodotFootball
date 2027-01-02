@@ -110,7 +110,7 @@ class Placing {
     if (IsRunning(kLineUp)) places::PushUp(lines, back_line, direction_ * SeenBall().x);
     if (shape_.Told(s_, kDeepDefensiveLine) && (shape_.InPlay() || At<int32_t>(shape_.match + kMatchRestart) == kThrowIn))
       if (const uint32_t man = OpponentOnTheBall(); IsPlayer(man))
-        places::Deepen(lines, back_line, direction_ * SeenBall().x, shape_.OfPitch(kPitchBox),
+        places::Deepen(lines, back_line, direction_ * SeenBall().x, shape_.OfPitch(kPitchBox), shape_.OfPitch(kPitchGoalLine),
                        pes::AngleBetween(pes::Wrapped(At<float>(shape_.men[man] + kManLooks)), pes::Wrapped(At<float>(Opponents() + kTeamHeading))));
     return lines;
   }
