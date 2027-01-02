@@ -86,7 +86,7 @@ void IsOldEnough(PesState& s) {
   constexpr int kALevel = 100;
   s.gpr[RAX] = MayActOnIt({.kind = kind,
                            .act = Act(act),
-                           .frames_old = At<int32_t>(now + kFrame) - At<int32_t>(answer + kAnswerFrame),
+                           .frames_old = int32_t(At<uint32_t>(now + kFrame) - At<uint32_t>(answer + kAnswerFrame)),
                            .frames_with_ball = At<int32_t>(now + kFramesWithBall),
                            .team_level = he.level / kALevel,
                            .played_by_a_human = At<int32_t>(now) != 0,
