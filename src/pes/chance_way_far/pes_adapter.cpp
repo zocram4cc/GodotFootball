@@ -190,7 +190,7 @@ bool Run::Place(uint64_t out) {
   uint8_t lane = Ask<uint8_t>(pes_fn_140A71560, lanes, Address(&above));
   const uint8_t last_lane = Ask<uint8_t>(pes_fn_140A71560, lanes, Address(&below));
   const float line = At<float>(At<uint64_t>(teams_ + 0x18) + uint64_t(team < 2 ? team ^ 1 : 0) * 20 + 0x44);
-  const int64_t ahead = int64_t(Fps() * n_.ahead_seconds + 0.5f);
+  const uint32_t ahead = uint32_t(int64_t(Fps() * n_.ahead_seconds + 0.5f));
   const uint64_t moving = Body(player_);
   const float then_z = float(ahead) * At<float>(moving + 0x57C) + At<float>(moving + 0x564);
   const float then_x = float(ahead) * At<float>(moving + 0x574) + At<float>(moving + 0x55C);
