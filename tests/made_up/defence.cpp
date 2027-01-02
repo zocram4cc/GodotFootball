@@ -464,3 +464,19 @@ MADE_UP_AT(1405BA6B0, 1405BA6B0) {
   c.Poke(state, uint32_t(c.Int(0, 21)));
   c.CallAsGiven();
 }
+
+// ---- The reach of a man whose run is no number: PES's compare says it is not fast ----
+void pes_fn_140A48A10(PesState& s);
+MADE_UP_AT(1405BBAB0, 1405BBAB0) {
+  const uint64_t self = c.Arg(1), second = c.Arg(2), third = c.Arg(3), fourth = c.Arg(4), record = c.Arg(5);
+  const uint32_t player = uint32_t(c.Arg(6));
+  if (record != 0 && player < 22) {
+    const uint64_t body = pes::CallFromPesFrame<uint64_t>(c.s, pes_fn_140A48A10, c.Main(), player);
+    c.Poke(body + 0x3F4, uint8_t(1));  // 0x140A75BE0 answers 4: one reading, above 22
+    c.Poke(body + 0x108, uint8_t(0));
+    c.Poke(body + 0x3FC, 30.0f);
+    c.Poke(body + 0x5B0, int32_t(0));
+    if (c.Chance(0.5)) c.Poke(body + 0x574, __builtin_nanf(""));
+  }
+  c.Call(self, second, third, fourth, record, player, uint8_t(1));
+}
