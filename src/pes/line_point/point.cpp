@@ -46,12 +46,12 @@ void PointOnTheLine(Match& match, Vec3& out, uint32_t man) {
       break;
     }
     case kByTheTouchline: {
-      const float sign = 0.0f <= ahead.z ? 1.0f : -1.0f;
+      const float sign = 0.0f > ahead.z ? -1.0f : 1.0f;
       out.z = (match.HalfWidth() - kNumbers.in_from_touch_m) * sign;
       break;
     }
     case kBesideTheGoalArea: {
-      const float sign = 0.0f <= ahead.z ? 1.0f : -1.0f;
+      const float sign = 0.0f > ahead.z ? -1.0f : 1.0f;
       out.z = (match.GoalAreaHalfWidth() + kNumbers.beside_goal_area_m) * sign;
       break;
     }
