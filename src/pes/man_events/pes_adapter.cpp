@@ -49,7 +49,7 @@ class Man {
 // (not read, his number, the kind) -> ticks
 void TicksSinceHeDid(PesState& s) {
   const uint64_t entry = s.gpr[RSP];
-  Man he(s, int16_t(s.gpr[RDX]));
+  Man he(s, int32_t(s.gpr[RDX]));
   const uint32_t kind = uint32_t(s.gpr[R8]);
   s.gpr[RSP] = entry - kFrame;
   const uint32_t ticks = pes::man_events::TicksSince(he, kind);
