@@ -308,7 +308,7 @@ uint8_t Covering::OpenPlaces(const Cover& cover, uint8_t before) {
   const float from_place = dz * dz + dx * dx;
   const auto at_his_place = [&](float margin) {
     const float reach = margin + n.near_his_place;
-    return reach * reach > from_place || !(std::abs(pes::Signed(to_place - home)) <= running_back);
+    return reach * reach > from_place || std::abs(pes::Signed(to_place - home)) > running_back;
   };
   const auto holds = [&](float margin, const Vec3& spot) {
     const float reach = margin + n.point_near_his_place;
