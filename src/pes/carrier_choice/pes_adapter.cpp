@@ -110,7 +110,7 @@ class Choice {
 
   FirstTime ComesToHim() {
     constexpr float kCentimetres = 100;
-    return {.above_his_head = float(Call<uint8_t>(s_, pes_fn_14063D8A0, teams_, Me(), kHeight)) / kCentimetres <= senses_.ball.y,
+    return {.above_his_head = !(float(Call<uint8_t>(s_, pes_fn_14063D8A0, teams_, Me(), kHeight)) / kCentimetres > senses_.ball.y),
             .has_shot_skill = Has(kOneTouchShoot), .has_pass_skill = Has(kOneTouchPass)};
   }
 
@@ -138,8 +138,8 @@ class Choice {
     const float to_ball = Bearing(he, expected);
     const ClearOrPass at = {.room = Room(pressed, to_ball, in_own_box),
                             .open_mate = OpenMate(pressed.opponent[opponent % kTeamSize].direction, in_own_box),
-                            .ball_in_the_air = At<Vec3>(Call<uint64_t>(s_, pes_fn_140A57800, At<uint64_t>(Main() + kMainBall))).y >= n.ball_in_the_air &&
-                                               expected.y >= n.ball_in_the_air,
+                            .ball_in_the_air = !(n.ball_in_the_air > At<Vec3>(Call<uint64_t>(s_, pes_fn_140A57800, At<uint64_t>(Main() + kMainBall))).y) &&
+                                               !(n.ball_in_the_air > expected.y),
                             .came_from_a_mate = LastTouchIsAPass() && LastTouchIsOurs()};
     if (ClearsAHighBall(at)) return kind;
     if (IsInTrouble(at)) {
@@ -161,7 +161,7 @@ class Choice {
     const int receiver = Of(kSafePass).receiver;
     if (senses_.has_the_ball || !Call<bool>(s_, pes_fn_140A638C0, teams_, receiver)) return true;  // only a pass to the keeper is looked at
     const float to_keeper = Call<float>(s_, pes_fn_140439FE0, At<uint64_t>(teams_ + kTeamsAnalysis), me_.player, receiver);
-    return AngleBetween(Facing(), to_keeper) <= kPes.clear.keeper_behind_him;
+    return !(AngleBetween(Facing(), to_keeper) > kPes.clear.keeper_behind_him);
   }
 
   int OpenMate(float opponents_direction, bool in_own_box) {
