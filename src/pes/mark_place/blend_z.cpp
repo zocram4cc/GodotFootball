@@ -192,12 +192,12 @@ void BlendAcross(PesState& s, Marking& marking, const Side& side, uint64_t team,
     if (pes::CallFromPesFrame<bool>(s, pes_fn_14062C400, a.teams, At<uint32_t>(target_cell))) room = n.restart_room;
     const float toward = Sign(z - z_cell);
     const float level = Fall(a.f * a.his_x, a.f * a.mine.x + n.level_near, a.f * a.mine.x + n.level_far);
-    room = std::min(room, gap);
+    room = std::min(gap, room);  // here and for of_him the operands stand as in PES's minss and maxss, which hand back the second for a NaN
     const bool told = a.Told(kInstructionMan, At<uint32_t>(target_cell));
     const bool special = (uint32_t(a.k) < uint32_t(kTeamSize) && IsPlayer(man) ? At<uint32_t>(team + kTeamMarks + 4 * a.k)
                                                                               : At<uint32_t>(team + kTeamMarks)) ==
                          At<uint32_t>(team + kTeamSpecial);
-    const float of_him = told || special ? std::max(upfield, level) : level;
+    const float of_him = told || special ? std::max(level, upfield) : level;
     const float across = (toward * room + z_cell - z_cell) * (of_him * n.percent) / n.percent + z_cell;
 
     // The place across having moved far from where he was sent, he drops goal side by how far upfield the ball is.
