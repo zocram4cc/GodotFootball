@@ -55,7 +55,7 @@ bool CanHe(He& he, const Numbers& n) {
   const Spot& speed = he.BallVelocity();
   const float flat = std::sqrt(speed.z * speed.z + speed.x * speed.x);
   const float a_frame = flat / float(int64_t(he.FramesASecond() + 0.5f));
-  if (!(0.f <= a_frame)) return false;
+  if (0.f > a_frame) return false;  // a pace that is not a number goes on, as in PES
   const float az = ball.z - meet.z, ax = ball.x - meet.x;
   const float squared = az * az + ax * ax;
   const float grace = float(int64_t(he.FramesASecond() * n.grace_s + 0.5f));
