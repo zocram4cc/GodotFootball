@@ -27,7 +27,7 @@ void ThinkOfCarryingItOut(Keeper& he, const Numbers& n = kPes) {
     he.StepThatWay(way, n);
     const int theirs = he.OpponentsAtTheSpot(n), mine = he.MatesAtTheSpot(n);
     if (theirs != 0 || mine > n.mates_at_most) continue;
-    if (he.Bearing(way) >= 0) he.Carry(he.Bearing(way));
+    if (!(0 > he.Bearing(way))) he.Carry(he.Bearing(way));  // a NaN is carried, as in PES
     return;
   }
 }
