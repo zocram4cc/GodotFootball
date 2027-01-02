@@ -44,7 +44,7 @@ class Match final : public pes::centering_who::Match {
     return CallFromPesFrame<int32_t>(s_, pes_fn_140619000, AddressOf(c_), man, listed_);
   }
   Vec3 Position(uint32_t man) override { return At<Vec3>(CallFromPesFrame<uint64_t>(s_, pes_fn_140A48A10, Main(), man) + kBody); }
-  bool OnPitch(uint32_t man) override { return At<uint8_t>(on_pitch_ + man) != 0; }
+  bool OnPitch(uint32_t man) override { return man <= 21 && At<uint8_t>(on_pitch_ + man) != 0; }
   bool MaySetOff(uint32_t man) override { return CallFromPesFrame<bool>(s_, pes_fn_1405A4830, c_.match_ai, man, 0, 1); }
   float PlaceAheadZ(uint32_t man) override {
     const uint64_t out = s_.gpr[RSP] + kPlaceAt;

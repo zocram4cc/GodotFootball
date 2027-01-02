@@ -32,7 +32,7 @@ class Match final : public pes::forward_at_spot::Match {
   Vec3 Position(uint32_t man) override { return At<Vec3>(CallFromPesFrame<uint64_t>(s_, pes_fn_140A48A10, Main(), man) + kBody); }
   bool ManPast(float slack) override { return CallFromPesFrame<bool>(s_, pes_fn_1405951B0, teams_, man_, slack); }
   uint32_t Kept() override { return At<uint8_t>(team_ + kKeptSet) != 0 ? At<uint32_t>(team_ + kKeptMan) : 255; }
-  bool OnPitch(uint32_t man) override { return At<uint8_t>(on_pitch_ + man) != 0; }
+  bool OnPitch(uint32_t man) override { return man <= 21 && At<uint8_t>(on_pitch_ + man) != 0; }
   int32_t Role(int k) override { return At<int32_t>(team_ + kTeamRoles + 4 * k); }
   Vec3 Spot(int k) override { return At<Vec3>(team_ + kTeamSpots + 12 * k); }
 
