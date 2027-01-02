@@ -121,6 +121,6 @@ void PassesItOn(PesState& s) {
 
 PES_REPLACE(14069A430, Empty, {s.gpr[RCX], 0x10B0})
 PES_REPLACE_ANSWERS(1406B0250, ReadsTheByte, 4, {s.gpr[RCX], 0x10})
-PES_REPLACE_ORDERS(1406B0ED0, MakesItOnce, {kSingle, 8})
+PES_REPLACE_ORDERS_ANSWERS(1406B0ED0, MakesItOnce, 8, {kSingle, 8})
 PES_REPLACE_ANSWERS(1406B3C50, EmptiesTheAnswer, 8, {s.gpr[RCX], 0x68})
-PES_REPLACE_ORDERS(1406B3D60, PassesItOn, {s.gpr[RCX], 8})
+PES_REPLACE_ORDERS_ANSWERS(1406B3D60, PassesItOn, 2, {s.gpr[RCX], 8})

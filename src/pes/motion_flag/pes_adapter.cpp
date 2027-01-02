@@ -45,4 +45,4 @@ void Reads(PesState& s) {
 
 }  // namespace
 
-PES_REPLACE_ORDERS(1406B15E0, Reads, {s.gpr[RCX], 0x10})
+PES_REPLACE_ORDERS_ANSWERS(1406B15E0, Reads, 4, {s.gpr[RCX], 0x10})
