@@ -139,7 +139,7 @@ class Man {
     Vec3 corner;
     corner.x = (0.f > ball_at_.x ? -1.f : 1.f) * At<float>(field_);
     corner.y = 0.f;
-    corner.z = (0.f <= ball_at_.z ? 1.f : -1.f) * At<float>(field_ + 4);
+    corner.z = (0.f > ball_at_.z ? -1.f : 1.f) * At<float>(field_ + 4);
     return CallFromPesFrame<float>(s_, pes_fn_140A8F890, senses_ + kSensesBall, AddressOf(corner));
   }
   bool MayClearSoFarOut() { return CallFromPesFrame<bool>(s_, pes_fn_140A4C820, teams_, he_.player, he_.side); }

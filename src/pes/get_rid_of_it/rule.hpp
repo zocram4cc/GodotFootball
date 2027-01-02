@@ -34,10 +34,10 @@ Pressing HowPressed(He& he, const Numbers& n) {
     const float mine_held = mine > first ? first : (0.f > mine ? 0.f : mine);
     const float left = distance - mine_held;
     const float to_ball = he.OpponentsBearingToTheBall();
-    if (!(he.FirstRing() <= left)) {
+    if (he.FirstRing() > left) {  // here and below: PES's side for a value that is not a number
       if (n.facing_deg > he.OpponentFacesOff(to_ball)) ++pressing.close;
     }
-    if (!(he.SecondRing() <= left) && he.OpponentSpeed() > n.running_kmh) {
+    if (he.SecondRing() > left && he.OpponentSpeed() > n.running_kmh) {
       if (n.facing_deg > he.OpponentRunsOff(to_ball, n.moving_mps)) ++pressing.running;
     }
   }
@@ -78,12 +78,12 @@ bool Must(He& he, const Numbers& n) {
 
   he.NoteWhereTheBallIs();
   if (!(n.goal_near_squared > to_goal_squared)) {
-    if (n.forward_limit_m - he.FieldAt18() <= he.BallX() * he.Forward()) return false;
+    if (!(n.forward_limit_m - he.FieldAt18() > he.BallX() * he.Forward())) return false;
   }
   const bool holds = he.HoldsTheBall();
   if (!holds && pressing.close >= 1) {
     he.LookAtTheBall();
-    if (!(he.BallHeight() <= n.ball_low_m)) {
+    if (he.BallHeight() > n.ball_low_m) {
       if (he.RealBallHeight() > height * n.chest) return true;
     }
     if (he.IsMeetingIt()) return true;
