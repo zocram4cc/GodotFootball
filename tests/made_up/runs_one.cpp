@@ -554,6 +554,7 @@ MADE_UP_AT(1405AAF00, 1405AAF00) { Shake(c); c.CallAsGiven(); }  // chance_who_s
 MADE_UP_AT(1405A5400, 1405A5400) { Shake(c); c.CallAsGiven(); }  // chance_who_search
 MADE_UP_AT(1405A0D20, 1405A0D20) { Shake(c); c.CallAsGiven(); }  // chance_who_search
 MADE_UP_AT(1405A5B20, 1405A5B20) { Shake(c); c.CallAsGiven(); }  // chance_who_search
+MADE_UP_AT(140594470, 140594470) { Shake(c); c.CallAsGiven(); }  // spot_contest
 MADE_UP_AT(1409F5840, 1409F5840) { Shake(c); c.CallAsGiven(); }  // restart_stand
 MADE_UP_AT(140615090, 140615090) { Shake(c); c.CallAsGiven(); }  // diagonal_run
 MADE_UP_AT(140614290, 140614290) { Shake(c); c.CallAsGiven(); }  // diagonal_run

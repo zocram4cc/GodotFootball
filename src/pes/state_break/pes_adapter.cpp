@@ -61,7 +61,7 @@ void StateMayBreak(PesState& s) {
       may = true;
     } else {
       const float rate = CallFromPesFrame<float>(s, pes_fn_141E532D0);
-      may = At<uint16_t>(state + kDone) < uint16_t(int64_t(rate * kNumbers.long_enough_s + 0.5f));
+      may = At<uint16_t>(state + kDone) < uint32_t(int64_t(rate * kNumbers.long_enough_s + 0.5f));
       mark = !may;
     }
   } else if (bit(16)) {

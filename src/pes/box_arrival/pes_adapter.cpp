@@ -36,7 +36,7 @@ class Question {
     const float box = At<float>(pitch + pes::shape::kPitchBox);
     const uint64_t team = Ask<uint64_t>(pes_fn_140A48A30, Main(), Side());
     way_ = float(At<int8_t>(team + kTeamAttacks));
-    if (!(box - kNumbers.short_of_box_m <= way_ * At<float>(place_))) return true;
+    if (box - kNumbers.short_of_box_m > way_ * At<float>(place_)) return true;
     const float box_across = At<float>(pitch + pes::shape::kPitchBoxAcross), goal_area = At<float>(pitch + pes::shape::kPitchGoalAreaAcross);
     if ((box_across - goal_area) * kNumbers.wide_share / 100.0f + goal_area > std::fabs(At<float>(place_ + 8))) return true;
 
@@ -65,8 +65,8 @@ class Question {
   // Where he himself is making for is short of the box or outside it; else 0x140A4E250 decides.
   bool NotMakingForTheBox(float box, float box_across) {
     const uint64_t target = Ask<uint64_t>(pes_fn_140A489F0, Main(), player_) + kThinkTarget;
-    if (way_ * At<float>(target) <= box - kNumbers.going_short_of_box_m) return true;
-    if (box_across <= std::fabs(At<float>(target + 8))) return true;
+    if (!(way_ * At<float>(target) > box - kNumbers.going_short_of_box_m)) return true;
+    if (!(box_across > std::fabs(At<float>(target + 8)))) return true;
     return Ask<bool>(pes_fn_140A4E250, match_ai_, player_, kNumbers.asked_ahead_m, 0);
   }
 

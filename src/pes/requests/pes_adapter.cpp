@@ -74,7 +74,7 @@ void PassOn(PesState& s) {
   s.gpr[RSP] -= 0x38;
   const uint64_t id = CallFromPesFrame<uint64_t>(s, Slot(what, kSlotIdOf), what);
   const uint8_t flag = CallFromPesFrame<uint8_t>(s, Slot(what, kSlotFlagOf), what);
-  const uint64_t value = CallFromPesFrame<uint64_t>(s, Slot(what, kSlotValueOf), what);
+  const uint32_t value = CallFromPesFrame<uint32_t>(s, Slot(what, kSlotValueOf), what);
   CallFromPesFrame(s, pes_fn_1406BA5E0, to, At<uint16_t>(id), value, flag, extra);
   s.gpr[RSP] += 0x38;
 }
