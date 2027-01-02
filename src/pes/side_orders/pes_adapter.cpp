@@ -426,5 +426,5 @@ PES_REPLACE(14092F320, CloseStep, {s.gpr[RDX] + 0x62, 1}, {s.gpr[RDX] + 0x1400, 
 PES_REPLACE(14096F930, ChooseMotion, {s.gpr[R8], sizeof(Place)}, {s.gpr[R9], 1})
 PES_REPLACE_ANSWERS(1409F4CA0, IsFarFromTheEnd, 1)
 PES_REPLACE(1409F4D40, TakePlaceOfScene, {s.gpr[RCX] + 0x6C0, 12})
-PES_REPLACE_ANSWERS(1409F5240, KeepInPart, 4)
+PES_REPLACE(1409F5240, KeepInPart, {s.gpr[R8], 0x1A00})  // what the man is told; nobody reads an answer
 PES_REPLACE_ANSWERS(1409FBB40, MayBeDisturbed, 1)

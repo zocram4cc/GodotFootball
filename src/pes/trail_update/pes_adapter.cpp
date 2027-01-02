@@ -22,7 +22,7 @@ using namespace pes::carrier;
 using pes::At;
 using pes::CallFromPesFrame;
 
-enum Register { RCX = 1, RDX = 2, RSP = 4 };
+enum Register { RAX = 0, RCX = 1, RDX = 2, RSP = 4 };
 
 constexpr float kLimitHanded = 0.6944444179534912f;  // over the frame rate, to 0x140A6C6D0; OPEN
 constexpr float kSecondsPerHour60 = 60.0f, kMetresPerKm = 1000.0f, kStandsUnderKmh = 5.0f;
@@ -163,8 +163,9 @@ void AskStep(PesState& s) {
   s.gpr[RSP] -= kBelow;
   Step(s, record, in);
   s.gpr[RSP] += kBelow;
+  s.gpr[RAX] = 0;  // on every way out; 0x142106110 and 0x142104C44 keep it in the state of the motion (+0x195C)
 }
 
 }  // namespace
 
-PES_REPLACE(140A76440, AskStep, {s.gpr[RCX], kRecordBytes})
+PES_REPLACE_ANSWERS(140A76440, AskStep, 1, {s.gpr[RCX], kRecordBytes})
