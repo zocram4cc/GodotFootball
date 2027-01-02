@@ -25,6 +25,7 @@ using namespace pes::carrier;
 using pes::AngleBetween;
 using pes::At;
 using pes::Call;
+using pes::TurnFromTo;
 using pes::Wrapped;
 
 enum { RCX = 1, RDX = 2, R8 = 8 };
@@ -223,7 +224,7 @@ class Thinking {
     const auto& n = n_.planned;
     if (plans_.chosen != kMiddleShot || senses_.shot_is_blocked) return false;
     if (!goal_.IsInFront() && !goal_.IsClose() && PressureOnTheCarrier(view_).within[0] < uint32_t(n.opponents_near)) return false;
-    if (goal_.front_far < goal_.distance || !(SquaredDistance(BallNow(), he_.position) > Square(n.ball_from_him))) return false;
+    if (!(goal_.front_far >= goal_.distance) || !(SquaredDistance(BallNow(), he_.position) > Square(n.ball_from_him))) return false;
     if (!(AngleBetween(ToTheGoal(), LooksTo()) < TurnAllowedAsPlanned(goal_.distance, {goal_.front_near, goal_.front_far}, HasGoodWeakFoot()))) return false;
     constexpr uint64_t kViewOfGoal = 0x898, kEach = 0x1C, kThird = 2 * 8 + 4;  // INF
     const int place = he_.unknown_04 < kTeamSize ? he_.unknown_04 : 0;
@@ -266,7 +267,7 @@ class Thinking {
     }
     if (goal_.IsInRange()) {
       if (senses_.shot_is_blocked || !IsFreeInRange(has_time, keeper, to_aim)) return kNoShot;
-      if (he_.forward * senses_.ball.x < FieldAt(kFieldBoxLine) && !Has(kKnuckle) && !HasShootingSkill() && !IsLongRanger()) return kNoShot;
+      if (he_.forward * senses_.ball.x < FieldAt(kFieldBoxLine) && !Has(kKnuckle) && !Has(kRisingShot) && !Has(kDroppingShot) && !IsLongRanger()) return kNoShot;
       if (BallFromHim() < Square(n.ball_near) || AngleBetween(LooksTo(), ToTheGoal()) > n.turned_in_range - goal_.angle) return kNoShot;
       if (!IsLaneFree(aim_, n.lane_in_range, memory_.unknown_3D)) {
         memory_.could_get_nearer = 1;
@@ -276,7 +277,7 @@ class Thinking {
       return kNoShot;
     }
     return PlainShotBecomes({.has_the_ball = senses_.has_the_ball != 0, .has_knuckle = Has(kKnuckle), .has_dropping_or_rising = HasShootingSkill(),
-                             .turned = AngleBetween(senses_.facing, to_aim)},
+                             .turned = std::abs(TurnFromTo(senses_.facing, to_aim))},
                             Percent());
   }
 
@@ -328,7 +329,7 @@ class Thinking {
   Shot FromTheSide() {
     const auto& n = n_.from_the_side;
     if (IsHeader()) return kNoShot;
-    const float to_aim = Bearing(Position(), aim_), turned = AngleBetween(senses_.facing, to_aim);
+    const float to_aim = Bearing(Position(), aim_), turned = std::abs(TurnFromTo(senses_.facing, to_aim));
     if (turned > n.never_turned) return kNoShot;
     const Pressed& pressed = PressureOnTheCarrier(view_);
     bool has_time = true;
@@ -347,7 +348,7 @@ class Thinking {
     if (!goal_.IsInRange())
       return is_lane_free() && !(BallFromHim() < Square(n.ball_far_out)) && !(keeper < Square(n.keeper_far_out)) ? kPlainShot : kNoShot;
     if (keeper > Square(goal_.distance) || keeper > Square(n.keeper_within)) return kPlainShot;
-    if (senses_.shot_is_blocked || turned > n.turned_in_range || BallFromHim() < Square(n.ball_near) || !is_lane_free()) return kNoShot;
+    if (senses_.shot_is_blocked || !is_lane_free() || BallFromHim() < Square(n.ball_near) || turned > n.turned_in_range) return kNoShot;
     const bool good_enough = IsGoodEnough({.distance = goal_.distance, .angle = goal_.angle, .turned = turned, .distances = {goal_.side_near, goal_.side_far},
                                            .angles = {goal_.front_angle, goal_.side_angle}, .finishing = float(Ability(kFinishing)), .has_shooting_skill = HasShootingSkill()});
     return good_enough && looks_off <= may_turn * 0.5f ? kPlainShot : kNoShot;
@@ -364,10 +365,10 @@ class Thinking {
     const float x = he_.forward * FieldAt(kFieldHalfLength), z = FieldAt(kFieldGoalAreaHalfWidth);
     const float one = Bearing(senses_.ball, {x, 0, z}), other = Bearing(senses_.ball, {x, 0, -z});
     if (senses_.facing >= std::min(one, other) && senses_.facing <= std::max(one, other)) return false;
-    if (Listed(kWeakFootUse) == n_.good_weak_foot) return true;
+    const int strong_side = Listed(kStrongFootSide);
     const float to_place = Bearing(senses_.ball, place) - senses_.facing;
     const float turn = std::abs(to_place) > 180 ? to_place - (to_place < 0 ? -360.0f : 360.0f) : to_place;
-    const int strong_side = Listed(kStrongFootSide);
+    if (Listed(kWeakFootUse) == n_.good_weak_foot) return true;
     return (turn < 0 && strong_side == 1) || (turn > 0 && strong_side == 0);
   }
 
