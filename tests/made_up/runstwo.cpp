@@ -473,6 +473,22 @@ MADE_UP_AT(14060CB50, 14060CB50) {
   c.Call(run, ctx, man, spot);
 }
 
+// (the teams, a man): the rules that turn by which of two stands further across, and the cut-out's tests of his speed, with no number among the places
+// and the velocities: PES's comparisons send it one way.
+void NoNumberCase(Case& c) {
+  for (int man = 0; man < 22; ++man) {
+    const uint64_t body = c.Motion(man);
+    if (!body) continue;
+    if (c.Chance(0.1)) c.Poke(body + 0x564, kNan);
+    if (c.Chance(0.1)) c.Poke(body + 0x574, kNan);
+  }
+  c.CallAsGiven();
+}
+MADE_UP_AT(140694D10, 140694D10) { NoNumberCase(c); }
+MADE_UP_AT(14068E300, 14068E300) { NoNumberCase(c); }
+MADE_UP_AT(14068DE30, 14068DE30) { NoNumberCase(c); }
+MADE_UP_AT(1405A1CC0, 1405A1CC0) { NoNumberCase(c); }
+
 // (the teams, the man): he has no coach's word and the coach's zone is any: PES answers no whoever runs at his depth.
 MADE_UP_AT(14068BD90, 14068BD90) {
   const uint32_t man = uint32_t(c.Arg(2));
