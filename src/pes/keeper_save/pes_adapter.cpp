@@ -210,7 +210,7 @@ class KeepersSave : Match {
         uint8_t scoops = 0;
         if (!NobodyDisturbs(hold.frames) && !goes_wide_ && PushesOrScoops(hold.frames, scoops, hold.unsure)) scoops ? DoScoop(hold.frames, false) : Do(kPushesAway, hold.frames);
       } else if (hold.frames < 1) {
-        if (BallNow().y <= kPes.free.low) {
+        if (!(BallNow().y > kPes.free.low)) {
           if (Call<bool>(s_, pes_fn_1405879E0, AddressOf(hold.frames), memory_, Me())) DoScoop(hold.frames, true);
         } else if (Punches(hold.frames)) {
           Do(Save::kPunches, hold.frames);
@@ -392,7 +392,7 @@ class KeepersSave : Match {
       const uint64_t runs = Call<uint64_t>(s_, pes_fn_140A6C6D0, body_, AddressOf(run), kSlowest / FpsAsFloat());
       uint8_t unused = 0;
       if (Call<bool>(s_, pes_fn_14058BD90, AddressOf(hold.frames), AddressOf(hold.until), AddressOf(after), AddressOf(there), runs, facing, AddressOf(moves), AddressOf(over_the_line_), AddressOf(hold.how),
-                     AddressOf(unused), AddressOf(hold.unsure), Me()) ||
+                     AddressOf(unused), AddressOf(hold.unsure), Me(), command_) ||
           (catches && int(uint32_t(Fps()) >> 1) < At<int32_t>(memory_ + kMemoryCatchTime)))
         return;  // he will have it later
     }
