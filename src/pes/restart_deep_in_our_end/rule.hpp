@@ -15,9 +15,10 @@ bool Is(He& he, const Numbers& n) {
   he.LookAtTheField();
   const float limit = n.inside_m - he.FieldAt18();
   const float end = he.End(), half = he.FieldAt1C();
-  if (!(limit <= end * he.BallX()) && !(half <= std::fabs(he.BallZ()))) return true;
-  if (!(end * he.SeenBallX() <= limit)) return false;
-  return std::fabs(he.SeenBallZ()) <= half;
+  // Written the ways round that take PES's side for a number that is not one.
+  if (limit > end * he.BallX() && half > std::fabs(he.BallZ())) return true;
+  if (end * he.SeenBallX() > limit) return false;
+  return !(std::fabs(he.SeenBallZ()) > half);
 }
 
 }  // namespace pes::restart_deep_in_our_end
