@@ -108,4 +108,4 @@ void Step(PesState& s) {
 
 }  // namespace
 
-PES_REPLACE_ORDERS(140925470, Step)
+PES_REPLACE(140925470, Step)

@@ -42,4 +42,4 @@ void Run(PesState& s) {
 
 }  // namespace
 
-PES_REPLACE(1405EFBD0, Run)
+PES_REPLACE(1405EFBD0, Run, {s.gpr[RDX] + kSum, 8}, {s.gpr[RDX] + kMeasure, 4})

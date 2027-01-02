@@ -80,4 +80,4 @@ void BenchPlace(PesState& s) {
 
 }  // namespace
 
-PES_REPLACE_ORDERS(1409270F0, BenchPlace, {s.gpr[RCX] + kActorPlace, sizeof(Vec3)}, {s.gpr[RCX] + kActorSeen, 1})
+PES_REPLACE(1409270F0, BenchPlace, {s.gpr[RCX] + kActorPlace, sizeof(Vec3)}, {s.gpr[RCX] + kActorSeen, 1})
