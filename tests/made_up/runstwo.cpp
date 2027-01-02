@@ -568,6 +568,14 @@ MADE_UP_AT(140593E30, 140593E30) {
   c.CallAsGiven();
 }
 
+// (the AI, a man, a spot, a mate): his or the mate's place no number.
+MADE_UP_AT(1405A2850, 1405A2850) {
+  const uint32_t man = uint32_t(c.Arg(2)), mate = uint32_t(c.Arg(4));
+  if (man < 22 && c.Chance(0.2)) c.Poke(c.Motion(int(man)) + 0x55C, kNan);
+  if (mate < 22 && c.Chance(0.2)) c.Poke(c.Motion(int(mate)) + 0x564, kNan);
+  c.CallAsGiven();
+}
+
 // (the teams, a man, his team's record or 0): the number his chance is held against is none: PES answers yes.
 MADE_UP_AT(140A54220, 140A54220) {
   const uint32_t man = uint32_t(c.Arg(2));

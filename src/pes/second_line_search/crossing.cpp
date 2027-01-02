@@ -25,7 +25,7 @@ bool IAmFarther(Crossing& ask, float mine, float his, const CrossingNumbers& num
   const bool i_run = ask.IsRunning(false), he_runs = ask.IsRunning(true);
   if (i_run) mine += -numbers.own_run_m;
   if (he_runs) his += -numbers.own_run_m;
-  return !(mine <= his);
+  return mine > his;  // no number is not farther, as in PES
 }
 
 bool CrossAsTheyAre(Crossing& ask, const Point3& at, float line_slack, const CrossingNumbers& numbers) {
@@ -71,7 +71,7 @@ bool AMatesWayComesFirst(Crossing& ask, const CrossingNumbers& numbers) {
   if (ask.BehindTheBall(false, 0.0f) || ask.BehindTheBall(true, 0.0f)) return false;
   const float my_bearing = ask.Bearing_deg(ask.Mine(), target);
   const float his_bearing = ask.MateBearing_deg();
-  const float my_side = 0.0f <= OffTheHeading(my_bearing, heading) ? 1.0f : -1.0f;
+  const float my_side = 0.0f > OffTheHeading(my_bearing, heading) ? -1.0f : 1.0f;
   const float his_side = 0.0f > OffTheHeading(his_bearing, heading) ? -1.0f : 1.0f;
   if (my_side == his_side) return false;
   if (numbers.least_parting_deg > std::fabs(ask.Difference_deg(my_bearing, his_bearing))) return false;
