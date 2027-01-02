@@ -62,9 +62,10 @@ bool OtherSideWinsIt(const Race& race, unsigned left) {
   return left < kNearlyOver && race.fouled_to_ball > race.fouling_to_ball && race.fouled_to_expected > race.fouling_to_expected;
 }
 
-bool WhistleWaits(FoulKind kind, int offside_degree, const Attack& attack) {
-  if (kind != FoulKind::kDirect && !(kind == FoulKind::kOffside && offside_degree == kTightOffside)) return false;
-  return attack.since_last_event < kEventSettles || attack.heads_for_goal || attack.shot || attack.about_to_shoot;
+bool WhistleMayWait(FoulKind kind, int offside_degree) {
+  return kind == FoulKind::kDirect || (kind == FoulKind::kOffside && offside_degree == kTightOffside);
 }
+
+bool IsStillSettling(unsigned since_last_event) { return since_last_event < kEventSettles; }
 
 }  // namespace pes::referee
