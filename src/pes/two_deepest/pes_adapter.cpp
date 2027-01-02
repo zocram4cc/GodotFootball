@@ -41,7 +41,8 @@ class Asked : public pes::two_deepest::Match {
   }
   void Sort() override { pes::CallFromPesFrame<void>(s_, pes_fn_140A79640, list_, 0); }
   uint32_t AtRank(uint32_t rank) override {
-    const uint64_t at = uint32_t(side_) < 2 ? uint64_t(side_) * pes::two_deepest::kTeamSize + rank : 0;
+    // Signed, as PES: a side below nought indexes below the list.
+    const uint64_t at = side_ < 2 ? uint64_t(int64_t(side_) * pes::two_deepest::kTeamSize) + rank : 0;
     return At<uint32_t>(list_ + kEntries + kEntryBytes * at);
   }
 
