@@ -14,13 +14,13 @@ float ReachAtPace(World& he, float reach, const Numbers& n) {
   if (he.HasClip() && he.IsClipOfKind6E540()) {
     const float kmh = he.PaceByPes();
     float share = 0.0f;
-    if (n.slow_kmh < kmh) share = kmh < n.touch_full_kmh ? (kmh - n.slow_kmh) / (n.touch_full_kmh - n.slow_kmh) : 1.0f;
+    if (!(kmh <= n.slow_kmh)) share = !(kmh >= n.touch_full_kmh) ? (kmh - n.slow_kmh) / (n.touch_full_kmh - n.slow_kmh) : 1.0f;
     const float own = share * n.touch_grows_by + n.touch_least_m;
     return own < reach ? own : reach;
   }
   const float kmh = he.PaceKmh();
   float share = 0.0f;
-  if (n.slow_kmh < kmh) share = kmh < n.full_kmh ? (kmh - n.slow_kmh) / (n.full_kmh - n.slow_kmh) : n.reach_grows_by;
+  if (!(kmh <= n.slow_kmh)) share = !(kmh >= n.full_kmh) ? (kmh - n.slow_kmh) / (n.full_kmh - n.slow_kmh) : n.reach_grows_by;
   const float own = share + n.reach_least_m;
   return own > reach ? own : reach;
 }
@@ -49,7 +49,7 @@ template <typename World>
 bool HasArrived(World& he, const Numbers& n = {}) {
   float reach = he.AskedReach();
   if (he.Count() != 0 && he.Count() - 1 != he.Index()) reach = ReachAtPace(he, reach, n);
-  if (reach <= 0.0f) return false;
+  if (!(reach > 0.0f)) return false;
   const float far = he.DistanceToPoint();
   if (reach > far) return Reached(he, far, n);
 
@@ -59,7 +59,7 @@ bool HasArrived(World& he, const Numbers& n = {}) {
   const float outgoing = he.SegmentOutOf();
   const float to_point = he.WayToPoint();
   const float to_next = he.WayToNextPoint();
-  if (std::fabs(he.Difference(incoming, to_point)) <= n.corner_over_deg) return false;
+  if (!(std::fabs(he.Difference(incoming, to_point)) > n.corner_over_deg)) return false;
   const float off_next = std::fabs(he.Difference(to_point, to_next));
   const float off_corner = std::fabs(he.Difference(to_point, outgoing));
   const float one = 0.0f > off_corner ? -1.0f : 1.0f, other = 0.0f > off_next ? -1.0f : 1.0f;
