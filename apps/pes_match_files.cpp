@@ -163,8 +163,11 @@ bool GameFiles::Load(const char* path) {
 }
 
 void ReadFiles() {
-  do RunLoadQueues();
-  while (ReadAskedFiles() && BesideReal());  // the original's main loop goes on while the recorder holds its match, and asks for three files more each time
+  // The original's main loop goes on while the recorder holds its match, and hands out three files more now and then until it has none.
+  constexpr int kQuietRounds = 8;
+  int quiet = 0;
+  do RunLoadQueues(), quiet = ReadAskedFiles() ? 0 : quiet + 1;
+  while (BesideReal() && quiet < kQuietRounds);
   std::erase_if(g_files.Absent(), [](uint64_t file) { return TakeFromList(kReadThread, file); });
 }
 

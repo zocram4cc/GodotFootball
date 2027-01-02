@@ -27,9 +27,10 @@ struct Head { uint32_t nth; uint64_t graph, time, clock_ns; double wall; uint8_t
 struct Recording {
   std::FILE* file = nullptr;
   std::vector<Range> ranges;
-  std::vector<uint64_t> memory, change;  // as PES's was before the step, and what the step after it changes, read one ahead
-  Head next;
-  bool has_next = false;
+  static constexpr int kAhead = 2;
+  struct Step { Head head; std::vector<uint64_t> change; bool there = false; };
+  std::vector<uint64_t> memory;       // as PES's was before the step
+  std::array<Step, kAhead> ahead;  // and what the steps after it change, read before they are needed
   struct Parted { int first, steps, last; };
   std::map<uint64_t, Parted> parted;  // a word's address -> since when, in how many steps, and when last
   bool follows = std::getenv("PES_REAL_FOLLOW") != nullptr;  // lay the recording's memory over ours after each comparison
@@ -52,16 +53,27 @@ struct Recording {
       at += length;
       at += std::strspn(at, "\n");
     }
-    memory.resize(words), change.resize(words);
-    Read();
+    memory.resize(words);
+    for (Step& step : ahead) step.change.resize(words), Read(step);
   }
-  void Read() { has_next = std::fread(&next, sizeof next, 1, file) == 1 && std::fread(change.data(), 8, change.size(), file) == change.size(); }
-  // The word of PES's memory at `va` now, or one step on.
-  uint32_t Word(uint64_t va, bool one_on) const {
+  void Read(Step& step) { step.there = std::fread(&step.head, sizeof step.head, 1, file) == 1 && std::fread(step.change.data(), 8, step.change.size(), file) == step.change.size(); }
+  // One step on: false at the recording's end.
+  bool Advance(Head& head) {
+    if (!ahead[0].there) return false;
+    for (size_t i = 0; i < memory.size(); ++i) memory[i] ^= ahead[0].change[i];
+    head = ahead[0].head;
+    std::rotate(ahead.begin(), ahead.begin() + 1, ahead.end());
+    Read(ahead.back());
+    return true;
+  }
+  // The word of PES's memory at `va` now, or some steps on.
+  uint32_t Word(uint64_t va, int steps_on) const {
     uint64_t at = 0;
     for (const Range& r : ranges) {
       if (r.begin <= va && va < r.end) {
-        const uint64_t i = at + (va - r.begin) / 8, pair = memory[i] ^ (one_on && has_next ? change[i] : 0);
+        const uint64_t i = at + (va - r.begin) / 8;
+        uint64_t pair = memory[i];
+        for (int step = 0; step < steps_on && ahead[size_t(step)].there; ++step) pair ^= ahead[size_t(step)].change[i];
         return uint32_t(pair >> (va % 8 * 8));
       }
       at += (r.end - r.begin) / 8;
@@ -138,20 +150,31 @@ void ComparePlayer(uint32_t nth, int frame) {
       std::fprintf(stderr, "player: step %d: +%zx ours %08x theirs %08x\n", frame, i * 4, word, one.words[i]);
 }
 
+// The scene between two spells of play (0x14047C830) goes on from its states 2 and 3 once its film is loaded, sets a mark in its cues and is in state 4.
+// When that is, is up to the PC in PES. Ours has the film at once: before PES had it, the mark and the state are taken back, and the next step asks again.
+void HoldScene() {
+  constexpr uint64_t kScene = 0x1436F3F88, kState = 0x1D8, kCues = 0x1436F4ED0, kCue_bytes = 0x48, kMarks = 8, kSetBy = 0xC;
+  constexpr uint32_t kLoads = 3, kLoaded = 4;
+  constexpr uint16_t kAsked = 1, kThere = 0x101;
+  const uint64_t scene = At<uint64_t>(kScene);
+  if (!scene || At<uint32_t>(scene + kState) != kLoaded) return;
+  for (const uint64_t cue : {kCues, kCues + 2 * kCue_bytes}) {  // the scene's, and a goal's second
+    if (At<uint16_t>(cue + kMarks) != kThere || uint16_t(Real().Word(cue + kMarks, 0)) != kAsked) continue;
+    Store(cue + kMarks, kAsked), Store(cue + kSetBy, uint32_t{0}), Store(scene + kState, kLoads);
+  }
+}
+
 void CompareWithReal(int frame) {
   frame += kFrom;
   constexpr int kTellFrames = 20000, kTellWords = 400;
   Recording& real = Real();
   Head head;
   do {  // a start from a state saved on the way: past what lies before it
-    if (!real.has_next) {
+    if (!real.Advance(head)) {
       std::fprintf(stderr, "real: the recording ends before step %d; %zu words parted in all\n", frame, real.parted.size());
       for (const auto& [va, p] : real.parted) std::fprintf(stderr, "real: word %llx %d %d %d\n", static_cast<unsigned long long>(va), p.first, p.steps, p.last);
       std::_Exit(0);
     }
-    for (size_t i = 0; i < real.memory.size(); ++i) real.memory[i] ^= real.change[i];
-    head = real.next;
-    real.Read();
   } while (int(head.nth) + 1 < frame);
   // What goes by the PC's clock is taken from the recording: how many pictures a second PES measured, which fades and replays go by, and what the fades
   // stand at, a wipe's being the time of its little film.
@@ -169,10 +192,15 @@ void CompareWithReal(int frame) {
   follow(At<uint64_t>(kSettings) + kPicturesASecond, At<uint64_t>(kSettings) + kPicturesASecond + 4);
   for (const uint64_t fade : ScreenFades())
     if (fade) follow(fade + kFadeState, fade + kFadeAhead_s);
-  // Where the player closes the menu of a break, ours is closed too.
-  constexpr uint64_t kNoMenu = 0x177C;
-  const uint64_t no_menu = At<uint64_t>(At<uint64_t>(At<uint64_t>(kGameSlot) + kGameMatchInfo) + kInfoBlock) + kBlockHeader + kNoMenu;
-  if (WaitsAtBreak() && !real.Word(no_menu, false) && real.Word(no_menu, true)) SendToMatch(kCloseBreakMenu);
+  HoldScene();
+  // Where the player closes the menu of a break or that of the kickers, ours is closed too: two steps before the owner of the match goes on.
+  const auto goes_on = [&](uint16_t state_and_step) {
+    const uint64_t state = At<uint64_t>(kMatchOwner) + kOwnerState;
+    return uint16_t(real.Word(state, 1)) != state_and_step && uint16_t(real.Word(state, 2)) == state_and_step;
+  };
+  constexpr uint16_t kBreakGoesOn = 0x0513, kShootOutGoesOn = 0x0414;  // the owner's state, and above it its step
+  if (InBreak() && goes_on(kBreakGoesOn)) SendToMatch(kCloseBreakMenu);
+  if (goes_on(kShootOutGoesOn)) SendToMatch(kKickersChosen);
   size_t differ = 0, fresh = 0, i = 0;
   for (const Range& r : real.ranges)
     for (uint64_t va = r.begin; va < r.end; va += 8, ++i) {
