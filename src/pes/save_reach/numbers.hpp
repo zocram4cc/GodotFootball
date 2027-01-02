@@ -12,7 +12,7 @@ struct Numbers {
 
   // The ball goes beyond the goal area's line, in the penalty area.
   float meets = 0.8f;              // m: running straight on, he is on the ball within the first second
-  float crosses_seconds = 1.8f;    // the ball crosses our line within this
+  double crosses_seconds = 1.8;    // the ball crosses our line within this; double as PES's, so the 108th frame of 60 a second counts
   float before_the_line = 0.5f;    // m short of the goal line counts as over it
   float ball_radius = 0x1.bd2d76p-4f;  // 0.109 m
   float post_slack = 0.326057792f;   // 0.326 m, three ball radii

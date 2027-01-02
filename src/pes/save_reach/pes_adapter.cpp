@@ -136,7 +136,7 @@ class Clearing : Match {
 
   bool CrossesSoon() {
     const double frames = double(over_the_line_);
-    if (frames > double(int64_t(uint32_t(Fps()))) * double(kPes.crosses_seconds)) return false;
+    if (frames > double(int64_t(uint32_t(Fps()))) * kPes.crosses_seconds) return false;
     const int32_t frame = over_the_line_;
     if (frame >= 250) return false;
     const Vec3& ball = BallAt(uint32_t(frame));
@@ -179,7 +179,8 @@ class Clearing : Match {
 
     const float theirs = FirstOfTheirs(kAnalysisBallTimes).distance_squared;  // frames until he is there
     const float way = float(way_);
-    if (flag_ && !(Field(kHalfLength) - radii <= -(way * in_two.x)) && !(FpsAsFloat() * kPes.reach_seconds > theirs) && meets == 0) return false;
+    // Not asked when GoesForIt took the ball off the last strike.
+    if (!flag_ && Field(kHalfLength) - radii > -(way * in_two.x) && !(FpsAsFloat() * kPes.reach_seconds > theirs) && meets == 0) return false;
     if (-(way * in_two.x) > Field(kHalfLength) + kPes.low_over_line && in_two.y > kPes.high_over_line) return false;
 
     const uint32_t holder = Holder();
@@ -284,7 +285,7 @@ class Clearing : Match {
       if (SquareSum(heads.x - x, heads.z - z) > kPes.turn_room_squared) return false;
     }
     const Vec3& ball = BallAt(int64_t(soonest));
-    if (!(ball.y <= Reach(4, height_))) {
+    if (ball.y > Reach(4, height_)) {
       if (At<uint8_t>(analysis_ + side_ + pes::keeper::kAnalysisBallInBox) != 0) return false;
       how_ = 0;
     }
@@ -357,7 +358,7 @@ class Clearing : Match {
     if (unknown_20_ != 21 && room > uint32_t(Fps()) * 2u / 3) return false;
     if (close) {
       const Vec3& soon = BallAt(ThirdOfASecond());
-      if (!(Reach(3, height_) <= soon.y)) how_ = 1;
+      if (Reach(3, height_) > soon.y) how_ = 1;
     }
     return true;
   }

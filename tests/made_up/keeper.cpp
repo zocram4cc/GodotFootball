@@ -165,3 +165,10 @@ MADE_UP(14058BD90) {
   if (c.Chance(0.3)) c.Poke(speed, c.Float(0, 0.5f));
   c.Call(c.Arg(1), c.Arg(2), c.Arg(3), c.Arg(4), speed, c.ArgFloat(6), kind, c.Arg(8), c.Arg(9), c.Arg(10), c.Arg(11), c.Arg(12), c.Arg(13));
 }
+
+// May he clear: a ball over the line at any frame round the 1.8 seconds PES allows (the 108th of 60 a second still counts).
+MADE_UP(140585020) {
+  const uint64_t over = c.Room(4, 0), how = c.Room(1, 0);
+  c.Poke(over, int32_t(9 * c.Int(0, 30)));
+  c.Call(c.Arg(1), c.Arg(2), over, how);
+}
