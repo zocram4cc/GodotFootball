@@ -44,8 +44,7 @@ class Pads {
 void PadOnSideReplaced(PesState& s) {
   const uint64_t entry = s.gpr[RSP];
   Pads pads(s, s.gpr[RCX]);
-  // PES compares the side as a whole register
-  const uint64_t side = s.gpr[RDX];
+  const uint32_t side = uint32_t(s.gpr[RDX]);  // PES compares its low half alone
   const int at_most = int(uint32_t(s.gpr[R8]));
   s.gpr[RSP] = entry - kFrame;
   const bool holds = side <= 1 && Holds(pads, int(side), at_most);
