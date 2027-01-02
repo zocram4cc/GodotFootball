@@ -147,7 +147,7 @@ class Choice {
       if (gap > kCloseCall) return true;
       const Vec3 me = m_.Position(player_), him = m_.Position(second.player);
       if (std::fabs(post_z - him.z) > std::fabs(post_z - me.z)) return true;
-      if (kNotEvenClose < gap || way != kNearPost) return false;
+      if (!(kNotEvenClose >= gap) || way != kNearPost) return false;  // a gap that is no number: not close, as PES
       // The near post is still his if he is wide of it on the far side, or nearer the ball than the second.
       if (!(kWideOfTheGoal_m > std::fabs(me.z)) && Sign(me.z) == Sign(f_.ball_z)) return false;
       return std::fabs(him.z - f_.ball_z) > std::fabs(me.z - f_.ball_z);
@@ -156,12 +156,12 @@ class Choice {
     if (first.player >= kMen) return true;
     const float gap = std::fabs(second.value - first.value);
     const Vec3 me = m_.Position(player_), him = m_.Position(first.player);
-    if (!(kNotEvenClose < gap) && way == kNearPost &&
+    if (kNotEvenClose >= gap && way == kNearPost &&
         (kWideOfTheGoal_m > std::fabs(him.z) || Sign(him.z) != Sign(f_.ball_z)) &&
         std::fabs(me.z - f_.ball_z) > std::fabs(him.z - f_.ball_z))
       return false;
-    if (kCloseCall < gap) return false;
-    return !(std::fabs(post_z - him.z) < std::fabs(post_z - me.z));
+    if (!(kCloseCall >= gap)) return false;
+    return std::fabs(post_z - him.z) >= std::fabs(post_z - me.z);
   }
 
   int32_t OtherPost(int32_t way) {

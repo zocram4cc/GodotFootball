@@ -488,6 +488,7 @@ MADE_UP_AT(140694D10, 140694D10) { NoNumberCase(c); }
 MADE_UP_AT(14068E300, 14068E300) { NoNumberCase(c); }
 MADE_UP_AT(14068DE30, 14068DE30) { NoNumberCase(c); }
 MADE_UP_AT(1405A1CC0, 1405A1CC0) { NoNumberCase(c); }
+MADE_UP_AT(140617CA0, 140617CA0) { NoNumberCase(c); }  // which post: the gap between the two best is no number
 
 // (the teams, a man, his team's record or 0): the number his chance is held against is none: PES answers yes.
 MADE_UP_AT(140A54220, 140A54220) {
