@@ -51,10 +51,13 @@ void Covering::Run(CoverMemory& memory, uint64_t working) {
     }
   }
   if (!pes::Call<bool>(s_, pes_fn_140CA1A50, kToggleCover)) return;
-  if (Play() != kInPlay) {
-    memory.last = Cover{};
-    return;
-  }
+  // Forgotten, but for the seed's x, which PES leaves as it was.
+  const auto forget = [&memory] {
+    Cover none;
+    none.seed.x = memory.last.seed.x;
+    memory.last = none;
+  };
+  if (Play() != kInPlay) return forget();
   const uint64_t event = Event(0);
   if (At<int32_t>(event + kEventRestartKind) == kRestartOfOurKeeper && At<int32_t>(event + kEventType) == kEventOfARestart) {
     const Vec3& ball = BallToMeet();
@@ -62,10 +65,7 @@ void Covering::Run(CoverMemory& memory, uint64_t working) {
     const uint32_t areas = pes::Call<uint32_t>(s_, pes_fn_140A72E70, At<uint64_t>(Main() + kMainField), ball.x, ball.z, AddressOf(forward));
     if (areas >> kPenaltyAreaBit & 1) return;  // the record keeps what it had
   }
-  if (At<uint8_t>(working + kTeamHasTheBall)) {
-    memory.last = Cover{};
-    return;
-  }
+  if (At<uint8_t>(working + kTeamHasTheBall)) return forget();
 
   // The man covered: the one who faces the carrier, or else the one who goes for the ball.
   uint32_t facing = kNoMan, going = kNoMan;
@@ -77,10 +77,7 @@ void Covering::Run(CoverMemory& memory, uint64_t working) {
   }
   Cover cover;
   cover.covered = int32_t(facing != kNoMan ? facing : going);
-  if (uint32_t(cover.covered) == kNoMan) {
-    memory.last = Cover{};
-    return;
-  }
+  if (uint32_t(cover.covered) == kNoMan) return forget();
 
   cover.well_placed = IsWellPlaced(Player(cover.covered), memory.last.well_placed);
   cover.seed = SeedPoint(cover);
