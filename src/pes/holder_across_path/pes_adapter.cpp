@@ -71,7 +71,7 @@ bool RunsAcross(PesState& s, uint64_t match_ai, uint32_t player) {
     if (Squared(from.x - to.x, from.z - to.z) > Squared(mine.x - to.x, mine.z - to.z) &&
         Squared(mine.x - from.x, mine.z - from.z) > Squared(meet.x - from.x, meet.z - from.z))
       continue;
-    if (!(Squared(holders.x - meet.x, holders.z - meet.z) <= Squared(mine.x - meet.x, mine.z - meet.z))) continue;
+    if (Squared(holders.x - meet.x, holders.z - meet.z) > Squared(mine.x - meet.x, mine.z - meet.z)) continue;
     const uint32_t mine_there = Ask<uint32_t>(s, pes_fn_140655660, match_ai, player, AddressOf(meet), 0, uint8_t(0));
     const uint32_t his_there = Ask<uint32_t>(s, pes_fn_140655660, match_ai, holder, AddressOf(meet), 0, uint8_t(0));
     return mine_there > his_there;
