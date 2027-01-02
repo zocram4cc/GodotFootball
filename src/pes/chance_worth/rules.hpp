@@ -43,8 +43,9 @@ inline float OnCircle(float a) { return 0.0f > a ? a + 360.0f : a >= 360.0f ? a 
 
 // 1 within `near` of the goal, 0 beyond `far`.
 inline float Nearness(float to_goal_m) {
-  if (!(kRunIn.near_goal_m < to_goal_m)) return 1.0f;
-  if (!(to_goal_m < kRunIn.far_goal_m)) return 0.0f;
+  // A distance that is not a number takes the ramp, as PES's jumps do.
+  if (kRunIn.near_goal_m >= to_goal_m) return 1.0f;
+  if (to_goal_m >= kRunIn.far_goal_m) return 0.0f;
   return (to_goal_m - kRunIn.far_goal_m) / -45.0f;
 }
 

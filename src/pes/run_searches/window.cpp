@@ -51,7 +51,7 @@ bool IsCrossOn(Match& m, const Numbers& n, int side, uint32_t holder) {
   // Asked of the side: the ball must be as wide as the box some way out, and less wide the farther up it is.
   if (asked) {
     float share = 1.0f;
-    if (n.ball_deep_for_any_width_m < up) {
+    if (!(n.ball_deep_for_any_width_m >= up)) {  // a depth that is not a number takes the ramp, as PES's jump does
       const float from = box * n.width_grows_from_box_share;
       share = !(up >= from) ? (up - from) / (n.ball_deep_for_any_width_m - from) : 0.0f;
     }

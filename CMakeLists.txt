@@ -367,9 +367,6 @@ if(_pes_frame_layer)
        src/pes/marking_needs/at_restart.cpp
        src/pes/marking_needs/may_mark_there.cpp
        src/pes/marking_needs/among_set_men.cpp
-       src/pes/marking_needs/set_role.cpp
-       src/pes/marking_needs/goal_side.cpp
-       src/pes/marking_needs/left_out.cpp
        src/pes/marking_needs/inside_ball.cpp
        src/pes/marking_needs/may_pair.cpp
        src/pes/marking_needs/by_the_spot.cpp

@@ -107,19 +107,6 @@ struct Numbers {
   // Metres beyond the outermost set man across the pitch: marked last time, or not.
   float width_past_marked_m = 3.0f, width_past_m = 5.0f;
 
-  // --- how far a man is from the goal side of an opponent (0x140526430) ---
-  // Squared metres of the opponent from our goal's middle: inside the first, and inside the second.
-  float at_goal_m2 = 225.0f, near_goal_m2 = 1225.0f;
-  // Degrees the man may be off. At goal: this. Elsewhere the base, plus `close_extra` for a man within 1 m of him, falling to nothing at 2 m.
-  float off_at_goal = 10.0f, off_near = 30.0f, off_far = 60.0f, off_close_extra = 50.0f;
-  float close_from_m = 1.0f, close_to_m = 2.0f;
-
-  // --- is an opponent left out of those who need a marker (0x140528070) ---
-  // Seconds a pass or shot motion may still have left (0x14259BDD8 and the like: 0.3).
-  float motion_left_s = 0.30000001192092896f;
-  // Their keeper is left unless he is this far (metres) past our line or the ball.
-  float keeper_past_m = 20.0f;
-
   // --- the weight of an opponent inside a wide ball (0x140529490) ---
   // Metres across from the ball towards the ball's own touchline: full from -30 to -3, none below -35 or above 3.
   float inside_none_m = -35.0f, inside_full_m = -30.0f, level_full_m = -3.0f, level_none_m = 3.0f;
@@ -135,9 +122,6 @@ struct Numbers {
   // --- one of theirs alone by the spot at a restart of kind 4 (0x14052C720) ---
   // The nearest is within 15 m, the second beyond 19; both 2 m closer to each other when a man is given.
   float alone_first_m = 15.0f, alone_second_m = 19.0f, alone_given_m = 2.0f;
-
-  // --- the ball is in or going into our area (0x140529F60) ---
-  float area_front_m = 4.0f;  // metres past the field's +0x18 line
 
   // --- the wide man of a restart (0x14062C400) ---
   // The event's taker within this of the ball (400 m2), for so many seconds of the match's count at +0x119C.
