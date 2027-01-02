@@ -2,7 +2,7 @@
 
 PES's chance, counter, second-line and line-break runs share one test of whether a man's run is over (`0x140688C00`), asked each time his run is
 looked at, after each run's own first checks and minimum time (for the chance run see [its own README](../chance_run/README.md)). This module is that
-test by hand. It decides in this order; the rules of its own that it asks are still PES's translated functions.
+test by hand. It decides in this order; the rules of its own that it asks are in [stop_first](../stop_first/README.md), [stop_second](../stop_second/README.md), [stop_list](../stop_list/README.md) and their neighbours.
 
 In short: a run ends when the ball is coming to him, when he is out of where it can go (beyond the line, too deep, too far behind the ball), when the
 man on the ball has turned from him or cannot reach him, or when another man does the same job. It goes on while the man on the ball is about to play
@@ -29,7 +29,7 @@ The run ends (**over**) or goes on (**on**) at the first line that holds.
 | 9 | the man on the ball is past the first 0.15 s of a kick, or has struck it, and it goes to him (`0x1405A7D10`) | over | `0x140688FCB` |
 | 10 | the man on the ball has him as pass target and his kick is struck or within 0.15 s of it | on | `0x140689040` |
 | 11 | he is no more than 0.7 m beyond the offside line and within 0.3 s of a tick his think noted (`+0x14A8`, OPEN) | on | `0x1406890D0` |
-| 12 | he is at the goal-area line (`0x14068F600`), or, he having no word from the coach, another man without one already runs to the same depth (`0x14068BD90`) | over | `0x14068914E` |
+| 12 | he is at the goal-area line (`0x14068F600`). (PES also asks whether another man already runs to the same depth, `0x14068BD90`, but its loop skips every turn, so that never ends a run) | over | `0x14068914E` |
 | 13 | a ball event of kind 4 by the other side, he more than 3.9 m from the ball (kind: INF a clearance) | over | `0x140689184` |
 
 From here `held` means his order holds him to the run: the order's flag `+0x30` (OPEN) and the coach has a word for him, or think state 6, or order kind 10.

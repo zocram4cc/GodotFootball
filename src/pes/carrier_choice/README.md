@@ -26,11 +26,11 @@ rule forbids. The rules:
 
 In a running match the dribble was never in the list, so its rules are proven only with lists made up for the test.
 
-## Still translated
+## Asked of other modules
 
-The passes into space, in front of goal, one-two, safe and long, the crosses and the clearance. By hand are what he sees of the mates
-([carrier_passes](../carrier_passes/README.md)), the order of the list ([carrier_list](../carrier_list/README.md)), the shot
-([carrier_shot](../carrier_shot/README.md)) and the pass forward ([carrier_forward](../carrier_forward/README.md)).
+The passes and crosses the list is made of are each in their own module: [carrier_space](../carrier_space/README.md), [carrier_in_front](../carrier_in_front/README.md), [carrier_one_two_pass](../carrier_one_two_pass/README.md),
+[carrier_safe_pass](../carrier_safe_pass/README.md), [carrier_long_ball](../carrier_long_ball/README.md), [carrier_cross](../carrier_cross/README.md), [carrier_early_cross](../carrier_early_cross/README.md) and [carrier_clear](../carrier_clear/README.md); what he sees of the mates is
+[carrier_passes](../carrier_passes/README.md), the order of the list [carrier_list](../carrier_list/README.md), the shot [carrier_shot](../carrier_shot/README.md) and the pass forward [carrier_forward](../carrier_forward/README.md).
 
 ## Proof
 

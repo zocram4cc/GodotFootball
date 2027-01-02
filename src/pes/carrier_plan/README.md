@@ -40,10 +40,10 @@ So the most a chance can gain from abilities is 45 points, and one playing style
 
 **The team's setting Build Up** counts in the long ball and the cross: with Long Pass everybody counts as a crosser, and crosses without waiting.
 
-## Still translated
+## Asked of other modules
 
-Which mate a plan is for, the crossing zones, how near the opponents are and the stage of the attack; and what he then does with the plan (which passes he
-looks at, where he runs).
+Which mate a plan is for and the crossing zones ([asked_more](../asked_more/README.md), [small_records_longmate](../small_records_longmate/README.md)), how near the opponents are, and what he then does with
+the plan (which passes he looks at, where he runs).
 
 ## Proof
 

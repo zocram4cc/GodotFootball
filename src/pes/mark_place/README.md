@@ -1,8 +1,7 @@
 # Where a marker stands
 
 After [the marking](../marking/README.md) has given each man of a computer team an opponent, `0x140628400` finds, every frame, the place he goes to. Written by
-hand here: that run, the choice of the place (`0x140623750`) and the four functions beside it that look, remember, follow and keep. **Still translated**: the
-rate (`0x1406216A0`) and the two blends with the formation place (`0x140625E00`, `0x1406276B0`).
+hand here: that run, the choice of the place (`0x140623750`) and the four functions beside it that look, remember, follow and keep. Also by hand (`blend_x.cpp`, `blend_z.cpp`, `rate.cpp`): the rate (`0x1406216A0`) and the two blends with the formation place (`0x140625E00`, `0x1406276B0`).
 
 The numbers are in `numbers.hpp`.
 
@@ -29,10 +28,7 @@ The numbers are in `numbers.hpp`.
 
 ## Odd, and kept
 
-- PES keeps the ten metres from a corner a second time in the open-play branch; a corner never gets there (it is a set piece), so it is left out.
 - PES fetches the marking table and reads nothing of it.
-- Off the keeper, PES also has a case for one crossing of the circle and for the nearer of two; a place inside the circle always has two and takes the farther,
-  so only that is written.
 
 ## The depth
 

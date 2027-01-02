@@ -6,7 +6,7 @@ for an attacker who is not being answered for as the man at the ball. Its counte
 ## A man of the field
 
 He decides nothing: he does what his side has ordered (BASE_POSITION with nothing ordered). Everything below is the goalkeeper's, and only while
-`0x140509890` (shared, still translated) does not hand him the order as well.
+`0x140509890` (shared, [keeper_give](../keeper_give/README.md)) does not hand him the order as well.
 
 ## The goalkeeper without the ball
 
@@ -35,7 +35,7 @@ hold: PLAY_LONG_PASS.
    12); else GK Long Throw picks a man (`0x140509F60`), GK Low Punt picks one (`0x14050A210`), else the plain throw's pick (`0x14050A4A0`).
    With the ball out of play he waits 2 s and takes the plain pick.
 
-The three picks are still translated; `docs/atlas/gk.md` describes them.
+The three picks are [keeper_give](../keeper_give/README.md); `docs/atlas/gk.md` describes them.
 
 ## Open
 

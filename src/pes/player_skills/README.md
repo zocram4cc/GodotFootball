@@ -101,7 +101,7 @@ PES keeps its 41 skills as one bit each in a player's row; ours take the bits it
 So they count from the next match PES loads. A match that already stands, from a saved state, keeps the men it has.
 
 What a skill does stands where the rule is, if the rule is by hand: All Out in [running](../running/README.md), coming out for a ball in
-[keeper_rush](../keeper_rush/README.md). The other rules are still PES's own functions. `pes_adapter.cpp` answers them in the two functions that tell a
+[keeper_rush](../keeper_rush/README.md). Elsewhere a rule asks a man's number. `pes_adapter.cpp` answers those in the two functions that tell a
 man's number (`0x140A62D90`, `0x140A641D0`), by the place that asks, and in the two that read PES's lists of single players.
 
 PES's own man keeps what he has: where PES asks a man's number for one of these rules, one who has the skill answers with the number the rule was made for.

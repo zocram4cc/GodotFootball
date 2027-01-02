@@ -11,7 +11,7 @@ hand in place of two translated functions.
 1. One part without the ball thinks, by whether his side has it (a goalkeeper: by who played it last).
 2. Then the man at the ball (0x142110D30). **When he has a command, it counts**; else the part without the ball.
 
-The part for his side having the ball (0x142111DB0, also the goalkeeper's throw and kick) is still translated; the other is
+The part for his side having the ball (0x142111DB0, also the goalkeeper's throw and kick) is [side_has_ball](../side_has_ball/README.md); the other is
 [without_ball](../without_ball/README.md).
 
 ## Proof

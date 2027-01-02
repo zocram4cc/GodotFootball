@@ -42,9 +42,10 @@ Whether he may make a standing tackle now, and whether he may slide. PES's own r
 - `aggression` as an ability plays no part here.
 - After one kind of event of his own (11; not known what it is) a man does not slide for 10 s.
 
-## Still translated
+## Asked of other modules
 
-Whether the slide reaches a loose ball (`140973000`) or one an opponent has (`140972870`), and which motion the tackle becomes.
+Whether the slide reaches a loose ball (`140973000`, [slide_loose_ball](../slide_loose_ball/README.md)) or one an opponent has (`140972870`, [defender_search](../defender_search/README.md)). Which
+motion the tackle becomes is not here.
 
 ## Proof
 

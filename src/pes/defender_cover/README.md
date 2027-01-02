@@ -44,10 +44,11 @@ covers, none at a fit of 50; meanwhile nobody covers from that place.
 - At attack level -1 (all behind) the line of cover gets nothing added, though 0 takes 40 m off.
 - PES reads a byte in its record of the places that nothing ever sets; a second test of a narrow man compares a number with itself. Both are left out.
 
-## Still translated
+## Asked of other modules
 
-The counting of the lines (`14063FA70`), who is on the ball's side of his line (`1406405C0`), the receiver's room (`140697560`), the lane test
-(`140A53DF0`), the order's writers and its priority (`140A40000`, `140A42940`), and the callers above `140535C60`.
+The counting of the lines (`14063FA70`, [line_count](../line_count/README.md)), who is on the ball's side of his line (`1406405C0`, [defender_reach](../defender_reach/README.md)), the receiver's room
+(`140697560`, [defender_search](../defender_search/README.md)), the lane test (`140A53DF0`, [asked_more](../asked_more/README.md)), and the order's writers and its priority (`140A40000`, `140A42940`,
+[side_orders](../side_orders/README.md)). The callers above `140535C60` are still PES's.
 
 ## Proof
 
