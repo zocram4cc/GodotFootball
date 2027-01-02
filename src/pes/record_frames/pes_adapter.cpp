@@ -1,9 +1,9 @@
 // 0x1406AF8E0, asked by 0x140705250: how many frames a block of a record lasts.
 #include <cmath>
 #include <cstdint>
-#include <xmmintrin.h>
 
 #include "../pes_call.hpp"
+#include "../pes_convert.hpp"
 #include "../pes_replace.hpp"
 #include "../team_shape.hpp"
 
@@ -41,7 +41,7 @@ void Ask(PesState& s) {
   frames *= rate;
   frames += 0.5f;
   s.gpr[RSP] += 0x38;
-  s.gpr[RAX] = uint32_t(_mm_cvttss_si32(_mm_set_ss(frames)));
+  s.gpr[RAX] = uint32_t(pes::Cvtt32(frames));
 }
 
 }  // namespace

@@ -2,6 +2,7 @@
 #include <cmath>
 #include <cstdint>
 
+#include "../pes_convert.hpp"
 #include "../pes_replace.hpp"
 #include "../team_shape.hpp"
 #include "numbers.hpp"
