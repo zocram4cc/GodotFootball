@@ -47,7 +47,7 @@ float Reckon(PesState& s, uint64_t object, uint64_t block, int32_t line) {
     if (At<int32_t>(block + kManLine + 8 * slot) != line) continue;
     float x = At<float>(CallFromPesFrame<uint64_t>(s, pes_fn_140A48A10, Main(), player) + kBodyPlace);
     const float off = x - expected;
-    if (!(std::fabs(off) <= kNumbers.man_counts_within_m))
+    if (std::fabs(off) > kNumbers.man_counts_within_m)  // a difference that is not a number keeps his own place, as PES's jump does
       x = (0.0f > off ? -1.0f : 1.0f) * kNumbers.man_counts_within_m + expected;
     sum += x;
     ++count;
