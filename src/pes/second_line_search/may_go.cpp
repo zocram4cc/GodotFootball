@@ -7,10 +7,11 @@ namespace {
 
 float Square(float x, float z) { return z * z + x * x; }
 
-bool AMateHasTheSpot(MayGo& ask, bool hole_player, int passer, const MayGoNumbers& numbers) {
+bool AMateHasTheSpot(MayGo& ask, bool has_partner, bool hole_player, int passer, const MayGoNumbers& numbers) {
   for (int number = 0; number < 11; ++number) {
     int man = 0;
     if (!ask.IsAMateOnThePitch(number, man)) continue;
+    if (has_partner && ask.IsHisPartner(man)) continue;
     if (hole_player && passer == man) continue;
     const Spot mate = ask.MatePlace(man), spot = ask.Wanted();
     if (numbers.mate_at_spot_m2 > Square(mate.x - spot.x, mate.z - spot.z)) return true;
@@ -32,12 +33,13 @@ bool TooFarFromABallWonNearby(MayGo& ask, const MayGoNumbers& numbers) {
 
 bool MayRunToTheSpot(MayGo& ask, const MayGoNumbers& numbers) {
   if (!ask.SpotIsAllowed()) return false;
-  if (ask.WasPickedByASearch()) return true;
-  const bool hole_player = ask.IsHolePlayer();
+  if (ask.WasPickedAlone()) return true;
+  const bool has_partner = ask.WasPickedWithAPartner(), hole_player = ask.IsHolePlayer();
   const int passer = ask.Passer();
-  if (AMateHasTheSpot(ask, hole_player, passer, numbers)) return false;
-  if (!hole_player && ask.RefusedWithoutTheStyle()) return false;
+  if (AMateHasTheSpot(ask, has_partner, hole_player, passer, numbers)) return false;
+  if (!has_partner && !hole_player && ask.RefusedWithoutTheStyle()) return false;
   if (ask.AMateTakesTheSpot()) return false;
+  if (has_partner) return true;
   if (!ask.PathIsOpen()) return false;
   if (std::fabs(ask.Mine().z) < ask.PitchLine1C() && numbers.inside_turn_deg > std::fabs(ask.TurnFromTheBall_deg())) return false;
   if (TooFarFromABallWonNearby(ask, numbers)) return false;
