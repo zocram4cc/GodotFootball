@@ -460,6 +460,14 @@ MADE_UP_AT(142136330, 142136330) {
   c.CallAsGiven();
 }
 
+// ---- The place across of one who is none of the 22: his mark is looked up at place 0 ----
+MADE_UP_AT(1406276B0, 1406276B0) {
+  const uint64_t team = c.Arg(3);
+  c.Poke(team + 0xB8D0, c.Chance(0.5) ? At<uint32_t>(team + 0x558) : uint32_t(255));  // the man singled out, or nobody
+  c.s.gpr[9] = uint64_t(c.Int(20, 25));
+  c.CallAsGiven();
+}
+
 // ---- The pitch's parts, asked about a value that is no number too ----
 MADE_UP_AT(140A72FB0, 140A72FB0) {
   const float no_number = __builtin_nanf("");
