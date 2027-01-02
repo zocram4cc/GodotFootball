@@ -63,7 +63,7 @@ class Bars : Reading {
       const uint32_t first = player < uint32_t(kTeamSize) ? 0 : kTeamSize;
       time = At<float>(analysis + kAnalysisTimes + 8 * uint64_t(At<uint8_t>(analysis + player + kAnalysisTimeOfMan) + first));
     }
-    const float frames = float(uint32_t(int64_t(time)));
+    const float frames = float(int64_t(time));
     const uint64_t now = Body(player);
     const float x = frames * At<float>(now + kBodyVelocity) + At<float>(now + kBodyPlace);
     const float z = frames * At<float>(now + kBodyVelocity + 8) + At<float>(now + kBodyPlace + 8);

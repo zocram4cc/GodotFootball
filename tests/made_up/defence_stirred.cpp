@@ -119,7 +119,12 @@ STIRRED(140A4E7C0)
 STIRRED(140A50E00)
 STIRRED(140A51D50)
 STIRRED(140A53690)
-STIRRED(140A55D40)
+// The pads of a side, half the time with something left in the high half of the side's register.
+MADE_UP_AT(140A55D40, 140A55D40) {
+  Stir(c);
+  if (c.Chance(0.5)) c.s.gpr[2] |= uint64_t(c.Int(1, 1000)) << 32;
+  c.CallAsGiven();
+}
 STIRRED(140A72FB0)
 STIRRED(140A74DB0)
 STIRRED(140A76440)
