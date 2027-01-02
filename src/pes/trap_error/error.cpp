@@ -36,8 +36,9 @@ class FirstTouch {
 
   void TurnAside() {
     const auto& n = n_.aside;
-    float most = std::min(AsideAtMost(), AngleBetween(BearingOf(ball_.way), BearingOf(m_.ball.comes)));
-    most = std::min(most, m_.motion.is_3438 ? n.at_most_with_motion_3438 : n.at_most_ever);
+    // PES's minss and maxss hand back their second number for a NaN, std::min and std::max their first: hence the order of the arguments, here and below.
+    float most = std::min(AngleBetween(BearingOf(ball_.way), BearingOf(m_.ball.comes)), AsideAtMost());
+    most = std::min(m_.motion.is_3438 ? n.at_most_with_motion_3438 : n.at_most_ever, most);
     const bool evenly = m_.motion.errs_evenly || m_.motion.lifts_the_ball;
     const float aside = (dice_.MeanShare(evenly ? 1 : 2) - 0.5f) * (most + most);
     ball_.way = Turned(ball_.way, aside);
@@ -49,7 +50,7 @@ class FirstTouch {
     const float most = in_the_air_ ? n.at_most_in_the_air : n.at_most;
     const float speed = Length(m_.ball.comes), too_fast = PerTick(m_.control * m_.control * n.too_fast_with_control + n.too_fast);
     if (!(speed > too_fast)) return most;
-    return most + (in_the_air_ ? n.more_in_the_air : n.more) * std::min((speed - too_fast) / PerTick(n.over), 1.0f);
+    return most + (in_the_air_ ? n.more_in_the_air : n.more) * std::min(1.0f, (speed - too_fast) / PerTick(n.over));
   }
 
   float ControlUnderPressure() const {
@@ -101,7 +102,7 @@ class FirstTouch {
       way.y = rises;
       return;
     }
-    const float pace = std::max(std::sqrt(left_for_pace), LengthOnTheGround(wanted_) * n.keeps_of_its_pace);
+    const float pace = std::max(LengthOnTheGround(wanted_) * n.keeps_of_its_pace, std::sqrt(left_for_pace));
     const Vec3 on_the_ground = Direction({way.x, 0, way.z});
     way = {pace * on_the_ground.x, rises, pace * on_the_ground.z};
   }
@@ -109,7 +110,7 @@ class FirstTouch {
   void PlayDown(float more) {
     ball_.way.y -= more;
     const float came = m_.ball.comes.y;
-    if (wanted_.y > came) ball_.way.y = std::max(ball_.way.y, came);
+    if (wanted_.y > came) ball_.way.y = std::max(came, ball_.way.y);
   }
 
   void MissThePace(float lacks) {
