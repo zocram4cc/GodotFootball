@@ -311,7 +311,7 @@ class SecondMan : Defence {
   // The ball is up, will be up or leaps.
   bool BallIsHigh() {
     float height = At<float>(ball_ + kBallHeight);
-    if (height <= 0) height = BallNow().y;
+    if (!(height > 0)) height = BallNow().y;
     return height > kPes.second.ball_is_high || At<float>(ball_ + kBallRise) > kPes.second.ball_is_high;
   }
 
@@ -370,14 +370,14 @@ class SecondMan : Defence {
     const uint32_t passer = EventBy(Event(0));
     if (!IsPlayer(passer)) return false;
     const float their_attack = At<int8_t>(TeamOf(Opposite(side_)) + kTeamForward) == -1 ? 270.0f : 90.0f;
-    return AngleBetween(their_attack, Bearing(Position(passer), Position(p_.carrier))) <= n.pass_goes_forward;
+    return !(AngleBetween(their_attack, Bearing(Position(passer), Position(p_.carrier))) > n.pass_goes_forward);
   }
 
   bool MayASecondCome(Reason reason) {
     const auto& n = kPes.second;
     if (At<float>(ball_ + kBallHeight) > n.ball_is_high || IsPlayer(Goer())) return false;
     if (ChasesTheGame() || IsOrdered(kGegenpress) || AttackLevel() >= kAllForward || reason == kAtHisHeels || FirstManHasHim()) return true;
-    return AngleBetween(Facing(Body(p_.carrier)), Wrapped(At<float>(team_ + kTeamAttackHeading))) <= n.carrier_turned_from_our_goal;
+    return !(AngleBetween(Facing(Body(p_.carrier)), Wrapped(At<float>(team_ + kTeamAttackHeading))) > n.carrier_turned_from_our_goal);
   }
 
   bool FirstManHasHim() {
@@ -444,11 +444,11 @@ class SecondMan : Defence {
                            .carrier_runs_at_him = will.level == kHighestLevel && CarrierRunsAt(he),
                            .is_past_the_carrier = (forward * 0.0f + carrier.x) * forward < forward * he.x};
       if (!IsInReach(reach, will, reason) || MustStay(player, reason)) continue;
-      if (reason == kHelps && !((line == from || will.gegenpress) && line != kDefence && OrderOf(number) != kGoalCover &&
-                                FromTheFirst(he) >= (reach.already_he ? n.already_he_from_another_side : n.from_another_side)))
+      if (reason == kHelps && (!(line == from || will.gegenpress) || line == kDefence || OrderOf(number) == kGoalCover ||
+                               FromTheFirst(he) < (reach.already_he ? n.already_he_from_another_side : n.from_another_side)))
         continue;
-      if (reason == kShutIn && !((reach.already_he || FromTheFirst(he) >= n.shut_in_from_another_side) &&
-                                 forward * he.x - n.out_of_place <= forward * At<Vec3>(team_ + kTeamPlaces + sizeof(Vec3) * number).x + (reach.already_he ? n.out_of_place_already_he_adds : 0)))
+      if (reason == kShutIn && ((!reach.already_he && FromTheFirst(he) < n.shut_in_from_another_side) ||
+                                forward * he.x - n.out_of_place > forward * At<Vec3>(team_ + kTeamPlaces + sizeof(Vec3) * number).x + (reach.already_he ? n.out_of_place_already_he_adds : 0)))
         continue;
       if (reason == kAfterAPass) LetGoOfHisMan(player);
       Send(player, reason);
@@ -503,7 +503,7 @@ class SecondMan : Defence {
     const float forward = Forward(), line = At<float>(analysis_ + kAnalysisOffsideLines + kOffsideLineBytes * side_);
     const auto is_beyond = [&](float from, float by) { return (forward * by + from) * forward < forward * man.x; };
     if (!is_beyond(line, n.man_near_our_line)) return true;
-    if (!(forward * man.x <= forward * line + n.man_far_from_our_line) || is_beyond(ball.x, n.man_up_from_the_ball)) return false;
+    if (forward * man.x > forward * line + n.man_far_from_our_line || is_beyond(ball.x, n.man_up_from_the_ball)) return false;
     const float down_to = std::abs(line - man.x) + n.other_behind_the_line;
     const uint32_t first = FirstByOrder(), keeper = Keeper();
     for (int other = 0; other < kTeamSize; ++other) {
@@ -562,7 +562,7 @@ class SecondMan : Defence {
     const auto& n = kPes.stays;
     const uint32_t me = Player(int(number)), his = LetsGoOf(number);
     if (!IsPlayer(his) || !IsPlayer(p_.carrier)) return false;
-    if (std::sqrt(NearestTo(p_.carrier).Squared(me)) < n.lets_go_of) return true;
+    if (std::sqrt(NearestTo(me).Squared(p_.carrier)) < n.lets_go_of) return true;
     const auto from_the_carrier = [&](uint32_t player) { return Wrapped(Call<float>(s_, pes_fn_140439FE0, analysis_, p_.carrier, player)); };
     return AngleBetween(OurGoalwards(), from_the_carrier(his)) < n.man_straight_behind || AngleBetween(from_the_carrier(his), from_the_carrier(me)) > n.man_beside;
   }
