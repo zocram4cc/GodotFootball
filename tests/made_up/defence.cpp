@@ -188,10 +188,6 @@ MADE_UP_AT(140633350, 140634470) { c.Call(c.Arg(2), c.Arg(3), c.Int(0, 21), c.In
 // The bench: a keeper brought on, and the side thrown forward.
 // GUESS: the arguments are read off the caller's call site or assumed; made-up memory stands in for what lies on its stack.
 MADE_UP_AT(140523A10, 140521090) { c.Call(c.Arg(1)); }
-// GUESS: the arguments are read off the caller's call site or assumed; made-up memory stands in for what lies on its stack.
-MADE_UP_AT(1405242A0, 140521090) { c.Call(c.Arg(1)); }
-// GUESS: the arguments are read off the caller's call site or assumed; made-up memory stands in for what lies on its stack.
-MADE_UP_AT(140520DE0, 140521090) { c.Call(c.Arg(1)); }
 
 // GUESS: the arguments are read off the caller's call site or assumed; made-up memory stands in for what lies on its stack.
 MADE_UP_AT(140687FB0, 140682770) { c.Call(c.Arg(1), c.Arg(2), c.Room(0x100, 0)); }
@@ -206,12 +202,6 @@ MADE_UP_AT(140A4F520, 140600E40) {
 }
 // GUESS: the arguments are read off the caller's call site or assumed; made-up memory stands in for what lies on its stack.
 MADE_UP_AT(140A6B1F0, 140927D50) { c.Call(At<uint64_t>(c.Main() + 0x400), c.Int(0, 21)); }
-// GUESS: the arguments are read off the caller's call site or assumed; made-up memory stands in for what lies on its stack.
-MADE_UP_AT(140A6BA90, 14044CE80) { c.Call(At<uint32_t>(c.Arg(1) + 0x27C0)); }
-// GUESS: the arguments are read off the caller's call site or assumed; made-up memory stands in for what lies on its stack.
-MADE_UP_AT(1405B8000, 1405B7470) {
-  c.Call(c.Arg(1), c.Room(0x100, 0), c.Arg(3), c.Int(0, 21), c.Int(0, 40), c.Int(0, 1), c.Int(0, 1), c.Int(0, 255));
-}
 // GUESS: the arguments are read off the caller's call site or assumed; made-up memory stands in for what lies on its stack.
 MADE_UP_AT(1405BBD70, 1405BC1F0) { c.Call(c.Arg(3)); }
 // GUESS: the arguments are read off the caller's call site or assumed; made-up memory stands in for what lies on its stack.
@@ -335,14 +325,94 @@ MADE_UP_AT(14058BBE0, 140972870) {
   c.Call(c.Room(8), c.Room(8), frames, c.Room(0x200, 0), c.Room(0x200, 0), c.Room(8, 0), c.Arg(1), c.Room(0x200, 0));
 }
 
-// ---- The gauge's light: an object of the case's own, asked only for numbers it shows nothing for ----
-// Only PES's early return: for 0..21 the callee's 0x1406F8BC0 needs the whole widget of a HUD the match does not build.
-// That half of 0x1406F8B20 is proven by reading alone.
-MADE_UP(1406F8B20) {
-  constexpr uint64_t kInner = 0xAB8, kIntGetter = 0x140A42FA0 /* [rcx + 0x98] */;
-  const uint64_t object = c.Room(0x1000, 0), methods = c.Room(16, 0);
-  c.Poke(methods + 8, kIntGetter);
+// ---- The gauge's light, on an object of the case's own ----
+// What 0x1406F8BC0 reads of the HUD: an inner object (+0xAB8) whose methods are PES's plain getters here, the numbers behind them,
+// and a widget (+0xA08) with its two nodes and sixteen children. The players it looks up are the match's own.
+MADE_UP_AT(1406F8B20, 14044CE80) {
+  constexpr uint64_t kInner = 0xAB8, kWidget = 0xA08;
+  constexpr uint64_t kAt4 = 0x140A73E20, kAtC = 0x140A73E90, kAt20 = 0x14217D310, kAt70 = 0x14124DAD0, kAtA4 = 0x140A605C0;  // rcx + ...
+  constexpr uint64_t kInt90 = 0x140A43160, kInt98 = 0x140A42FA0, kIntA8 = 0x1409184F0;                   // [rcx + ...]
+  const uint64_t object = c.Room(0x4000, 0), methods = c.Room(0x80, 0), table = c.Room(4 * 24, 0), inner = object + kInner;
+  const uint64_t slots[] = {kAtA4, kInt98, kAt4, kAt70, kAt20, kIntA8, kInt90, kAt4, kAtC};    // +0, +8, ... +0x40
+  for (int slot = 0; slot < 9; ++slot) c.Poke(methods + 8 * slot, slots[slot]);
   c.Poke(object + kInner, methods);
-  c.Poke(object + kInner + 0x98, int32_t(c.One<int>({-1, 22, 23, 40})));
+  // The first method's object is at inner + 0xA4: the side's numbers at +0x18 of it, the table of values at +0xB8.
+  const uint64_t numbers = c.Room(0x30000, 0);
+  c.Poke(inner + 0xA4 + 0x18, numbers);
+  c.Poke(inner + 0xA4 + 0xB8, table);
+  for (int i = 0; i < 22; ++i) c.Poke(table + 4 * i, c.One<float>({0.0f, 0.5f, 1.0f, 2.0f}));
+  for (int entry = 0; entry < 33; ++entry) {  // 0xC8 each, from +0x228D4: two men of note (+0 and +0x58 from +0x22E4C), the floats
+    const uint64_t at = numbers + 0x228D4 + 0xC8 * entry;
+    for (int i = 0; i < 0xC8; i += 4)
+      c.Poke(at + i, c.Chance(0.5) ? uint32_t(c.Int(0, 25)) : uint32_t(0));
+    for (int i = 4; i < 0xB0; i += 8)
+      if (c.Chance(0.3)) c.Poke(at + i, c.Float(0, 20000));
+  }
+  c.Poke(inner + 0x0C, uint8_t(c.Int(0, 30)));
+  c.Poke(inner + 0x70, uint16_t(c.Int(0, 30)));
+  c.Poke(inner + 0x20, uint8_t(c.Int(0, 20)));
+  c.Poke(inner + 0x90, int32_t(c.Int(0, 12)));
+  c.Poke(inner + 0x98, int32_t(c.One<int>({-1, 22, 40, int(c.Int(0, 21)), int(c.Int(0, 21)), int(c.Int(0, 21)), int(c.Int(0, 21))})));  // the man
+  c.Poke(inner + 0xA8, int32_t(c.One<int>({0x15, int(c.Int(0, 50))})));                                                          // his kind
+  c.Poke(object + 0xAE2, uint16_t(c.Int(0, 3)));
+  c.Poke(object + 0xAE4, uint16_t(c.Int(0, 5)));
+  c.Poke(object + 0xB01, uint8_t(c.One<int>({0, 9})));
+  for (int i = 0; i < 16; ++i) c.Poke(object + 0x2826 + i, uint8_t(c.Int(0, 20)));
+  c.Poke(object + 0x2474, uint16_t(c.Int(0, 0xFFFF)));
+  const uint64_t widget = c.Room(0x4000, 0);
+  for (const uint64_t at : {0x138, 0x140}) {
+    const uint64_t node = c.Room(0x200, 0);
+    c.Poke(node + 0x30, c.Room(0x200, 0));
+    c.Poke(widget + at, node);
+  }
+  // Its list: none counted (+0x10), and sixteen children (+0x18), of each of which 0x141875550 takes the word at [+0xA8].
+  const uint64_t list = c.Room(0x40, 0), children = c.Room(8 * 16, 0);
+  for (int i = 0; i < 16; ++i) {
+    const uint64_t child = c.Room(0x100, 0), held = c.Room(8, 0);
+    c.Poke(held, c.Room(0x40, 0));
+    c.Poke(child + 0xA8, held);
+    c.Poke(children + 8 * i, child);
+  }
+  c.Poke(list + 0x18, children);
+  c.Poke(widget + 0x130, list);
+  c.Poke(object + kWidget, widget);
   c.Call(object);
+}
+
+// ---- The computer coach's two questions, with the match's own bench: 0x140521090's, which is waited for ----
+MADE_UP_AT(1405242A0, 140521090) {  // the bench, its changes so far and the match are varied (in this copy of the match)
+  const uint64_t bench = c.Arg(1), match = At<uint64_t>(c.Main() + 0x270);
+  c.Poke(match + 0x1168, int32_t(c.One<int>({1, 2, 2, 3, 3, 3})));    // the period
+  c.Poke(bench + 0x10, int32_t(c.Int(0, 3)));                        // changes made
+  c.Poke(bench + 0x14, uint8_t(c.Int(0, 12)));                       // the foremost position
+  for (int man = 0; man < 22; ++man) c.Poke(match + 0x1748 + man, uint8_t(c.Chance(0.9)));
+  c.Call(bench);
+}
+MADE_UP_AT(140520DE0, 140521090) {  // the setting it falls back on, and whose pad is asked about
+  const uint64_t bench = c.Arg(1);
+  c.Poke(At<uint64_t>(bench + 0x370) + 0xA290, uint8_t(c.Int(0, 12)));
+  c.Poke(bench + 0x08, uint32_t(c.Int(0, 1)));
+  c.Call(bench);
+}
+
+// ---- The kick order, with the contact judge's objects: anywhere on the pitch, so inside and outside the region ----
+// GUESS: the arguments but the first are made up; 0x1405B7470 hands them from its own frame.
+MADE_UP_AT(1405B8000, 1405B7470) {
+  const uint64_t asked = c.Room(16, 0);
+  c.Poke(asked, c.Float(-55, 55));
+  c.Poke(asked + 8, c.Float(-34, 34));
+  c.Call(c.Arg(1), asked, c.Int(0, 22), c.Int(0, 22), c.Int(0, 40), c.Int(0, 1), c.Int(0, 1), c.Int(0, 255));
+}
+
+// ---- The clock's allowance reads the match alone: its numbers are varied where the controller asks ----
+MADE_UP_AT(140A6BA90, 14044CE80) {
+  const uint64_t match = At<uint64_t>(c.Main() + 0x270);
+  c.Poke(match + 0x1168, int32_t(c.Int(0, 8)));                                  // the period
+  c.Poke(match + 0x1170, c.One<float>({0.0f, 21599.0f, 21600.0f, c.Float(0, 30000)}));  // the clock
+  c.Poke(match + 0x11B0, uint8_t(c.One<int>({19, 19, 0, 5})));
+  c.Poke(match + 0x11BD, uint8_t(c.Int(0, 1)));
+  c.Poke(match + 0x1378, int32_t(c.Int(0, 2)));
+  c.Poke(match + 0x1554, int32_t(c.Int(0, 7)));                                  // the restart
+  c.Poke(match + 0x1574, int32_t(c.Int(0, 6)));                                  // the phase
+  c.Call();
 }
