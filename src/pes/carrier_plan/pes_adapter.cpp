@@ -48,10 +48,15 @@ Gifts GiftsAt(uint64_t block) {
 Carrier CarrierOf(PesState& s, const PlanThought& t) {
   constexpr uint64_t kFinishing = 0x1A, kDribbling = 0x17, kLoftedPass = 0x1C, kSpeed = 0x27, kPhysicalContact = 0x28, kKickingPower = 0x2A;
   const uint64_t block = Call<uint64_t>(s, pes_fn_140A489F0, Main(), t.he->player) + kInfoGifts;
-  const uint64_t squad = Call<uint64_t>(s, pes_fn_140A489D0, Main(), t.he->player >= 11);
   const auto ability = [&](uint64_t which) { return At<uint8_t>(block + which); };
+  // PES asks the list question by question (0x14063E960, 0x14063E830): a man above 21, taken unsigned, has no gift in it.
+  Gifts listed{};
+  if (uint32_t(t.he->player) <= 21) {
+    const uint64_t squad = Call<uint64_t>(s, pes_fn_140A489D0, Main(), uint32_t(t.he->player) >= 11);
+    listed = GiftsAt(Call<uint64_t>(s, pes_fn_140A3AF90, squad, t.he->player) + kManListedGifts);
+  }
   return {.now = GiftsAt(block),
-          .listed = GiftsAt(Call<uint64_t>(s, pes_fn_140A3AF90, squad, t.he->player) + kManListedGifts),
+          .listed = listed,
           .can = {.dribbling = ability(kDribbling), .finishing = ability(kFinishing), .lofted_pass = ability(kLoftedPass), .speed = ability(kSpeed),
                   .physical_contact = ability(kPhysicalContact), .kicking_power = ability(kKickingPower)},
           .dribbling_grade = t.he->dribbling_grade,
