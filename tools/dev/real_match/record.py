@@ -28,10 +28,22 @@ def blocks(R):
     screens = R.q(0x1437F5CA8); fades = {f for i in range(3) for k in range(5) if (f := R.q(R.q(screens + 8 * i) + 0x18 + 8 * k))}
     out += [(f, f + 0x20) for f in fades if not any(b <= f < e for b, e in out)] + [(0x1436F4ED0, 0x1436F4FA8)]
     settings = R.q(0x143704E38) & ~7; out += [(settings + 0x98, settings + 0xA8)]  # how many pictures a second PES measures: replays and fades go by it
-    return sorted({(main & ~0xFFF, (main + 0x3FFF) & ~0xFFF), (owner, owner + 0x1000), *out}), seen
+    found = sorted({(main & ~0xFFF, (main + 0x3FFF) & ~0xFFF), (owner, owner + 0x1000), *out}); whole = []
+    for begin, end in found:  # without the pages nobody may read, which the kept states do not hold
+        for b, e in R.readable():
+            if max(b, begin) < min(e, end): whole.append((max(b, begin), min(e, end)))
+    return whole, seen
 
 class Reader:
-    def __init__(self, pid): self.fd = os.open('/proc/%d/mem' % pid, os.O_RDONLY)
+    def __init__(self, pid): self.fd = os.open('/proc/%d/mem' % pid, os.O_RDONLY); self.maps = '/proc/%d/maps' % pid
+    def readable(self):
+        spans = []
+        for line in open(self.maps):
+            at, may = line.split()[:2]; b, e = (int(x, 16) for x in at.split('-'))
+            if may[0] != 'r': continue
+            if spans and spans[-1][1] == b: spans[-1][1] = e
+            else: spans.append([b, e])
+        return spans
     def raw(self, at, n):
         try: b = os.pread(self.fd, n, at)
         except OSError: b = b''
