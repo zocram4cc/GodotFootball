@@ -5,6 +5,7 @@
 
 #include "../defence_match.hpp"
 #include "../defence_memory.hpp"
+#include "../pes_convert.hpp"
 #include "../pes_replace.hpp"
 #include "rules.hpp"
 
@@ -205,7 +206,7 @@ class Gate {
   void Arm() {
     const uint64_t mode = At<uint64_t>(Main() + 0x3B0);
     if (mode != 0 && Call<int32_t>(s_, pes_fn_14234E8E0, mode) == kNumbers.match_mode && kind_ == 0) {
-      const int height = int32_t(int64_t(At<float>(him_ + 0x30)));
+      const int height = pes::Cvtt32(At<float>(him_ + 0x30));
       if (Call<float>(s_, pes_fn_140A71460, block_, height) > kNumbers.far_out_squared) return Disarm();
     }
     if (!allowed_) return Disarm();
