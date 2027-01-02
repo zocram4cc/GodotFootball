@@ -14,6 +14,8 @@ void Stir(Case& c) {
   if (c.Chance(0.3)) c.Poke(match + 0x1168, int32_t(c.One<int>({1, 1, 3, 3, 5, 7})));  // the period
   if (c.Chance(0.5)) c.Poke(match + 0x1554, int32_t(c.Int(0, 7)));                     // the restart
   if (c.Chance(0.5)) c.Poke(match + 0x1558, uint32_t(c.Int(0, 1)));                    // whose it is
+  if (c.Chance(0.5)) c.Poke(match + 0x116C, int32_t(c.One<int>({1, 2, 2, 3, 4})));      // in play, stopped, at rest ...
+  if (c.Chance(0.3)) c.Poke(match + 0x1574, int32_t(c.Int(0, 6)));                      // the phase
   const bool far = c.Chance(0.15);
   for (int man = 0; man < 22; ++man) {
     const uint64_t body = c.Motion(man);
