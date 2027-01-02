@@ -68,7 +68,7 @@ bool Reaches(PesState& s, uint64_t context, uint32_t player) {
   const float x = At<float>(from) - meet.x;
   const float z = At<float>(from + 8) - meet.z;
   speed /= Ask<float>(s, pes_fn_141E532D0);
-  const uint64_t head_start = uint64_t(int64_t(Ask<float>(s, pes_fn_141E532D0) * kNumbers.start_s + 0.5f));
+  const int64_t head_start = int64_t(Ask<float>(s, pes_fn_141E532D0) * kNumbers.start_s + 0.5f);
   const float balls_ticks = float(head_start) + std::sqrt(z * z + x * x) / speed;
   if (balls_ticks > his_ticks) return true;
   return otherwise();
