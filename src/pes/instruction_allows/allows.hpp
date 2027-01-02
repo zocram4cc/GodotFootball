@@ -19,8 +19,8 @@ bool IsSent(World& he, const Numbers& n = {}) {
       const int mate = he.FirstOfHisSide() + i;
       if (mate == he.Me() || static_cast<unsigned>(mate) > 21 || !he.IsInPlay(mate)) continue;
       if (!he.Pairs(mate, n.with_a_mate)) continue;
-      const bool aim_side = 0.0f <= he.AimZ();
-      if (aim_side == (0.0f <= he.MateZ(mate))) return true;
+      const bool aim_side = !(0.0f > he.AimZ());  // !(>): PES's side for a number that is not one
+      if (aim_side == !(0.0f > he.MateZ(mate))) return true;
     }
   }
   return he.Has(n.on_his_own) && (he.Part(0) || he.Part(1));
