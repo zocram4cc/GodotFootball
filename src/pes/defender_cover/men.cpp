@@ -51,7 +51,7 @@ bool Covering::MayTakeAClosedPlace(const Cover& cover, uint32_t player, int i) {
   if (std::abs(cover.seed.z) > Field(kFieldGoalAreaHalfWidth) + kBesideTheGoalArea) return false;
   if (LineOf(int(NumberOf(player))) == cover.line) return false;
   const float his = forward_ * Position(player).z, seed = forward_ * cover.seed.z;
-  return i == 0 ? his < seed : !(seed > his);
+  return i == 0 ? !(his >= seed) : !(seed > his);
 }
 
 // With the man covered out by the touchline, his own line-mates of the line protected do not take the place on that side.
