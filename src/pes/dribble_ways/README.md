@@ -1,7 +1,7 @@
 # Which way does the man on the ball carry it?
 
 Called by `carrier_dribble`. PES's `0x14212EC20`, `0x14212DC80`, `0x142130EE0`, `0x142131810` and `0x14212F1C0` are written here; the danger of one
-point (`0x14212E490`) stays translated.
+point (`0x14212E490`) is [course_threat](../course_threat/README.md).
 
 ## The direction of least danger (`open_direction.hpp`)
 

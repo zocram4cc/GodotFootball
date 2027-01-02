@@ -12,6 +12,7 @@ PES's own rules for how a player tires, written by hand in place of four transla
   states cost five times over. Being out of breath always costs.
 - **Breath** is the short store: about seven seconds of rest fill it, about twelve of sprinting empty it, and having the ball costs extra.
 - What tired legs do to a player's abilities (`0x14092AF10`) is still translated code.
+- The refill of stamina after changes (`0x140523B60`) is not written by hand either.
 
 Names marked `INF` in `stamina.hpp` say what we take a flag of PES's to mean; its effect is exact either way.
 

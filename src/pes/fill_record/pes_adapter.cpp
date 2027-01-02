@@ -8,7 +8,7 @@ namespace {
 
 using pes::At;
 
-enum { RCX = 1, RDX = 2, RSP = 4, R8 = 8, R9 = 9 };
+enum { RAX = 0, RCX = 1, RDX = 2, RSP = 4, R8 = 8, R9 = 9 };
 
 void Fill(PesState& s) {
   const uint64_t record = s.gpr[RCX];
@@ -33,8 +33,9 @@ void Fill(PesState& s) {
   At<uint32_t>(record + 0x4C) = At<uint32_t>(arg(17));
   At<uint8_t>(record + 0x55) = 0;
   At<uint8_t>(record + 0x8) = 1;
+  s.gpr[RAX] = At<uint32_t>(arg(11));  // no answer: what PES loads last, which 0x1405B6660 hands on
 }
 
 }  // namespace
 
-PES_REPLACE(14050EE40, Fill, {s.gpr[RCX] + 8, 0x4E})
+PES_REPLACE_ANSWERS(14050EE40, Fill, 4, {s.gpr[RCX] + 8, 0x4E})

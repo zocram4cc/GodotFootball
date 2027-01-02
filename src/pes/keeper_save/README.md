@@ -34,9 +34,10 @@ Catch, punch, push away, block, clear or leave it. PES's own rules, written by h
 
 - One question he asks a second time with the first answer thrown away: only so that his memory is up to date.
 
-## Still translated
+## Asked of other modules
 
-Every single "can he": catch, punch and scoop (`140582E10`), snap (`14058EC10`), clear (`140585020`), block (`14058F600`), late block (`140588CA0`).
+Every single "can he": catch, punch and scoop (`140582E10`, [meet_ball](../meet_ball/README.md)), snap (`14058EC10`, [past_line_ball](../past_line_ball/README.md)), clear
+(`140585020`, [save_reach](../save_reach/README.md)), block (`14058F600`, [save_long](../save_long/README.md)). The late block (`140588CA0`) is still PES's.
 
 ## Proof
 

@@ -227,4 +227,4 @@ void PickASecond(PesState& s) {
 
 }  // namespace
 
-PES_REPLACE_ORDERS(140633940, PickASecond)
+PES_REPLACE_ORDERS_ANSWERS(140633940, PickASecond, 4)

@@ -51,12 +51,7 @@ void Covering::Run(CoverMemory& memory, uint64_t working) {
     }
   }
   if (!pes::Call<bool>(s_, pes_fn_140CA1A50, kToggleCover)) return;
-  // Forgotten, but for the seed's x, which PES leaves as it was.
-  const auto forget = [&memory] {
-    Cover none;
-    none.seed.x = memory.last.seed.x;
-    memory.last = none;
-  };
+  const auto forget = [&memory] { memory.last = Cover{}; };
   if (Play() != kInPlay) return forget();
   const uint64_t event = Event(0);
   if (At<int32_t>(event + kEventRestartKind) == kRestartOfOurKeeper && At<int32_t>(event + kEventType) == kEventOfARestart) {
