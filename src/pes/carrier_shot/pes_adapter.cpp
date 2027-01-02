@@ -400,7 +400,7 @@ class Thinking {
     Vec3 place = MiddleOfTheGoal();
     const float heading = Wrapped(At<float>(Call<uint64_t>(s_, pes_fn_140A48A30, Main(), he_.side) + kTeamHeading));
     const float to_facing = senses_.facing - heading, turn = std::abs(to_facing) > 180 ? to_facing - (to_facing < 0 ? -360.0f : 360.0f) : to_facing;
-    place.z = (FieldAt(kFieldHalfGoal) - n.curl_inside_post) * ((turn < 0 ? he_.forward : -he_.forward) >= 0 ? 1.0f : -1.0f);
+    place.z = (FieldAt(kFieldHalfGoal) - n.curl_inside_post) * (0 > (turn < 0 ? he_.forward : -he_.forward) ? -1.0f : 1.0f);
     place.y = FieldAt(kFieldGoalHeight) * n.curl_height.times / n.curl_height.over;
     return place;
   }

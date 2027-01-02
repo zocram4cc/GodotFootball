@@ -92,7 +92,7 @@ inline bool IsBackwards(kick::Direction direction) {
 // The three ways PES tells apart where it sorts the directions between its steps too.
 enum class Way { kBackwards, kAcross, kAhead, kNone };
 inline Way WayOf(kick::Direction direction) {
-  const int step = int(direction);
+  const uint32_t step = uint32_t(int(direction));  // PES asks step <= 17 unsigned: a negative one is none of the three
   if (step <= 2 || (step >= 15 && step <= 17)) return Way::kBackwards;
   if (step <= 4 || step == 13 || step == 14) return Way::kAcross;
   return step <= 12 ? Way::kAhead : Way::kNone;

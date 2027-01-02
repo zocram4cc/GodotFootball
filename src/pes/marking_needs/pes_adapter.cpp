@@ -80,11 +80,11 @@ struct OtherMarkerInPes : Questions {
   }
   bool ExcludedAreRead() override { return pes::CallFromPesFrame<bool>(s, pes_fn_140510C10, side.teams); }
   Near Nearest(int rank) override {
-    uint64_t table = analysis + kAnalysisNearest + (his < 22 ? kNearestOfAMan * his : 0);
+    uint64_t table = analysis + kAnalysisNearest + (int32_t(his) < 22 ? kNearestOfAMan * int64_t(int32_t(his)) : 0);
     if (side.side < 2) table += uint64_t(side.side * 11 + rank) * sizeof(Near);
     return At<const Near>(table);
   }
-  bool OnThePitch(uint32_t other) override { return At<uint8_t>(match + kMatchOnPitch + other) != 0; }
+  bool OnThePitch(uint32_t other) override { return (uint32_t(other) <= 21 && At<uint8_t>(match + kMatchOnPitch + other) != 0); }
   int32_t TaskOf(uint32_t place) override { return At<int32_t>(Team() + kTeamActions + 4 * place); }
   bool TaskLetsHimMark(int32_t task, uint32_t other) override {
     const uint64_t team = Team();
@@ -182,7 +182,7 @@ struct LeaveInPes : LeaveQuestions {
   bool Asks13() override { return pes::CallFromPesFrame<bool>(s, pes_fn_140A63950, side.teams, side.side, 13, 0xFF); }
   int32_t RestartKind() override { return At<int32_t>(match + kMatchPlay) == 1 ? 0 : At<int32_t>(At<uint64_t>(Data() + kDataMatch) + kMatchRestart); }
   Near NearestToCurrent(int rank) override {
-    uint64_t table = analysis + kAnalysisNearest + (int32_t(cur) < 22 ? kNearestOfAMan * cur : 0);
+    uint64_t table = analysis + kAnalysisNearest + (int32_t(cur) < 22 ? kNearestOfAMan * int64_t(int32_t(cur)) : 0);
     if (side.side < 2) table += uint64_t(side.side * 11 + rank) * sizeof(Near);
     return At<const Near>(table);
   }
@@ -454,7 +454,7 @@ struct LeftInPes : LeftQuestions {
   uint32_t MarkerBefore(uint32_t place) override { return marking.marker_before[place]; }
   int32_t SideFirst() override { return side.side * 11; }
   bool IsBackManOnPitch(uint32_t number, uint32_t place) override {
-    return At<uint8_t>(match + kMatchOnPitch + number) != 0 && At<int32_t>(shape + kShapeLines + 8 * place) == 0;
+    return (uint32_t(number) <= 21 && At<uint8_t>(match + kMatchOnPitch + number) != 0) && At<int32_t>(shape + kShapeLines + 8 * place) == 0;
   }
   uint8_t Closeness(uint32_t marker, uint32_t back_man) override {
     return pes::CallFromPesFrame<uint8_t>(s, pes_fn_140A62140, side.teams, marker, back_man);

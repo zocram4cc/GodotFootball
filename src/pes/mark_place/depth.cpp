@@ -183,7 +183,7 @@ float FormationDepth(PesState& s, const Side& side, uint64_t team, uint64_t man_
   const bool no_retreat = At<uint8_t>(call_team(ours) + kTeamNoRetreat) != 0;
   const bool own_line = told(kInstructionOwnLine, kNoMan);
   const bool told_man = told(kInstructionMan, marked_man());
-  if (!own_line && !no_retreat) depth = std::min(f * last, depth);
+  if (!own_line && !no_retreat) depth = std::min(depth, f * last);  // PES's minss: depth when `last` is no number
   float less = drop;
   if (told(kInstructionMarkTight, kNoMan) || own_line || told_man) less += n.depth_told_drop;
   float x = (depth - less) * f;  // the depth as a place along the pitch

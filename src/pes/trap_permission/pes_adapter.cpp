@@ -134,7 +134,8 @@ class Asked {
               .opponents_plan_is_5 = his.unknown_40 == kUnknown5,
               .his_plan_is_1_or_5 = mine.unknown_40 == kUnknown1 || mine.unknown_40 == kUnknown5,
               .opponents_way = WayOf(motion),
-              .bearing_to_him = At<float>(analysis_ + touch::kAnalysisBearings + touch::kBearingsBytes * uint64_t(he_.player) + sizeof(float) * opponent),
+              .bearing_to_him = At<float>(analysis_ + touch::kAnalysisBearings +
+                                          (int32_t(he_.player) < 22 ? touch::kBearingsBytes * uint64_t(int64_t(int32_t(he_.player))) : 0) + sizeof(float) * opponent),
               .a_standing_ball_is_free = At<int32_t>(ConstantsOf(kTackleConstants) + kTackleFreeMoveMode) == kModeOn};
   }
 
@@ -161,7 +162,10 @@ class Asked {
             .kick_is_done = doing.KickIsDone(),
             .to_contact = int(doing.contact_frame) - int(doing.frame),
             .order = motion.order,
-            .squared_from_him = At<touch::Ranking>(analysis_ + touch::kAnalysisDistances + touch::kDistancesBytes * uint64_t(he_.player)).Of(player)};
+            // A man from 22 on (signed) has man 0's list, as PES.
+            .squared_from_him = At<touch::Ranking>(analysis_ + touch::kAnalysisDistances +
+                                                   (int32_t(he_.player) < 22 ? touch::kDistancesBytes * uint64_t(int64_t(int32_t(he_.player))) : 0))
+                                    .Of(player)};
   }
 
   Event EventOf(int how_far_back) {

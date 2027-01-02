@@ -92,7 +92,7 @@ class SetUpMan final : public search::SetUpMan {
  public:
   SetUpMan(SetUpSide& side, uint32_t man) : a_(side), man_(man), slot_(NumberInTeam(man)) {}
 
-  bool IsOnThePitch() override { return At<uint8_t>(a_.match + kMatchOnPitch + man_) != 0; }
+  bool IsOnThePitch() override { return (uint32_t(man_) <= 21 && At<uint8_t>(a_.match + kMatchOnPitch + man_) != 0); }
   bool IsTheManTheTeamNames() override { return man_ == a_.named; }
   bool HasNoTaskFromTheBench() override { return At<int32_t>(a_.team + kTeamTasks + 4 * slot_) == kNoTask; }
   bool OrderLetsHimRun() override {

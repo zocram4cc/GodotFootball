@@ -119,7 +119,7 @@ class Mask {
     return false;
   }
 
-  bool IsOnThePitch(uint32_t player) const { return At<uint8_t>(match_ + kMatchOnPitch + player) != 0; }
+  bool IsOnThePitch(uint32_t player) const { return (uint32_t(player) <= 21 && At<uint8_t>(match_ + kMatchOnPitch + player) != 0); }
   float Forward() const { return float(int8_t(forward_)); }
   float BallX() const { return At<float>(analysis_ + kAnalysisBall); }
   float BallZ() const { return At<float>(analysis_ + kAnalysisBall + 8); }

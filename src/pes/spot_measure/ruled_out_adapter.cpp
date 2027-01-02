@@ -42,7 +42,7 @@ class PesMatch final : public pes::spot_measure::RuleMatch {
   }
   float AngleBetween(float a, float b) override { return Ask<float>(pes_fn_14043A0A0, a, b); }
   uint32_t OtherSide() override { return Ask<uint32_t>(pes_fn_140456EA0, s_.gpr[RSP] + kSideSlot); }
-  bool OnPitch(uint32_t man) override { return At<uint8_t>(At<uint64_t>(Main() + pes::carrier::kMainMatch) + kMatchOnPitch + man) != 0; }
+  bool OnPitch(uint32_t man) override { return (uint32_t(man) <= 21 && At<uint8_t>(At<uint64_t>(Main() + pes::carrier::kMainMatch) + kMatchOnPitch + man) != 0); }
 
  private:
   template <typename Result, typename... Arguments>

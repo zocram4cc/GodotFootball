@@ -75,6 +75,6 @@ static_assert(offsetof(Running, flags) == 0x08 && offsetof(Running, frame) == 0x
 
 inline uint32_t NumberOf(uint32_t player) { return player < kPlayers ? player % kTeamSize : 0; }
 inline int Opposite(int side) { return side == 0; }
-inline bool IsOnThePitch(uint32_t player) { return At<uint8_t>(At<uint64_t>(Main() + kMainMatch) + kMatchOnThePitch + player) != 0; }
+inline bool IsOnThePitch(uint32_t player) { return (uint32_t(player) <= 21 && At<uint8_t>(At<uint64_t>(Main() + kMainMatch) + kMatchOnThePitch + player) != 0); }
 
 }  // namespace pes::defence

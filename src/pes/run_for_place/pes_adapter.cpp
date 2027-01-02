@@ -51,7 +51,7 @@ class Match final : public pes::run_for_place::Match {
     return CallFromPesFrame<bool>(s_, pes_fn_140A4C720, a, b, At<uint8_t>(team_ + kTeamForward), slack);
   }
   Vec3 Position(uint32_t man) override { return At<Vec3>(Body(man) + kBody); }
-  bool OnPitch(uint32_t man) override { return At<uint8_t>(match_ + kOnPitch + man) != 0; }
+  bool OnPitch(uint32_t man) override { return (uint32_t(man) <= 21 && At<uint8_t>(match_ + kOnPitch + man) != 0); }
   int32_t RunOf(int k) override { return At<int32_t>(team_ + kTeamStates + 4 * k); }
   uint32_t RunTicks(int k) override {
     const uint64_t part = CallFromPesFrame<uint64_t>(s_, pes_fn_140A401C0, team_ + kRunRecords + kRunRecordBytes * k, 0);

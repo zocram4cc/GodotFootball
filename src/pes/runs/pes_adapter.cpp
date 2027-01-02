@@ -117,7 +117,7 @@ class Manager {
   static void (*Method(uint64_t selector, uint64_t which))(PesState&) { return pes_dispatch_lookup(At<uint64_t>(At<uint64_t>(selector) + which)).fn; }
 
   bool IsOnThePitch(uint32_t player) const {
-    return At<uint8_t>(At<uint64_t>(Main() + kMainTeams) + kMatchOnPitch + player) != 0;
+    return (uint32_t(player) <= 21 && At<uint8_t>(At<uint64_t>(Main() + kMainTeams) + kMatchOnPitch + player) != 0);
   }
 
   // Every run in turn gives up its men that are to stop.

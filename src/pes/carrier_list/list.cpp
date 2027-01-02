@@ -73,8 +73,9 @@ bool MayActOnIt(const Thinking& thought, int frames_a_second, const Numbers& num
   }
   constexpr float kSixtieths = 60;
   const int frames = int(int64_t(float(frames_a_second) * (waits / kSixtieths)));
-  if (frames == 0 || frames <= thought.frames_old) return true;
-  if (thought.frames_with_ball > frames_a_second) return true;
+  // PES tests what is left, frames less age in 32 bits that wrap.
+  if (frames == 0 || int32_t(uint32_t(frames) - uint32_t(thought.frames_old)) <= 0) return true;
+  if (uint32_t(thought.frames_with_ball) > uint32_t(frames_a_second)) return true;  // not signed, as PES
   return thought.act == Act::kDribble && (!thought.has_a_dribble || thought.near_a_line);
 }
 

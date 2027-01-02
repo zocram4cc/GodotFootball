@@ -464,7 +464,8 @@ MADE_UP_AT(142136330, 142136330) {
 MADE_UP_AT(1406276B0, 1406276B0) {
   const uint64_t team = c.Arg(3);
   c.Poke(team + 0xB8D0, c.Chance(0.5) ? At<uint32_t>(team + 0x558) : uint32_t(255));  // the man singled out, or nobody
-  c.s.gpr[9] = uint64_t(c.Int(20, 25));
+  const int man = int(c.Int(20, 25));
+  c.s.gpr[9] = uint64_t(c.Motion(man) ? man : 26);  // without a referee's motion PES ends too; 26 is none and reads the first's
   c.CallAsGiven();
 }
 

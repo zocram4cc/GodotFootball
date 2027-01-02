@@ -36,7 +36,7 @@ class PesMatch final : public pes::goal_men::Match {
   float GoalHalfWidth() override { return At<float>(field_ + 8); }
   int8_t Forward() override { return At<int8_t>(team_ + kTeamForward); }
   const Vec3* Place(uint32_t man) override { return &At<Vec3>(Ask<uint64_t>(pes_fn_140A48A10, Main(), man) + kMotionPosition); }
-  bool OnPitch(uint32_t man) override { return At<uint8_t>(match_ + kMatchOnPitch + man) != 0; }
+  bool OnPitch(uint32_t man) override { return (uint32_t(man) <= 21 && At<uint8_t>(match_ + kMatchOnPitch + man) != 0); }
   bool LeftOut175E(uint32_t man) override { return At<uint8_t>(match_ + kMatchLeftOut + man) != 0; }
   float Squared(const Vec3& a, const Vec3& b) override {
     return Ask<float>(pes_fn_140A8F890, reinterpret_cast<uint64_t>(&a), reinterpret_cast<uint64_t>(&b));

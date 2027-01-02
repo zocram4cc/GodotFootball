@@ -82,7 +82,7 @@ class Search {
     const int other = uint32_t(c_.side) <= 1 ? c_.side == 0 : 0;
     return At<float>(Analysis() + kAnalysisLines + kAnalysisLineBytes * other);
   }
-  bool IsOnThePitch(uint32_t player) const { return At<uint8_t>(match_ + kMatchOnPitch + player) != 0; }
+  bool IsOnThePitch(uint32_t player) const { return (uint32_t(player) <= 21 && At<uint8_t>(match_ + kMatchOnPitch + player) != 0); }
   float Forward() const { return float(int8_t(forward_)); }
   Role RoleOf(int man) const { return At<Role>(c_.team + kTeamRoles + 4 * man); }
   // Whether what he is doing gives way to a counter run.

@@ -94,7 +94,7 @@ class Side final : public search::Room {
   }
   bool IsNamedAway(int man) override {
     const int named = At<uint8_t>(team_ + kTeamHasNamed) ? At<int32_t>(team_ + kTeamNamed) : kNamedByNobody;
-    return At<uint8_t>(match_ + kMatchOnPitch + man) == 0 || man == man_ || man == named;
+    return (uint32_t(man) > 21 || At<uint8_t>(match_ + kMatchOnPitch + man) == 0) || man == man_ || man == named;
   }
   int OrderOf(int number) override { return At<int32_t>(team_ + kTeamOrders + (number < 11 ? 4 * number : 0)); }
   bool Order1Flag(int number) override { return At<uint8_t>(team_ + kTeamOrder1Flags + kTeamOrder1Stride * number) != 0; }

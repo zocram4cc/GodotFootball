@@ -166,7 +166,7 @@ class Asked : public pes::run_stop::Match {
     At<uint32_t>(Slot(kKeeperAt)) = keeper;
     return CallFromPesFrame<int8_t>(s_, pes_fn_140A53F90, teams_, Slot(kKeeperAt)) > 0;
   }
-  bool IsOnThePitch(uint32_t player) const override { return At<uint8_t>(match_ + pes::touch::kMatchOnPitch + player) != 0; }
+  bool IsOnThePitch(uint32_t player) const override { return (uint32_t(player) <= 21 && At<uint8_t>(match_ + pes::touch::kMatchOnPitch + player) != 0); }
   bool IsAnOutfielder(uint32_t player) const override {
     const uint64_t team = pes::touch::TeamOf(s_, pes::touch::SideOf(player));
     return At<int32_t>(team + pes::touch::kTeamPlaceKinds + 4 * (player % pes::touch::kTeamSize)) != pes::touch::kGoalkeeper;

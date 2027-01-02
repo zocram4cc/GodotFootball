@@ -35,7 +35,7 @@ void WhoMayMark(PesState& s, Marking& marking, const Side& side, uint64_t team) 
 
   for (int k = 0; k < kTeamSize; ++k) {
     const uint32_t man = uint32_t(ours * kTeamSize + k);
-    if (At<uint8_t>(match + kMatchOnThePitch + man) == 0) continue;
+    if ((uint32_t(man) > 21 || At<uint8_t>(match + kMatchOnThePitch + man) == 0)) continue;
     if (pes::CallFromPesFrame<bool>(s, pes_fn_140A3C9B0, match, man)) continue;  // in the wall at a free kick
     if (pes::CallFromPesFrame<bool>(s, pes_fn_140A63950, teams, ours, int(kCounterTarget), man)) continue;
     const int order = At<int32_t>(team + kTeamOrders + 4 * k);

@@ -240,7 +240,8 @@ class Seeing {
   }
   float DistanceFromHim(uint32_t mate) {
     constexpr uint64_t kDistances = 0x22E4C, kOfAMan = 200, kPlaceOf = 0xB2;  // for every man all others, squared, nearest first
-    const uint64_t table = Analysis() + kDistances + kOfAMan * he_.player;
+    const int32_t me = int32_t(he_.player);  // from 22 on (signed) man 0's list, as PES
+    const uint64_t table = Analysis() + kDistances + (me < 22 ? kOfAMan * uint64_t(int64_t(me)) : 0);
     return std::sqrt(At<float>(table + 8 * (SideOf(mate) * kTeamSize + At<uint8_t>(table + kPlaceOf + mate)) + 4));
   }
   // How much of his run goes that way, 0 to 1 and below 0 for back.

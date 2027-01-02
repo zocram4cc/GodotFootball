@@ -32,7 +32,7 @@ class Asked : public pes::box_man::Match {
     forward_ = At<uint8_t>(team_ + pes::touch::kTeamForward);
   }
 
-  bool IsOnThePitch(uint32_t player) override { return At<uint8_t>(match_ + pes::touch::kMatchOnPitch + player) != 0; }
+  bool IsOnThePitch(uint32_t player) override { return (uint32_t(player) <= 21 && At<uint8_t>(match_ + pes::touch::kMatchOnPitch + player) != 0); }
   int StateOf(uint32_t number) override {
     return Ask<int32_t>(pes_fn_142118D20, At<uint64_t>(handed_ + kHandedStates) + kStates, number);
   }

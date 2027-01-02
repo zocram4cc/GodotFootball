@@ -92,7 +92,7 @@ class Asked : public pes::stop_list::Match {
   uint32_t ManOnTheBall() override { return Ask<uint32_t>(pes_fn_140A627E0, teams_, 0); }
   uint32_t SidesManOnTheBall(int side) override { return Ask<uint32_t>(pes_fn_1405969B0, teams_, side); }
   int TouchKind() override { return pes::touch::EventBack(s_, teams_, 0).kind; }
-  bool IsOnThePitch(uint32_t player) override { return At<uint8_t>(match_ + pes::touch::kMatchOnPitch + player) != 0; }
+  bool IsOnThePitch(uint32_t player) override { return (uint32_t(player) <= 21 && At<uint8_t>(match_ + pes::touch::kMatchOnPitch + player) != 0); }
   bool CanTakePart(uint32_t player) override { return Ask<bool>(pes_fn_1405A4830, teams_, player, uint8_t{0}, uint8_t{1}); }
   uint32_t NearestOpponent() override { return Ask<uint32_t>(pes_fn_140A62850, teams_, man_); }
   Near NearestOfOtherSide() override {

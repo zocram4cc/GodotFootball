@@ -273,8 +273,11 @@ class KickerView {
   int Points(Ability ability) const { return Call<int32_t>(s_, pes_fn_1406E6660, at_, int(ability)); }
   bool Has(Skill skill) const { return Call<bool>(s_, pes_fn_1406EAD40, at_, int(skill)); }
 
-  const NearTo& Near() const { return At<const NearTo>(Analysis() + kNearLists + sizeof(NearTo) * Memory().number); }
-  float BearingTo(uint32_t player) const { return At<const float[kPlayers]>(Analysis() + kBearingLists + sizeof(float[kPlayers]) * Memory().number)[player]; }
+  // A number from 22 on (signed) takes man 0's lists, as PES.
+  const NearTo& Near() const { return At<const NearTo>(Analysis() + kNearLists + (Memory().number < kPlayers ? sizeof(NearTo) * Memory().number : 0)); }
+  float BearingTo(uint32_t player) const {
+    return At<const float[kPlayers]>(Analysis() + kBearingLists + (Memory().number < kPlayers ? sizeof(float[kPlayers]) * Memory().number : 0))[player];
+  }
 
   bool IsWithWeakFoot() const {
     const bool is_right_footed = Points(Ability::kStrongFoot) == kRightFooted;

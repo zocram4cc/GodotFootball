@@ -41,7 +41,7 @@ struct ChaserInPes : Questions {
     if (side < 2) at += 8 * uint64_t(int64_t(side) * 11 + rank);
     return At<uint32_t>(at);
   }
-  bool OnThePitch(uint32_t man) override { return At<uint8_t>(match + kMatchOnPitch + man) != 0; }
+  bool OnThePitch(uint32_t man) override { return (uint32_t(man) <= 21 && At<uint8_t>(match + kMatchOnPitch + man) != 0); }
   bool InSet(int set, uint32_t man) override {
     return (At<uint32_t>(Analysis() + kManSets + 16 * SideOf(man) + 4 * set) >> (man & 31)) & 1;
   }
