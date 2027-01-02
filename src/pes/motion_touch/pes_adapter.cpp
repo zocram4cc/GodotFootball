@@ -43,8 +43,8 @@ void FramesToTheMark(PesState& s) {
     if (mark >= n.dive_marks) mark = no_mark_of_that_number();
     float fps = frames_a_second();
     const int32_t recorded = At<int32_t>(kDiveTable + uint64_t(mark) * 16);
-    const float played = 0.f < rate ? rate : 1.f;
-    if (!(0.f < fps)) fps = frames_a_second();
+    const float played = 0.f >= rate ? 1.f : rate;  // a number that is not one is kept, as in PES, and below
+    if (0.f >= fps) fps = frames_a_second();
     const float a_frame = fps / n.recorded_rate;
     float frames = float(recorded);
     frames = (frames + frames) / played * a_frame + 0.5f;
