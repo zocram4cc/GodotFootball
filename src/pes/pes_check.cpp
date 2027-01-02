@@ -494,6 +494,7 @@ void CheckNothing(PesState& s, void (*theirs)(PesState&), void (*ours)(PesState&
   const Known& known = KnownBy(name);
   if (known.is_left) return theirs(s);
   if (g_is_a_copy) return CheckReplaced(s, name, theirs, ours, written, 0);
+  if (g_before_call) g_before_call(s, name);  // a made-up case may wait for one that gives orders
   if (known.tally->calls < OrdersCompared()) CompareInACopy(s, name, theirs, ours, written);
   if (g_named_below) g_named_below->insert(g_named_below->end(), written.begin(), written.end());
   const char* const outer_name = std::exchange(g_ours_now, name);
