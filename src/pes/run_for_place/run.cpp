@@ -13,12 +13,12 @@ int WhoRunsFor(Match& match, const Scene& scene, uint32_t man, const Vec3& place
   if (passer > 21) return -1;
   if (std::fabs(place.z) > scene.half_width + kPastTouchline_m) return -1;
   // The place lies on the middle's side of the ball.
-  const float of_place = 0.0f <= place.z - scene.ball.z ? 1.0f : -1.0f;
+  const float of_place = 0.0f > place.z - scene.ball.z ? -1.0f : 1.0f;  // no number counts as +1, as PES
   const float of_middle = 0.0f > 0.0f - scene.ball.z ? -1.0f : 1.0f;
   if (of_place != of_middle) return -1;
   const int8_t forward = match.Forward();
   const float f = float(forward);
-  if (!(kBallUpfield_m <= f * scene.ball.x)) return -1;
+  if (kBallUpfield_m > f * scene.ball.x) return -1;
   if (!match.PasserFaces(passer, place, kFacing_deg)) return -1;
 
   const Vec3 me = match.Position(man);

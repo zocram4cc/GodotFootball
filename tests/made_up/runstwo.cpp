@@ -509,6 +509,14 @@ MADE_UP_AT(14059B180, 14059B180) {
   NoNumberCase(c);
 }
 
+// (the teams, a man, a place, the mask): who runs for it, with the place or the ball no number across or along.
+MADE_UP_AT(1405AB380, 1405AB380) {
+  const uint64_t place = c.Arg(3), analysis = At<uint64_t>(c.Arg(1) + 0x18);
+  if (c.Chance(0.5)) c.Poke(place + 8, kNan);
+  if (c.Chance(0.3)) c.Poke(analysis + 0x2482C, kNan);
+  c.CallAsGiven();
+}
+
 // (the teams, a man, his team's record or 0): the number his chance is held against is none: PES answers yes.
 MADE_UP_AT(140A54220, 140A54220) {
   const uint32_t man = uint32_t(c.Arg(2));
