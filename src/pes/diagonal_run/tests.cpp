@@ -84,7 +84,7 @@ bool CanBeServed(Match& m, uint32_t man) {
 bool InsideOfTheBall(Match& m, uint32_t man) {
   Inside in(m, Rule::kInside);
   const int side = m.Side();
-  const int role = m.Role(side, SlotOf(man));
+  const uint32_t role = uint32_t(m.Role(side, SlotOf(man)));  // unsigned, as PES's jump takes it
   if (role <= 9 && (N::kRolesAlwaysGood >> role & 1)) return true;
   if (!m.CalledAtAll(man)) return true;
   const float his = std::fabs(m.Body(man).z);
