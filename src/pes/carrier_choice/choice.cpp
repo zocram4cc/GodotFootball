@@ -14,7 +14,7 @@ bool MayPlayFirstTime(Act act, const FirstTime& ball) {
 int RoomWith(const Opponent& opponent, const Pressure& pressure, int room, bool in_own_box, const Numbers& numbers) {
   const auto& n = numbers.clear;
   if (opponent.counts_only_near && opponent.distance > n.near_opponent) return room;
-  if (opponent.off_the_way >= n.opponent_side || room <= pressure.room) return room;
+  if (!(opponent.off_the_way < n.opponent_side) || room <= pressure.room) return room;
   if (opponent.distance < pressure.rings[0]) return in_own_box ? 0 : 1;
   if (opponent.distance < pressure.rings[1]) return in_own_box ? 1 : 2;
   if (opponent.distance < pressure.rings[2] && in_own_box) return 2;
@@ -32,9 +32,9 @@ bool ClearsAHighBall(const ClearOrPass& at, const Numbers& n) {
 bool IsInTrouble(const ClearOrPass& at, const Numbers& n) { return at.open_mate < n.clear.no_need_with_open_mate && at.room < kEnoughRoom; }
 
 bool GivesUpThroughBall(const BackPassAt& pass, const Numbers& numbers) {
-  const auto& n = numbers.back_pass;
-  if (pass.from_attack >= n.is_back && (!pass.can_dribble || pass.dribble_from_course <= n.dribble_has_turned)) return true;
-  return pass.he_from_course <= n.he_has_turned;
+  const auto& n = numbers.back_pass;  // the `!`s are PES's sides for a NaN
+  if (!(pass.from_attack < n.is_back) && (!pass.can_dribble || !(pass.dribble_from_course > n.dribble_has_turned))) return true;
+  return !(pass.he_from_course > n.he_has_turned);
 }
 
 bool PrefersACross(int kind, Act act) {
