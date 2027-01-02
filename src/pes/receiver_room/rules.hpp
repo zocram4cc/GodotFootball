@@ -31,8 +31,8 @@ static_assert(sizeof(Opponent) == 0x1C && sizeof(Receiver) == 0x170 && offsetof(
 
 // 1 where `depth` is not past `full`, 0 where it is not short of `none`.
 inline float Ramp(float depth, float full, float none) {
-  if (!(full < depth)) return 1.0f;
-  if (!(depth < none)) return 0.0f;
+  if (full >= depth) return 1.0f;
+  if (depth >= none) return 0.0f;
   return (depth - none) / (full - none);
 }
 
