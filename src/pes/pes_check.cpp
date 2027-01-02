@@ -182,7 +182,7 @@ void OnWrite(int, siginfo_t* info, void* context) {
     sigaction(SIGSEGV, &g_segv_before, nullptr);
     return;
   }
-  if (g_watched - at < 16) {
+  if (g_watched - at < 64) {  // a copy stores up to 32 bytes at once
     void* frames[12];
     const int depth = backtrace(frames, 12);
     std::fputs("check: written at", stderr);
