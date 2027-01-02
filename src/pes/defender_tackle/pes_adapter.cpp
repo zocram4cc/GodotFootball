@@ -364,7 +364,7 @@ class Defender : Match {
       if (Staggers(his.motion) || !IsPlayer(touch)) return true;
     }
     const float from_him = SquaredBetween(PositionOf(his_body), place);
-    if (Speed(his_body) >= n.carrier_stands || turns) {
+    if (!(Speed(his_body) < n.carrier_stands) || turns) {
       if (off < n.faces_the_place && TakesItWithoutATackle(turned, from_him, SquaredBetween(Position(), place))) {
         const float seconds = IsPlayer(touch) && uint32_t(me_) != touch ? At<float>(Table(kTrapTable) + kTouchAfterSeconds) : 0;
         if (int(FpsAsFloat() * seconds) < Since(Event(0))) return true;
