@@ -39,7 +39,7 @@ void OnTheSameWing(PesState& s) {
   const float across = At<float>(place + 0xC);
   bool so = false;
   if (!(touch - kNumbers.from_touch_line_m - more > std::fabs(across))) {
-    const float way = 0.0f <= float(At<int8_t>(team + kTeamAttacks)) * across ? 1.0f : -1.0f;
+    const float way = 0.0f > float(At<int8_t>(team + kTeamAttacks)) * across ? -1.0f : 1.0f;  // one for a non-number, as PES's jump
     const bool wing = mode == 0 ? way < 0.0f : mode == 1 ? !(0.0f > way) : true;
     if (wing) {
       const uint32_t word = At<uint32_t>(team + kTeamManWord + 8 * uint64_t(man));
