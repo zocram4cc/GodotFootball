@@ -82,6 +82,8 @@ bool LinePlace(PesState& s, uint64_t match_ai, int32_t player, uint64_t here, ui
   At<uint64_t>(entry + 0x18) = here;
   At<uint64_t>(entry + 0x20) = out;
   At<uint8_t>(entry + 0x38) = mate_goes;
+  // Asked once, before the lanes and even when there are none.
+  const bool allowed = CallFromPesFrame<bool>(s, pes_fn_1405A4830, match_ai, player, 0, 1);
   if (lanes.first > lanes.last) return false;
 
   const uint64_t line = analysis + pes::shape::kOffsideLines + uint64_t(other) * pes::shape::kLinesBytes;
@@ -91,7 +93,6 @@ bool LinePlace(PesState& s, uint64_t match_ai, int32_t player, uint64_t here, ui
     const Vec3 place{At<float>(line), 0.0f, across};
     const uint64_t at = AddressOf(place);
     const uint8_t open = At<uint8_t>(CallFromPesFrame<uint64_t>(s, pes_fn_140A7B2C0, analysis + kAnalysisLanes, uint32_t(other), uint32_t(lane)));
-    const bool allowed = CallFromPesFrame<bool>(s, pes_fn_1405A4830, match_ai, player, 0, 1);
 
     // The ways in, asked in this order; the first that says yes makes the lane certain.
     const auto certain = [&] {
