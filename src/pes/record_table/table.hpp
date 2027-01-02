@@ -3,6 +3,8 @@
 #pragma once
 #include <cstdint>
 
+#include "../pes_convert.hpp"
+
 namespace pes::record_table {
 
 inline constexpr uint32_t kRecords = 4389;
@@ -16,7 +18,7 @@ inline uint32_t Frames(int32_t n, float speed, float fps) {
   x /= speed;
   x *= fps / kFramesPerSecondOfData;
   x += 0.5f;
-  return uint32_t(int32_t(x));  // OPEN: cvttss2si's answer for what does not fit
+  return uint32_t(pes::Cvtt32(x));
 }
 
 }  // namespace pes::record_table
