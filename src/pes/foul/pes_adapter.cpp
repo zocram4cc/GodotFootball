@@ -184,7 +184,7 @@ bool BallIsTheVictims(PesState& s, uint64_t teams, int victim) {
   if (owner >= 0 && owner < kPlayers && owner != victim) return false;
   const uint64_t ball = Call<uint64_t>(s, pes_fn_140A57800, At<uint64_t>(Main() + kMainBall)), him = Motion(s, victim) + kMotionPosition;
   const float x = At<float>(ball) - At<float>(him), z = At<float>(ball + 8) - At<float>(him + 8);
-  return z * z + x * x <= kBallAtHisFeet_m * kBallAtHisFeet_m;
+  return !(z * z + x * x > kBallAtHisFeet_m * kBallAtHisFeet_m);
 }
 
 // What the match's mode leaves of a card.

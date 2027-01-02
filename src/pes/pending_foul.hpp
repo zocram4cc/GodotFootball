@@ -94,7 +94,7 @@ inline void KeepFoul(PesState& s, uint64_t judge, const NewFoul& f) {
 // The penalty mark of the half a point lies in.
 inline Position PenaltyMark(uint64_t field, float x) {
   constexpr uint64_t kFieldPenaltyMark = 0x20;
-  return {At<float>(field + kFieldPenaltyMark) * (x >= 0 ? 1.0f : -1.0f), 0, 0};
+  return {At<float>(field + kFieldPenaltyMark) * (x < 0 ? -1.0f : 1.0f), 0, 0};
 }
 
 }  // namespace pes
