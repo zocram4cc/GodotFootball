@@ -29,7 +29,7 @@ enum { RCX = 1, RDX = 2, RSP = 4, R8 = 8 };
 constexpr uint64_t kFrameBytes = 0x118, kContextMatchAi = 0x0, kContextRegistry = 0x8, kContextSide = 0x10;
 constexpr uint64_t kPlanSlot = 0x0, kPlanAnchor = 0x4, kPlanPlaces = 0x1C, kPlanOn = 0x36;
 constexpr uint64_t kAnalysisOfMatchAi = 0x18, kAnalysisBall = 0x2482C, kBodyPlace = 0x55C, kTeamForward = 0x254;
-constexpr uint64_t kTeamManNotes = 0x87D0, kTeamNoteMarks = 0x87D4, kTeamNoted = 0x8788, kNotedBytes = 20;
+constexpr uint64_t kTeamManNotes = 0x87D0, kTeamNoteMarks = 0x87D4, kTeamNoted = 0x8768, kNotedBytes = 20;
 constexpr uint64_t kHeldPoint = 0x12B0, kPitch = 0x2AA8, kPitchHalfLength = 0x18;
 constexpr uint64_t kObjectLength = 0x14, kObjectToward = 0x2C, kObjectTowardOther = 0x30, kObjectLeast = 0x88;
 
@@ -72,7 +72,7 @@ class Drift {
     const float man_off = std::fabs(Ask<float>(pes_fn_14043A0A0, kNumbers.across_deg, Bearing(again_x, again_z, man_x, man_z)));
     const float man_weight = pes::wide_drift::ManAngle(man_off);
     if (which_ == 0) {
-      if (!(point_off <= 0.0f)) point_off = 0.0f;
+      if (point_off > 0.0f) point_off = 0.0f;
     } else if (which_ == 1) {
       point_off = 0.0f > point_off ? 0.0f : point_off;
     }
@@ -93,13 +93,13 @@ class Drift {
       turned = Ask<float>(pes_fn_140A92950, direction, toward, step);
       length -= share * At<float>(object + kObjectLength);
     } else {
-      float share = 1.0f;
-      if (0.0f < weight) share = weight < 0.5f ? (weight - 0.5f) * -2.0f : 0.0f;
+      // A weight that is not a number goes through the sum, as PES's jumps take it.
+      float share = 0.0f >= weight ? 1.0f : (weight - 0.5f) * -2.0f;
       const float own_x = way * At<float>(ball);
       const float half_length = At<float>(At<uint64_t>(Main() + kPitch) + kPitchHalfLength);
       const float from = kNumbers.by_goal_line_m - half_length, goal_line = -half_length;
       float fade = 1.0f;
-      if (goal_line < own_x) fade = own_x < from ? (own_x - from) / (goal_line - from) : 0.0f;
+      if (!(goal_line >= own_x)) fade = !(own_x >= from) ? (own_x - from) / (goal_line - from) : 0.0f;
       share -= fade;
       if (0.0f >= share) return;
       const float toward = At<float>(object + (flank > 0.0f ? kObjectToward : kObjectTowardOther));
