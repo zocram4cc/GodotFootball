@@ -49,6 +49,7 @@ float At(const Curve& curve, float angle) {
   const float qualities[] = {curve.at_far, curve.at_middle, curve.at_near, curve.at_near, curve.at_middle, curve.at_far};
   constexpr int kLast = 5;
   if (angle < angles[0] || angle > angles[kLast]) return curve.at_far;
+  if (angle != angle) return 1;  // PES finds no piece of the curve
   int piece = 0;
   while (piece < kLast - 1 && angle > angles[piece + 1]) ++piece;
   return InPercent(qualities[piece], qualities[piece + 1], Rise(angle, {angles[piece], angles[piece + 1]}));

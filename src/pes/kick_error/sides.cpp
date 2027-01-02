@@ -74,7 +74,7 @@ bool AsksForHardest(const Kick& kick) {
 }
 
 Sides SidesOf(const Kick& kick) {
-  const bool is_high = n.ball_is_high <= double(kick.height);
+  const bool is_high = !(n.ball_is_high > double(kick.height));
   return {BearingSide(kick), is_high ? ElevationSideOfHighBall(kick) : ElevationSideOfLowBall(kick), SpeedSide(kick)};
 }
 
