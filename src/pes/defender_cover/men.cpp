@@ -79,7 +79,7 @@ bool Covering::IsTooWideForTheBackLine(const Cover& cover, const Cover& last, ui
   if (depth > 0.0f) return false;
   if (IsOnTheBallSide(number, true) && depth > n.point_past) return false;
   const float extra = last.men[i] == number ? n.covering_margin : 0.0f;
-  return box_half + n.box_margin + extra <= std::abs(cover.places[i].z);
+  return !(box_half + n.box_margin + extra > std::abs(cover.places[i].z));
 }
 
 // A back-line man across from the ball is held back when the seed is wide in our half.
