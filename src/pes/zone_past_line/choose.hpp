@@ -49,9 +49,10 @@ bool TakesAStrip(World& he, Vec& found, const Numbers& n = {}) {
     if (std::fabs(off) > 180.0f) off -= (0.0f <= off ? 1.0f : -1.0f) * 360.0f;
     const float open = std::fabs(off);
     float share = 0.0f;
-    if (0.0f < open) share = open < n.angle_full_deg ? open / n.angle_full_deg : 1.0f;
+    // The senses of these are PES's: they decide which way a number that is not one goes.
+    if (!(0.0f >= open)) share = !(open >= n.angle_full_deg) ? open / n.angle_full_deg : 1.0f;
     float score = share * n.angle_score;
-    if ((0.0f <= he.AimZ()) != (0.0f <= place.z) && !(std::fabs(place.z) <= n.other_side_from_m)) score = n.angle_score;
+    if ((0.0f > he.AimZ()) != (0.0f > place.z) && !(std::fabs(place.z) <= n.other_side_from_m)) score = n.angle_score;
     const float far = std::fabs(he.HisZ() - z);
     if (rank == best_rank && (far > best_far || best_score > score)) continue;
     if (&found != &place) found = place;
