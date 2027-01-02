@@ -490,8 +490,6 @@ int main(int argc, char** argv) {
   if (options.check_only) return 0;
   os::OnTrouble(OnTrouble);
   LoadState(options.state_dir, options.image);
-  if (BesideReal()) {
-  }
 #ifdef PES_READS
   GuardState();
 #endif

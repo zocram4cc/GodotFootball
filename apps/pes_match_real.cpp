@@ -13,6 +13,7 @@
 
 #include "../src/pes/pes_call.hpp"
 #include "pes_match_addresses.hpp"
+#include "pes_match_answers.hpp"
 #include "pes_match_flow.hpp"
 #include "pes_match_process.hpp"
 
@@ -26,7 +27,9 @@ struct Head { uint32_t nth; uint64_t graph, time, clock_ns; double wall; uint8_t
 struct Recording {
   std::FILE* file = nullptr;
   std::vector<Range> ranges;
-  std::vector<uint64_t> memory, change;
+  std::vector<uint64_t> memory, change;  // as PES's was before the step, and what the step after it changes, read one ahead
+  Head next;
+  bool has_next = false;
   struct Parted { int first, steps, last; };
   std::map<uint64_t, Parted> parted;  // a word's address -> since when, in how many steps, and when last
   bool follows = std::getenv("PES_REAL_FOLLOW") != nullptr;  // lay the recording's memory over ours after each comparison
@@ -50,6 +53,20 @@ struct Recording {
       at += std::strspn(at, "\n");
     }
     memory.resize(words), change.resize(words);
+    Read();
+  }
+  void Read() { has_next = std::fread(&next, sizeof next, 1, file) == 1 && std::fread(change.data(), 8, change.size(), file) == change.size(); }
+  // The word of PES's memory at `va` now, or one step on.
+  uint32_t Word(uint64_t va, bool one_on) const {
+    uint64_t at = 0;
+    for (const Range& r : ranges) {
+      if (r.begin <= va && va < r.end) {
+        const uint64_t i = at + (va - r.begin) / 8, pair = memory[i] ^ (one_on && has_next ? change[i] : 0);
+        return uint32_t(pair >> (va % 8 * 8));
+      }
+      at += (r.end - r.begin) / 8;
+    }
+    return 0;
   }
 };
 
@@ -103,9 +120,17 @@ void ComparePlayer(uint32_t nth, int frame) {
   static uint32_t last = 0;
   while (more && one.step < nth) more = std::fread(&one, sizeof one, 1, file) == 1;
   if (!more || one.step != nth) return;
-  if (std::exchange(last, nth) + 1 != nth) parted.fill(false);
+  const bool begins = std::exchange(last, nth) + 1 != nth;
+  if (begins) parted.fill(false);
   const uint64_t ours = At<uint64_t>(At<uint64_t>(kMatchOwner) + kPlayer);
   if (!ours) return;
+  // What its choices start from is the clock's milliseconds, which a thread asks for that the recorder does not watch.
+  constexpr uint64_t kSeed = 0x38;
+  if (begins) Store(ours + kSeed, one.words[kSeed / 4]);
+  // PES's reads what it shows on a thread of its own and waits for it, ours has it at once.
+  constexpr uint64_t kStep = 0x50;
+  constexpr uint32_t kWaitsForPictures = 3, kHasPictures = 4;
+  if (one.words[kStep / 4] == kWaitsForPictures && At<uint32_t>(ours + kStep) == kHasPictures) Store(ours + kStep, kWaitsForPictures);
   static std::FILE* const dump = std::getenv("PES_REAL_DUMP") ? std::fopen(std::getenv("PES_REAL_DUMP"), "wb") : nullptr;
   if (dump) std::fwrite(&nth, sizeof nth, 1, dump), std::fwrite(&ours, sizeof ours, 1, dump), std::fwrite(reinterpret_cast<const void*>(ours), 4, kWords, dump);
   for (size_t i = 0; i < kWords; ++i)
@@ -119,12 +144,14 @@ void CompareWithReal(int frame) {
   Recording& real = Real();
   Head head;
   do {  // a start from a state saved on the way: past what lies before it
-    if (std::fread(&head, sizeof head, 1, real.file) != 1 || std::fread(real.change.data(), 8, real.change.size(), real.file) != real.change.size()) {
+    if (!real.has_next) {
       std::fprintf(stderr, "real: the recording ends before step %d; %zu words parted in all\n", frame, real.parted.size());
       for (const auto& [va, p] : real.parted) std::fprintf(stderr, "real: word %llx %d %d %d\n", static_cast<unsigned long long>(va), p.first, p.steps, p.last);
       std::_Exit(0);
     }
     for (size_t i = 0; i < real.memory.size(); ++i) real.memory[i] ^= real.change[i];
+    head = real.next;
+    real.Read();
   } while (int(head.nth) + 1 < frame);
   // What goes by the PC's clock is taken from the recording: how many pictures a second PES measured, which fades and replays go by, and what the fades
   // stand at, a wipe's being the time of its little film.
@@ -142,6 +169,10 @@ void CompareWithReal(int frame) {
   follow(At<uint64_t>(kSettings) + kPicturesASecond, At<uint64_t>(kSettings) + kPicturesASecond + 4);
   for (const uint64_t fade : ScreenFades())
     if (fade) follow(fade + kFadeState, fade + kFadeAhead_s);
+  // Where the player closes the menu of a break, ours is closed too.
+  constexpr uint64_t kNoMenu = 0x177C;
+  const uint64_t no_menu = At<uint64_t>(At<uint64_t>(At<uint64_t>(kGameSlot) + kGameMatchInfo) + kInfoBlock) + kBlockHeader + kNoMenu;
+  if (WaitsAtBreak() && !real.Word(no_menu, false) && real.Word(no_menu, true)) SendToMatch(kCloseBreakMenu);
   size_t differ = 0, fresh = 0, i = 0;
   for (const Range& r : real.ranges)
     for (uint64_t va = r.begin; va < r.end; va += 8, ++i) {

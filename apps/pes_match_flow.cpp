@@ -208,7 +208,7 @@ void PressContinue() {
       At<uint8_t>(owner + kOwnerReplayKind) == kHighlightsKind)
     Store(owner + kOwnerReplayEnds, highlights == Highlights::kNext ? kNextClip : kEndReplay);
   if (!WaitsAtBreak() || highlights != Highlights::kNone) shown = 0;
-  else if (!WaitsAfterTheMatch() && (asked || (++shown >= kBreakShown_frames && !BreaksWait()))) {
+  else if (!WaitsAfterTheMatch() && (asked || (++shown >= kBreakShown_frames && !BreaksWait() && !BesideReal()))) {
     shown = 0;
     SendToMatch(kCloseBreakMenu);
   }
