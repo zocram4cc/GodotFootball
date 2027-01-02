@@ -5,7 +5,7 @@
 #include "../pes_replace.hpp"
 #include "box_claim.hpp"
 
-#define PES_FUNCTIONS(X) X(140584EA0) X(140A6CF70) X(140A48A30) X(140A71440) X(140A489F0) X(14124DAD0) X(140A6D400) X(1406B3C50) X(140581B70) \
+#define PES_FUNCTIONS(X) X(140584EA0) X(140A6CF70) X(140A92D40) X(140A48A30) X(140A71440) X(140A489F0) X(14124DAD0) X(140A6D400) X(1406B3C50) X(140581B70) \
   X(1405082A0) X(140583EB0) X(140508600) X(140A3E190) X(141E532E0) X(1405912D0) X(140584480)
 #define DECLARE(va) void pes_fn_##va(PesState& s);
 PES_FUNCTIONS(DECLARE)
@@ -25,7 +25,7 @@ constexpr uint64_t kArg5 = 0x28, kArg6 = 0x30, kArg8 = 0x40, kArg10 = 0x50;  // 
 constexpr uint64_t kKeeperMe = 0x04, kKeeperAi = 0x38, kAiAnalysis = 0x18, kAiEvents = 0xE0, kTeamForward = 0x254;
 constexpr uint64_t kAnalysisKeepers = 0x24840, kRankOfMan = 0xB2, kEventKind = 0x1C;
 constexpr uint64_t kInfoFlightTicks = 0x1394, kInfoHasHighest = 0x1391, kInfoHasLowest = 0x1392, kCardReach = 0x31;
-constexpr uint64_t kFieldBoxHalfWidth = 0x1C;
+constexpr uint64_t kFieldBoxHalfWidth = 0x1C, kFieldGoalHalfWidth = 0x08;
 
 class Keeper {
  public:
@@ -47,12 +47,14 @@ class Keeper {
     const uint64_t sim = At<uint64_t>(Main() + kMainBall);
     place_ = At<Vec3>(At<uint64_t>(entry_ + kArg6));
     sim_ = sim;
-    Call<uint64_t>(s_, pes_fn_140A6CF70, sim, start);
+    const uint64_t first_ball = Call<uint64_t>(s_, pes_fn_140A6CF70, sim, start);
+    TakesABearingOn(At<Ball>(first_ball).x, At<Ball>(first_ball).z);
     me_ = At<uint32_t>(keeper_ + kKeeperMe);
     ai_ = At<uint64_t>(keeper_ + kKeeperAi);
     const uint64_t analysis = At<uint64_t>(ai_ + kAiAnalysis);
     const uint8_t way = At<uint8_t>(Call<uint64_t>(s_, pes_fn_140A48A30, Main(), SideOf(me_)) + kTeamForward);
     Call<uint64_t>(s_, pes_fn_140A71440, analysis, way);
+    TakesABearingOn(way == 255 ? FieldAt(kFieldHalfLength) : -FieldAt(kFieldHalfLength), FieldAt(kFieldGoalHalfWidth));
     const uint64_t info = Call<uint64_t>(s_, pes_fn_140A489F0, Main(), me_);
     const int32_t flight = At<int32_t>(info + kInfoFlightTicks) - 1;
     const uint64_t card = Call<uint64_t>(s_, pes_fn_14124DAD0, info);
@@ -69,6 +71,11 @@ class Keeper {
     }
     Call(s_, pes_fn_1406B3C50, AddressOf(first_));
     Call(s_, pes_fn_140581B70, AddressOf(second_));
+  }
+
+  // PES works out the bearing from the place to a point at the start and for each tick it looks at, and drops every answer.
+  void TakesABearingOn(float x, float z) {
+    if (!(z == place_.z && x == place_.x)) Call<float>(s_, pes_fn_140A92D40, x - place_.x, z - place_.z);
   }
 
   int FirstStep() { return Call<uint8_t>(s_, pes_fn_1405082A0); }

@@ -28,6 +28,7 @@ bool LooksForATickToTakeIt(Keeper& he, const Numbers& n) {
     if (std::fabs(ball->z) > he.BoxHalfWidth() - n.inside_area_m) continue;
     if (std::fabs(ball->x) > he.HalfLength()) break;
     if (ball->y > he.Highest() || he.Lowest() > ball->y) continue;
+    he.TakesABearingOn(ball->x, ball->z);
     uint8_t kind = 0;
     if (!he.IsWorthALook(kind)) {
       if (he.IsSettled()) break;
