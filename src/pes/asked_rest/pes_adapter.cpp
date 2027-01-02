@@ -84,7 +84,8 @@ void FromHisTable(PesState& s) {
   const float whole = float(int32_t(place));
   place = place - whole + whole;
   const int step = int32_t(place);
-  const auto value = [&](int at) { return At<float>(view + kValues + kRow * uint64_t(at)); };
+  // The index is 32 bits without sign in PES's address: a place that is no number makes the step 0x80000000.
+  const auto value = [&](int at) { return At<float>(view + kValues + kRow * uint64_t(uint32_t(at))); };
   if (step == int(kLast)) return AnswerFloat(s, value(step));
   AnswerFloat(s, (value(step + 1) - value(step)) * ((place - float(step)) * kPercent) / kPercent + value(step));
 }
