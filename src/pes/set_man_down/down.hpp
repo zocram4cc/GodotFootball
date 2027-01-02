@@ -13,10 +13,7 @@ inline carrier::Vec3 PlaceOffThePitch(int32_t man, const Numbers& n = kPes) {
   return {float(nth) * n.apart_m + n.first_x, 0, (uint32_t(man - 11) <= 10 ? 1.0f : 0.0f) * n.apart_m + n.row_z};
 }
 
-inline float OnceAround(float degrees) {
-  if (!(0 <= degrees)) return degrees + 360;
-  if (!(degrees < 360)) return degrees - 360;
-  return degrees;
-}
+// A negative heading never comes here. One that is not a number is kept as it is, bit for bit.
+inline float OnceAround(float degrees) { return degrees >= 360 ? degrees - 360 : degrees; }
 
 }  // namespace pes::set_man_down

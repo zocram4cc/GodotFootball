@@ -71,7 +71,7 @@ void SetDown(PesState& s, uint64_t self, uint64_t given, float heading, uint64_t
     Ask(s, pes_fn_141EB5B30, At<uint64_t>(self + kUnknown7D8), self + kPlaceGiven, 0);
     Ask(s, pes_fn_141EB56D0, At<uint64_t>(self + kUnknown7D8), self + kHeading, 0);
     const uint64_t one = At<uint64_t>(self + kUnknown7E0), body = At<uint64_t>(self + kUnknown7D8);
-    const uint64_t made = Ask<uint64_t>(s, pes_fn_1409F2620, one, self + kMan, 1);
+    const uint32_t made = Ask<uint32_t>(s, pes_fn_1409F2620, one, self + kMan, 1);
     Ask(s, pes_fn_1406EE6A0, body, made);
     Ask(s, pes_fn_140A6CA60, self + kBody, At<float>(At<uint64_t>(self + kUnknown7D8) + 0x960));
   }
