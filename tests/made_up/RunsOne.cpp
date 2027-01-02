@@ -110,6 +110,13 @@ MADE_UP(140600DB0) { c.Call(c.Room(0x30), c.Int(0, 0xFFFFFFFF), c.Int(0, 255)); 
 // (number): true for 16 alone.
 MADE_UP(14063C9A0) { c.Call(c.One<int64_t>({15, 16, 17, 0, 0x100000010})); }
 
+// (pointer to a code): every code about 67 to 75, whose yes and no PES takes from a jump table.
+MADE_UP(140509F10) {
+  const uint64_t at = c.Room(16);
+  c.Poke<uint32_t>(at, uint32_t(c.Int(60, 80)));
+  c.Call(at);
+}
+
 // (first, last, out) of 0x18-byte records: none, one, several.
 MADE_UP(14063C060) {
   const uint64_t from = c.Room(0x18 * 8), to = c.Room(0x18 * 8);
