@@ -73,7 +73,7 @@ void BendsAwayFrom(PesState& s) {
   const float about = WrapDegrees(At<float>(directions + 4 * int64_t(int32_t(player))) + 180.0f);
   float off = WrapDegrees(about) - WrapDegrees(faced);
   if (std::fabs(off) > 180.0f) off -= (0.0f <= off ? 1.0f : -1.0f) * 360.0f;
-  const float side_of_direction = 0.0f <= off ? 1.0f : -1.0f;
+  const float side_of_direction = 0.0f > off ? -1.0f : 1.0f;  // one for a value that is not a number, as PES's jump takes it
   const float turn = CallFromPesFrame<float>(s, pes_fn_14043A0A0, faced, way);
   const float side_of_way = 0.0f > turn ? -1.0f : 1.0f;
   s.gpr[RAX] = side_of_direction == side_of_way;
