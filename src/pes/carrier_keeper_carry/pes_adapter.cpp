@@ -50,6 +50,7 @@ class Keeper {
   }
   bool IsNearEnoughHisGoal(const Numbers& n) {
     const uint64_t list = CallFromPesFrame<uint64_t>(s_, pes_fn_140A714C0, analysis_, uint8_t(int(t_.he->forward)));
+    if (me_ > 21) return true;  // as PES: one who is no player counts as near enough
     const uint32_t place = At<uint8_t>(list + kRankByPlace + me_) + (me_ >= uint32_t(kTeamSize) ? kTeamSize : 0);
     return !(At<float>(list + 8 * place + kSquaredFromGoal) > n.from_goal_at_most_m * n.from_goal_at_most_m);
   }
