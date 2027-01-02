@@ -491,6 +491,7 @@ void CompareInACopy(PesState& s, const char* name, void (*theirs)(PesState&), vo
 // A function that gives orders: compared in a copy of the match, call by call; in a copy already, like any other.
 void CheckNothing(PesState& s, void (*theirs)(PesState&), void (*ours)(PesState&), const char* name, std::initializer_list<Written> written) {
   if (g_in_theirs) return RunWithinTheirs(s, theirs);
+  if (g_before_call) g_before_call(s, name);  // a made-up case may wait for a function that gives orders
   const Known& known = KnownBy(name);
   if (known.is_left) return theirs(s);
   if (g_is_a_copy) return CheckReplaced(s, name, theirs, ours, written, 0);
