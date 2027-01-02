@@ -29,7 +29,8 @@ void Ticks(PesState& s) {
   }
   const uint8_t frame = uint8_t((At<uint32_t>(entry) >> 13) + 2);
   s.gpr[RSP] = entry_sp - kFrame;
-  const float rate = pes::CallFromPesFrame<float>(s, pes_fn_141E532D0);
+  float rate = pes::CallFromPesFrame<float>(s, pes_fn_141E532D0);
+  if (0.0f >= rate) rate = pes::CallFromPesFrame<float>(s, pes_fn_141E532D0);
   s.gpr[RSP] = entry_sp;
   s.gpr[RAX] = pes::motion_ticks::Ticks(frame, speed, rate);
 }

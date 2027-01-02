@@ -153,7 +153,7 @@ class GoalGet {
       // Not so soon after a man was first wanted, the slower he is.
       const float ability = At<uint8_t>(CallFromPesFrame<uint64_t>(s_, pes_fn_14124DAD0, CallFromPesFrame<uint64_t>(s_, pes_fn_140A489F0, Main(), player)) + kGiftsReaction);
       const float slowness = Slowness(ability);
-      if (int(CallFromPesFrame<float>(s_, pes_fn_141E532D0) * slowness) > int(std::fabs(float(int32_t(now - since))))) continue;
+      if (int(int64_t(CallFromPesFrame<float>(s_, pes_fn_141E532D0) * slowness)) > int(std::fabs(float(int32_t(now - since))))) continue;
       const uint64_t body = Body(player);
       if (float(int8_t(forward)) * At<float>(body + kBodyX) > goal_line - kShortOfGoalLine_m) continue;
       const float way = Wrap(Wrap(CallFromPesFrame<float>(s_, pes_fn_140439F90, Analysis(), int32_t(int8_t(forward)), player)) + kHalfTurn_deg);

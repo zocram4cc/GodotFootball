@@ -39,7 +39,7 @@ class Asked {
   bool IsOnThePitch(uint32_t player) const { return player < 22 && At<uint8_t>(pes::touch::Match() + pes::touch::kMatchOnPitch + player) != 0; }
   float OffTheWay(float way, uint32_t player) {
     pes::touch::MotionOf(s_, player);
-    const uint64_t row = man_ < 22 ? man_ * pes::touch::kBearingsBytes : 0;
+    const int64_t row = int32_t(man_) < 22 ? int64_t(int32_t(man_)) * int64_t(pes::touch::kBearingsBytes) : 0;
     const float to_him = At<float>(analysis_ + pes::touch::kAnalysisBearings + row + 4 * uint64_t(player));
     return std::fabs(CallFromPesFrame<float>(s_, pes_fn_14043A0A0, way, to_him));
   }

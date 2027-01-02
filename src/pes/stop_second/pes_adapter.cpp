@@ -88,7 +88,7 @@ class Asked : public pes::stop_second::Match {
   }
   float SquaredDistance(uint32_t from, uint32_t to) override {
     const pes::touch::Ranking& nearest =
-        At<pes::touch::Ranking>(analysis_ + pes::touch::kAnalysisDistances + (from < pes::stop_second::kPlayers ? from * pes::touch::kDistancesBytes : 0));
+        At<pes::touch::Ranking>(analysis_ + pes::touch::kAnalysisDistances + (int32_t(from) < int32_t(pes::stop_second::kPlayers) ? int64_t(int32_t(from)) * int64_t(pes::touch::kDistancesBytes) : 0));
     return (&nearest.men[0][0])[nearest.place[to] + (to < pes::stop_second::kTeamSize ? 0 : pes::stop_second::kTeamSize)].value;
   }
   float BearingOfMen(uint32_t from, uint32_t to) override {

@@ -39,8 +39,8 @@ bool AMateHasIt(Match& match, const Vec3& his, float to_ball, bool flag, uint32_
 // PES ends the run's permission when he reaches one of the points of it before the nearest opponent (0x140655660).
 bool HeIsThereFirst(Match& match, const Vec3& his, uint32_t opponent, float speed) {
   for (int k = 1; k <= kNumbers.looks_ahead; ++k) {
-    const int second = int(match.FramesPerSecond() + 0.5f);
-    const int half = int(match.FramesPerSecond() * 0.5f + 0.5f);
+    const int second = int(int64_t(match.FramesPerSecond() + 0.5f));
+    const int half = int(int64_t(match.FramesPerSecond() * 0.5f + 0.5f));
     const Vec3 ahead = match.Ahead(half * k + second, speed);
     const Vec3 it = match.Position(opponent);
     if (!match.IsPast(it.x, ahead.x, kNumbers.opponent_margin_m)) continue;
@@ -121,7 +121,7 @@ bool MayRunInTheBox(Match& match) {
 
   const uint32_t opponent = match.NearestOpponent();
   const float speed = match.HisSpeed();
-  match.Ahead(int(match.FramesPerSecond() + 0.5f), speed);  // PES asks and never reads it
+  match.Ahead(int(int64_t(match.FramesPerSecond() + 0.5f)), speed);  // PES asks and never reads it
   const bool can = match.CanTakePart();
   if ((!flag || can) && HeIsThereFirst(match, his, opponent, speed)) return false;
 
