@@ -84,8 +84,9 @@ class LineWithoutTheBall {
     const float from_line = std::abs(team_.back_line - now_.ball_x);
     const float near = now_.just_kicked_off ? Fall(from_line, {kNearLineKickOff_m, kFarFromLineKickOff_m}) : Fall(from_line, {kNearLine_m, kFarFromLine_m});
     const float by_line = now_.ball_x < team_.back_line ? tuning_.closes_up_near_ball : near * tuning_.closes_up_near_ball;
-    const float closed = std::max(by_line, Fall(now_.ball_x, {-pitch_.box, kDeepBallEnds_m}));
-    return now_.restart == Restart::kFreeKick ? std::max(kClosedAtFreeKick, closed) : closed;
+    const float deep = Fall(now_.ball_x, {-pitch_.box, kDeepBallEnds_m});
+    const float closed = by_line > deep ? by_line : deep;  // PES's maxss: a NaN ball is handed on
+    return now_.restart == Restart::kFreeKick ? (kClosedAtFreeKick > closed ? kClosedAtFreeKick : closed) : closed;
   }
 
   float WidthLeft() const {

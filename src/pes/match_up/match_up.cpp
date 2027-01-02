@@ -42,7 +42,6 @@ constexpr int kLevelPressesAtAll = 4;          // what 0x140A604D0 is asked
 constexpr int kPressingSetting = 6, kPressAggressive = 0, kPressConservative = 1;
 constexpr float kWalking = 0.6944444f;         // m/s: how PES smooths a man's run
 
-float OrNoNumber(float x, float banded) { return std::isnan(x) ? x : banded; }  // PES's bands hand a NaN on
 bool TouchIsDone(const Running& does) { return does.flags >> 22 & 1; }  // INF, these two bits
 bool KickIsDone(const Running& does) { return does.flags >> 9 & 1; }
 template <typename T>
@@ -204,7 +203,7 @@ std::optional<Order> FacingTheCarrier::Chances() {
     const Vec3& runs = At<Vec3>(pes::Call<uint64_t>(s_, pes_fn_140A6C6D0, body_, AddressOf(room), kWalking / FpsAsFloat()));
     const float speed = pes::Call<float>(s_, pes_fn_14042D470, std::sqrt(runs.z * runs.z + runs.x * runs.x));
     if (!(kPes.turning_speed.from > speed)) {
-      const float slow = OrNoNumber(speed, Fall(speed, kPes.turning_speed));
+      const float slow = Fall(speed, kPes.turning_speed);
       float off = Bearing(PositionOf(body_), At<Vec3>(Think(me_) + kThinksAim)) - Facing(body_);
       if (std::abs(off) > 180) off -= (0.0f > off ? -1.0f : 1.0f) * 360;
       if (std::abs(off) > slow * kPes.turn_more_slow + kPes.turn_at_speed) return kDelay;
@@ -213,7 +212,7 @@ std::optional<Order> FacingTheCarrier::Chances() {
 
   // Frames he is at the ball before the carrier, against what the moment asks.
   const float third = FieldAt(kFieldHalfLength) / 3;
-  const float deep = OrNoNumber(Deep(BallToMeet()), Fall(Deep(BallToMeet()), {third * -2, -third}));
+  const float deep = Fall(Deep(BallToMeet()), {third * -2, -third});
   const float lead = At<Distances>(analysis_ + kAnalysisBallTimes).Squared(carrier_) - At<Distances>(analysis_ + kAnalysisBallTimes).Squared(me_);
   constexpr float kPercent = 100;
   float margin = deep * kPercent * kPes.deep_margin / kPercent;

@@ -64,6 +64,7 @@ float SpeedSide(const Kick& kick) {
   if (double(kick.ball_speed) * n.ball_faster > double(kick.speed))
     return Fall(kick.speed, {kick.ball_speed * n.ball_faster_least, kick.ball_speed * n.ball_faster_most}) * n.ball_faster_more + n.even;
   if (IsBackwards(kick.chosen.direction) || kick.part == Part::kHeel) return 0;
+  if (!(kick.hardest * n.limit_from < kick.speed)) return n.even;  // here PES's first test keeps a NaN out
   return n.even - Rise(kick.speed, {kick.hardest * n.limit_from, kick.hardest * n.limit_to}) * n.even;
 }
 
