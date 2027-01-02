@@ -468,6 +468,13 @@ MADE_UP_AT(1406276B0, 1406276B0) {
   c.CallAsGiven();
 }
 
+// ---- The chooser of a marker's place, where the man placed stands at no number: our last man gets no less room then ----
+MADE_UP_AT(140623750, 140623750) {
+  const uint32_t man = uint32_t(c.Arg(5));
+  if (man < 22 && c.Chance(0.5)) c.Poke(c.Motion(int(man)) + 0x55C, __builtin_nanf(""));
+  c.CallAsGiven();
+}
+
 // ---- The pitch's parts, asked about a value that is no number too ----
 MADE_UP_AT(140A72FB0, 140A72FB0) {
   const float no_number = __builtin_nanf("");
