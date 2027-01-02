@@ -46,7 +46,7 @@ class Search {
     if (kind_ != 0) {
       const float speed = Ask<float>(pes_fn_140A57650, ball, 0);
       const float rate = Ask<float>(pes_fn_141E532D0);
-      if (!(rate * 60.0f * 60.0f / 1000.0f * speed <= kNumbers.too_fast_kmh)) return false;
+      if (rate * 60.0f * 60.0f / 1000.0f * speed > kNumbers.too_fast_kmh) return false;
     }
     alignas(16) uint8_t target[0x10] = {}, found[0x70] = {}, asked[0x150] = {};
     Ask(pes_fn_14058EEE0, AddressOf(target), match_ai, player_, AddressOf(ahead_), 0);
@@ -83,7 +83,7 @@ class Search {
 
       const float to_ball = Angle(At<float>(at + 4), At<float>(at + 8), middle_y, At<float>(mine + 8));
       const float to_target = Angle(At<float>(AddressOf(target) + 4), At<float>(AddressOf(target) + 8), middle_y, 0.0f);
-      if (kNumbers.on_line_m < std::fabs(At<float>(at) - line_x)) continue;
+      if (!(kNumbers.on_line_m >= std::fabs(At<float>(at) - line_x))) continue;
       if (!(kNumbers.turned_deg > std::fabs(Ask<float>(pes_fn_14043A0A0, to_target, to_ball))) && !flagged) continue;
       if (special && At<int32_t>(answer + kFoundMotion) == kMotionLast) continue;
       const float dz = At<float>(mine + 8) - At<float>(at + 8), dy = At<float>(mine + 4) - At<float>(at + 4);
