@@ -14,10 +14,11 @@ template <typename World>
 bool TheBallIsHigh(World& he, const ClearNumbers& n) {
   const float share = (he.HeightCm() / 100.0f + he.HeightCm() / 100.0f) / n.high_share;
   bool high = he.AimHeight() > share;
-  if (!(he.BallHeightNow() <= share) && he.BallSpeedUp() > 0.0f) high = true;
+  // Here and below a value that is not a number takes the side PES's compare gives it.
+  if (he.BallHeightNow() > share && he.BallSpeedUp() > 0.0f) high = true;
   uint8_t comes_down = he.BallFlag80();
   if (comes_down == 0 && he.BallWillPassClose()) comes_down = 1;  // else the byte stays 0
-  if (!(he.BallUnknown04() <= n.high_ball_m) && comes_down == 0) high = true;
+  if (he.BallUnknown04() > n.high_ball_m && comes_down == 0) high = true;
   return high;
 }
 
@@ -38,16 +39,16 @@ float ClearsTheHighBall(World& he, const ClearNumbers& n) {
   if (he.HalfLength() > std::fabs(he.AimX())) way = he.WayToGoalLine(uint8_t(uint32_t(int64_t(he.Sign()))) == 0xFF);
   const float off_team = he.Difference(he.TeamHeading(), way);
   const float wide = std::fabs(he.AimZ()), half = he.BoxZ();
-  const float share = n.corner_in_m < wide ? (wide < half ? (wide - n.corner_in_m) / (half - n.corner_in_m) : 1.0f) : 0.0f;
+  const float share = !(wide <= n.corner_in_m) ? (!(wide >= half) ? (wide - n.corner_in_m) / (half - n.corner_in_m) : 1.0f) : 0.0f;
   const float pull = (1.0f - share) * n.corner_pull_deg;
   float step = he.Component(way + n.corner_add_deg, 1.0f) * pull * he.Sign();
   const float excess = std::fabs(off_team);
-  if (!(excess <= pull)) {
+  if (excess > pull) {
     const float over = excess - pull;
-    return way + (std::fabs(step) <= over ? step : he.Sign() * over);
+    return way + (std::fabs(step) > over ? he.Sign() * over : step);
   }
   if (!he.IsInHisBox()) return way;
-  return (0.0f <= off_team ? 1.0f : -1.0f) * pull + he.TeamHeading();
+  return (0.0f > off_team ? -1.0f : 1.0f) * pull + he.TeamHeading();
 }
 
 // One team mate: is the way to him open?
@@ -79,7 +80,7 @@ bool ClearsToMan(World& he, int man, bool high, float& way, const ClearNumbers& 
 template <typename World>
 void ClearsToCorner(World& he, bool high, float& way, const ClearNumbers& n) {
   float x = he.HalfLength() - n.short_of_line_m, z = he.HalfWidth(), first_z, second_z;
-  if (!(he.AimHeading() < n.half_turn_deg)) {
+  if (he.AimHeading() >= n.half_turn_deg) {
     first_z = z * -1.0f;
     second_z = z;
     x *= -1.0f;
@@ -104,10 +105,10 @@ void ClearsToCorner(World& he, bool high, float& way, const ClearNumbers& n) {
     const int met = he.MeetingAt(InOneTurn(to), true, beyond, far);
     return uint32_t(met) <= 1 && open;
   };
-  if ((n.first_corner_turn_deg > first_turn || high) && !(he.Sign() * he.MyZ() <= he.FieldUnknown14() * -1.0f))
+  if ((n.first_corner_turn_deg > first_turn || high) && he.Sign() * he.MyZ() > he.FieldUnknown14() * -1.0f)
     if (corner_is_open(first)) way = first;
   if (!(n.first_corner_turn_deg > second_turn) && !high) return;
-  if (he.FieldUnknown14() <= he.Sign() * he.MyZ()) return;
+  if (!(he.FieldUnknown14() > he.Sign() * he.MyZ())) return;
   if (!corner_is_open(second)) return;
   if (0.0f > way) {
     way = second;
@@ -115,7 +116,7 @@ void ClearsToCorner(World& he, bool high, float& way, const ClearNumbers& n) {
   }
   const float from_first = std::fabs(ShortWay(InOneTurn(first) - he.AimHeading()));
   const float from_second = std::fabs(ShortWay(InOneTurn(second) - he.AimHeading()));
-  if (!(from_first <= from_second)) way = second;
+  if (from_first > from_second) way = second;
 }
 
 // The open way of the half circle in front that turns least from where the kick was aimed.
@@ -125,21 +126,21 @@ float ClearsIntoSpace(World& he, const ClearNumbers& n) {
   for (int step = 0; step < n.sweep_steps; ++step) {
     const float way = he.SweepWay(float(step) * n.sweep_step_deg, n.sweep_start_deg);
     if (std::fabs(he.AimZ()) > he.BoxZ()) {  // wide: only back towards the middle
-      if (he.AimSideSign() <= 0.0f) {
+      if (!(he.AimSideSign() > 0.0f)) {
         if (n.sweep_start_deg > way || way > 270.0f) continue;
       } else if (!(way <= n.sweep_start_deg) && 270.0f > way) {
         continue;
       }
     }
     const float turn = std::fabs(ShortWay(InOneTurn(way) - he.Facing()));
-    const float limit = !(he.Speed() <= n.sweep_moving_over) ? n.sweep_turn_limit_moving_deg : n.sweep_turn_limit_deg;
+    const float limit = he.Speed() > n.sweep_moving_over ? n.sweep_turn_limit_moving_deg : n.sweep_turn_limit_deg;
     if (turn > limit) continue;
-    if (!(std::fabs(he.MyZ()) <= he.FieldUnknown14()) && n.off_centre_deg > he.OffTheCentre(way)) continue;
+    if (std::fabs(he.MyZ()) > he.FieldUnknown14() && n.off_centre_deg > he.OffTheCentre(way)) continue;
     he.PreparesTheSweepTest();
     if (he.MeetingAt(InOneTurn(way), false, n.sweep_own, he.AimPoint()) != 0) continue;
     if (he.MeetingAt(InOneTurn(way), true, n.sweep_theirs, he.AimPoint()) != 0) continue;
     const float off = std::fabs(ShortWay(InOneTurn(way) - he.AimHeading()));
-    if (best_off <= off) continue;
+    if (!(best_off > off)) continue;
     best = way;
     best_off = off;
   }
