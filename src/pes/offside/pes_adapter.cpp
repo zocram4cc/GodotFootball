@@ -141,7 +141,7 @@ bool PassesWithin(PesState& s, const Vec3& from, const Vec3& to, const Vec3& of,
 
 bool IsOnThePitch(const Vec3& v) {
   const uint64_t field = At<uint64_t>(Main() + kMainField);
-  return std::abs(v.x) <= At<float>(field + kFieldHalfLength) && std::abs(v.z) <= At<float>(field + kFieldHalfWidth);
+  return !(std::abs(v.x) > At<float>(field + kFieldHalfLength)) && !(std::abs(v.z) > At<float>(field + kFieldHalfWidth));
 }
 
 // Whether the ball meets the save, or the man's way or the keeper's, before the save's clip ends or the ball leaves the pitch.

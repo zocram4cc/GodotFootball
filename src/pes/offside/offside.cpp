@@ -39,13 +39,13 @@ bool FarFromTheBall(float distance_m, float ball_height_m) {
   return distance_m >= (ball_height_m > kBouncing_m ? kNearBouncingBall_m : kNearRollingBall_m);
 }
 
-bool LeavesItToAMate(float mate_distance_m, float his_distance_m) { return mate_distance_m - his_distance_m <= kMateClearlyFarther_m; }
+bool LeavesItToAMate(float mate_distance_m, float his_distance_m) { return !(mate_distance_m - his_distance_m > kMateClearlyFarther_m); }
 
 bool RunsWhereHeIsSent(float heading, float bearing_of_his_target) { return AngleBetween(bearing_of_his_target, Wrapped(heading)) < kSameWay; }
 
 bool IsInTheAir(float ball_height_m) { return ball_height_m > kInTheAir_m; }
 
-bool IsHighBall(float crest_m) { return crest_m >= kHighBall_m; }
+bool IsHighBall(float crest_m) { return !(crest_m < kHighBall_m); }
 
 bool WinsHighBall(float his_frames, float rival_frames, bool his_side_sent_him) {
   return rival_frames - his_frames > kHighBallLead_frames && (his_side_sent_him || his_frames < kHighBallSoon_frames);
