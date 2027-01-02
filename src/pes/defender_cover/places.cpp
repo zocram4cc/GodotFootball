@@ -75,10 +75,10 @@ float Covering::Distance(const Vec3& seed) { return FarFromOurGoal(seed) * Set()
 bool Covering::HighBallAtOurGoal(int line) {
   const Places& n = kPes.places;
   if (line != kBackLine) return false;
-  if (n.low_ball > BallNow().y || !(n.ball_is_up <= At<Vec3>(ball_).y)) return false;
+  if (n.low_ball > BallNow().y || n.ball_is_up > At<Vec3>(ball_).y) return false;
   float room;
   const float heading = At<float>(pes::Call<uint64_t>(s_, pes_fn_14046F230, pes::Call<uint64_t>(s_, pes_fn_140A57720, ball_), AddressOf(room)));
-  return std::abs(pes::Signed(OwnGoalwards(team_) - pes::Wrapped(heading))) <= n.toward_our_goal;
+  return !(std::abs(pes::Signed(OwnGoalwards(team_) - pes::Wrapped(heading))) > n.toward_our_goal);
 }
 
 // The least depth a place may have.
