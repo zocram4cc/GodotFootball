@@ -408,3 +408,25 @@ MADE_UP_AT(1421139A0, 142112A50) {
   c.Poke(fifth, int32_t(c.Int(0, 3))), c.Poke(sixth, uint8_t(c.Int(0, 1)));
   c.Call(choice, asking, detail, flag9, fifth, sixth, uint64_t(c.Int(0, 1)), mind);
 }
+
+// (an object with each side's list of places at +68 and +33284, the man, the limit, the match): whether he is among the first. No match asks
+// either of the two, so the object is made here: per place what kind it is (+0x3FB8) and where it stands ((1251 + place) * 12).
+void FirstToPlaceCase(Case& c, bool plain) {
+  const uint64_t asker = c.Room(0x10400, 0), match = At<uint64_t>(c.Main() + kMainMatch);
+  for (const uint64_t list : {uint64_t{68}, uint64_t{33284}})
+    for (int place = 0; place < 11; ++place) {
+      c.Poke(asker + list + 0x3FB8 + 4 * place, int32_t(c.Int(0, 11)));
+      c.Poke(asker + list + (1251 + place) * 12, c.Chance(0.05) ? kNan : Edge(c, {0.0f, 10.0f, -10.0f}));
+    }
+  c.Poke(asker + 0x14, int32_t(c.One<int>({0, 0, 1, 2})));
+  const uint32_t man = uint32_t(c.One<int>({int(c.Int(0, 21)), int(c.Int(0, 21)), int(c.Int(0, 21)), 21, 22, 255}));
+  // The translation holds the third table (the byte's) only as far as its twentieth rank, so the second side is not asked by it.
+  c.Poke(asker + 0x18, uint8_t(man < 11 ? c.Int(0, 2) : c.One<int>({0, 2})));
+  c.Poke(match + 0x116C, int32_t(c.Int(0, 5)));
+  c.Poke(match + 0x1554, int32_t(c.One<int>({0, 5, 5})));
+  c.Poke(match + 0x1486, uint8_t(c.Int(0, 1)));
+  for (int n = 0; n < 2; ++n) c.Poke(match + 0x173C + 4 * n, uint32_t(c.Chance(0.5) ? man : uint32_t(c.Int(0, 21))));
+  c.Call(asker, man, int32_t(c.Int(-1, 12)), plain ? 0 : match);
+}
+MADE_UP_AT(140A59CA0, 14063BD70) { FirstToPlaceCase(c, false); }
+MADE_UP_AT(140A59B20, 14063BD70) { FirstToPlaceCase(c, true); }

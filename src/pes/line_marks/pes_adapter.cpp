@@ -60,6 +60,7 @@ void Marks(PesState& s) {
       const int other = uint32_t(side) <= 1 ? side == 0 : 0;
       const float line = At<float>(analysis + kTheirLine + kLineBytes * other);
       At<uint64_t>(s.gpr[RSP] + kEventAt) = latest;
+      At<uint64_t>(s.gpr[RSP] + kBelow + 0x38) = bodies - men;  // PES keeps it in its caller's seventh argument slot
       for (int k = 0; k < 11; ++k) {
         const uint32_t man = uint32_t(side * 11 + k);
         const uint64_t object = At<uint64_t>(sides + int64_t(side) * 8);
@@ -82,4 +83,4 @@ void Marks(PesState& s) {
 
 }  // namespace
 
-PES_REPLACE(140A7B7A0, Marks, {s.gpr[RCX] + kMasks, 0x130})
+PES_REPLACE(140A7B7A0, Marks, {s.gpr[RCX] + kMasks, 0x130}, {s.gpr[RSP] + 0x38, 8})
