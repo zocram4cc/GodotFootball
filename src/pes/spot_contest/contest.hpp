@@ -5,6 +5,6 @@ namespace pes::spot_contest {
 
 inline constexpr int kPoints = 5;
 inline constexpr float kPointStep = 3.5f, kCone = 65.0f;
-inline constexpr float kBallSpeed = 22.22222137451172f;  // 80 km/h
+inline constexpr float kBallSpeed = 22.22222328186035f;  // 80 km/h as PES has it, a last bit above 80 / 3.6
 
 }  // namespace pes::spot_contest
