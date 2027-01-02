@@ -558,6 +558,16 @@ MADE_UP_AT(1405948D0, 1405948D0) {
   c.CallAsGiven();
 }
 
+// (the AI, his path, a man, the spot): places across and speeds that are no number.
+MADE_UP_AT(140593E30, 140593E30) {
+  for (int man = 0; man < 22; ++man) {
+    if (c.Chance(0.05)) c.Poke(c.Motion(man) + 0x564, kNan);
+    if (c.Chance(0.05)) c.Poke(c.Motion(man) + 0x574, kNan);
+  }
+  if (c.Chance(0.2)) c.Poke(At<uint64_t>(c.Arg(1) + 0x18) + 0x2482C + 8, kNan);
+  c.CallAsGiven();
+}
+
 // (the teams, a man, his team's record or 0): the number his chance is held against is none: PES answers yes.
 MADE_UP_AT(140A54220, 140A54220) {
   const uint32_t man = uint32_t(c.Arg(2));
