@@ -100,7 +100,7 @@ class KeepersRush : Match {
     if (his.motion == kShoots) return GoesIntoTheShot(his, turn_adds);
     bool traps_near = false;
     if (Traps(his.motion)) {
-      traps_near = At<Distances>(analysis_ + kAnalysisBallDistances).Squared(me_) <= n.trap_near_squared;
+      traps_near = !(At<Distances>(analysis_ + kAnalysisBallDistances).Squared(me_) > n.trap_near_squared);
     } else if (his.motion == kLongPass || his.motion == kShortPass) {
       if (his.contact_frame != 0 && his.frame < his.contact_frame && ReadsThePass(his)) return false;
     } else if (BallMissesHimBy() > turn_adds + n.ball_comes_at_him && (std::abs(BallNow().x) < FieldAt(kFieldBoxLine) || std::abs(BallNow().z) > FieldAt(kFieldGoalAreaLine))) {
@@ -110,7 +110,8 @@ class KeepersRush : Match {
     const uint64_t his_body = Body(touch_), think = Think(me_), gifts = Gifts(me_);
     const Vec3 &he = PositionOf(his_body), &me = PositionOf(body_), goal = OurGoal();
     const float line = FieldAt(kFieldBoxLine) + n.line_adds, to_the_goal = PlainBearing(he, goal), fps = FpsAsFloat();
-    const bool faces = AngleBetween(Facing(his_body), Wrapped(to_the_goal)) <= n.faces_the_goal || AngleBetween(Wrapped(Course(his_body)), Wrapped(to_the_goal)) <= n.faces_the_goal;
+    // written as PES asks it, for a NaN: the course is asked only of a man who does not look at the goal
+    const bool faces = !(AngleBetween(Facing(his_body), Wrapped(to_the_goal)) > n.faces_the_goal && AngleBetween(Wrapped(Course(his_body)), Wrapped(to_the_goal)) > n.faces_the_goal);
     const Style style = StyleOf(At<uint32_t>(gifts + kGiftsStyles));
     const bool from_the_side = ComesFromTheSide(to_the_goal, style);
     float width = (FieldAt(kFieldGoalAreaHalfWidth) + FieldAt(kFieldGoalHalfWidth)) * 0.5f, later_than = fps * n.opponent_later_than;
@@ -119,7 +120,7 @@ class KeepersRush : Match {
       if (!from_the_side) width = FieldAt(kFieldBoxHalfWidth) - n.offensive_width_less;
     }
     const float his_time = TimeOfTheCarrier(), my_time = Time(think, kReachesTheCarrier);
-    const bool sure = !(his_time <= my_time) || (later_than < his_time && my_time < fps * n.first_by_seconds);
+    const bool sure = his_time > my_time || (later_than < his_time && my_time < fps * n.first_by_seconds);
     const bool wide = !Call<bool>(s_, pes_fn_140A55D40, Pads(), side_, 2) && !from_the_side && Level(team) >= 2 && WideAfter(my_time, later_than, fps, style) < his_time;
     const float unsure = (1 - float(At<uint8_t>(gifts + kGiftsAwareness)) / n.reads_fully) * n.unsure_turn;
     const float turn = unsure + n.turned_adds + turn_adds, place = unsure + n.place_turn_adds + turn_adds, from_the_goal = PlainBearing(goal, me);
