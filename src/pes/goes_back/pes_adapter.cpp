@@ -86,9 +86,9 @@ bool IsWideManGoingBack(PesState& s, uint64_t teams, uint32_t me) {
     if (std::abs(At<float>(my + kPlace + 8)) > std::abs(At<float>(analysis + kAnalysisBallAcross))) return false;
     const uint64_t goal = Ask<uint64_t>(s, pes_fn_140A76240, my);
     const float bearing = Ask<float>(s, pes_fn_140439EF0, my + kPlace, goal);
-    if (!(kPes.wide_against_our_way <= std::abs(Ask<float>(s, pes_fn_14043A0A0, At<float>(team + kTeamHeadingNow), bearing)))) return false;
+    if (kPes.wide_against_our_way > std::abs(Ask<float>(s, pes_fn_14043A0A0, bearing, At<float>(team + kTeamHeadingNow)))) return false;  // this one the other way round than above
     const float x = At<float>(my + kPlace) - At<float>(goal), z = At<float>(my + kPlace + 8) - At<float>(goal + 8);
-    return 1.0f <= z * z + x * x;
+    return !(1.0f > z * z + x * x);
   }();
   s.gpr[4] += kFrameWide;
   return is;
