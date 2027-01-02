@@ -475,6 +475,22 @@ MADE_UP_AT(140623750, 140623750) {
   c.CallAsGiven();
 }
 
+// ---- The keeper's block with him by the ball, facing about any way: the long block, and now and then a run that is no number ----
+void pes_fn_140A57800(PesState& s);
+MADE_UP_AT(14058CF90, 14058CF90) {
+  const uint64_t frames = c.Arg(1), asker = c.Arg(2), point = c.Arg(3), to_the_ball = c.Arg(4), to_a_spot = c.Arg(5);
+  const uint32_t man = At<uint32_t>(asker + 4);
+  if (man < 22) {
+    const uint64_t body = c.Motion(int(man));
+    const uint64_t ball = pes::CallFromPesFrame<uint64_t>(c.s, pes_fn_140A57800, At<uint64_t>(c.Main() + 0x40));
+    c.Poke(body + 0x55C, At<float>(ball) + c.Float(-4, 4));
+    c.Poke(body + 0x564, At<float>(ball + 8) + c.Float(-4, 4));
+    c.Poke(body + 0x554, c.Float(0, 360));
+    if (c.Chance(0.2)) c.Poke(body + 0x574, __builtin_nanf(""));
+  }
+  c.Call(frames, asker, point, to_the_ball, to_a_spot);
+}
+
 // ---- The pitch's parts, asked about a value that is no number too ----
 MADE_UP_AT(140A72FB0, 140A72FB0) {
   const float no_number = __builtin_nanf("");
