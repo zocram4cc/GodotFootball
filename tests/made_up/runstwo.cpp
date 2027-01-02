@@ -517,6 +517,12 @@ MADE_UP_AT(1405AB380, 1405AB380) {
   c.CallAsGiven();
 }
 
+// (state, command, record, input): the speed asked for is no number, so the point is not moved onto a man already there.
+MADE_UP_AT(1405BA100, 1405BA100) {
+  if (c.Chance(0.5)) c.Poke(c.Arg(4) + 0x24, kNan);
+  c.CallAsGiven();
+}
+
 // (the teams, a man, his team's record or 0): the number his chance is held against is none: PES answers yes.
 MADE_UP_AT(140A54220, 140A54220) {
   const uint32_t man = uint32_t(c.Arg(2));

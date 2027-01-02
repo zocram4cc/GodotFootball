@@ -98,7 +98,7 @@ void Step(PesState& s, uint64_t state, uint64_t command, uint64_t record, uint64
   At<float>(slot(kHeadingAt)) = heading;
   CallFromPesFrame<void>(s, pes_fn_140A8F7C0, slot(kPointAt), slot(kHeadingAt), At<float>(input + kInputStep));
   CallFromPesFrame<void>(s, pes_fn_1405B8DC0, slot(kPointAt), record, input, teams);
-  if (!(n.no_speed <= std::fabs(At<float>(input + kInputSpeed)))) {
+  if (n.no_speed > std::fabs(At<float>(input + kInputSpeed))) {  // a speed that is no number does not snap, as PES
     const Vec3& at = pes::touch::MotionOf(s, player).at;
     const float x = at.x - to.x, z = at.z - to.z;
     if (n.already_there_squared > z * z + x * x) to = at;
