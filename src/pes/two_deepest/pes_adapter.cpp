@@ -64,4 +64,4 @@ void Run(PesState& s) {
 
 }  // namespace
 
-PES_REPLACE_ORDERS(14063FBC0, Run)
+PES_REPLACE_ORDERS(14063FBC0, Run, {s.gpr[R8], 4}, {s.gpr[R9], 4})

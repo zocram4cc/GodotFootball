@@ -93,4 +93,4 @@ void Run(PesState& s) {
 
 }  // namespace
 
-PES_REPLACE_ORDERS(14063C9F0, Run)
+PES_REPLACE_ORDERS(14063C9F0, Run, {s.gpr[RCX], sizeof(Record)})

@@ -154,7 +154,7 @@ MADE_UP_AT(142118700, 140639100) {
   if (c.Chance(0.05)) c.Poke(body + 0x55C, kNan);
   c.Poke(record + 0xE0, c.Float(0.0f, 360.0f)), c.Poke(record + 0xEC, Edge(c, {0.0f, 2.0f, 10.0f, 30.0f}));
   c.Poke(record + 0xF0, Edge(c, {0.0f, 1.0f, 2.0f})), c.Poke(record + 0xF4, Edge(c, {0.0f, 50.0f, 225.0f, 1000.0f}));
-  c.Call(record, teams, first, uint32_t(man), ball, target, uint32_t(c.One<int>({0, 1, 10, 60, 200})), flag, uint8_t(c.Int(0, 1)));
+  c.Call(record, teams, first, uint32_t(c.Int(0, 100)), uint32_t(man), ball, target, uint32_t(c.One<int>({0, 1, 10, 60, 200})), flag, uint8_t(c.Int(0, 1)));
 }
 // (an asker {[0] teams, +0x10 side}, spots {+0x1C, 12 bytes each}, holders {+0x14}, a man, which spot)
 MADE_UP_AT(140630BA0, 140639100) {
@@ -241,7 +241,7 @@ MADE_UP_AT(140A7B7A0, 1404621D0) {
   const uint64_t record = analysis + 150896 + 1544, events = At<uint64_t>(teams + 0x38), match = At<uint64_t>(teams);
   const uint64_t latest = Where(c, pes_fn_140A3E880, events);
   const int side = int(c.One<int>({0, 1, 0, 1, 2, 255}));
-  c.Poke(At<uint64_t>(latest), int32_t(side));
+  c.Poke(latest, int32_t(side));
   if (side < 2) {
     const int other = side ^ 1;
     const float line = c.Float(-40.0f, 40.0f);
@@ -338,19 +338,19 @@ MADE_UP_AT(14050C3E0, 14050B490) {
   c.Call(object);
 }
 // (an AI object's record): what 0x140925470 keeps at +0x1A488.
-MADE_UP_AT(140921170, 140925470) {
+MADE_UP_AT(140921170, 140928FC0) {
   const uint64_t record = c.Arg(1) + 0x1A488;
   if (c.Chance(0.25)) c.Poke(record + 0x20, uint64_t{0});
   const uint64_t resource = At<uint64_t>(record + 0x10);
   if (resource) c.Poke(resource + 0x18, int32_t(c.Int(0, 1)));
   c.Call(record);
 }
-MADE_UP_AT(140922FF0, 140925470) {
+MADE_UP_AT(140922FF0, 140928FC0) {
   const uint64_t record = c.Arg(1) + 0x1A488;
   if (c.Chance(0.5)) c.Poke(record + 0x20, uint64_t{0});
   c.Call(record);
 }
-MADE_UP_AT(140923200, 140925470) {
+MADE_UP_AT(140923200, 140928FC0) {
   const uint64_t record = c.Arg(1) + 0x1A488, first = c.Room(16, 0), second = c.Room(16, 0);
   c.Poke(first, uint8_t{'a'}), c.Poke(second, uint8_t{'b'});
   if (c.Chance(0.7)) c.Poke(record + 0x08, uint8_t{0});
@@ -363,9 +363,12 @@ MADE_UP_AT(140A6A020, 140639100) {
   c.Poke(shoot_out + 0x16C, int32_t(c.Int(0, 10))), c.Poke(shoot_out + 0x170, int32_t(c.Int(0, 10)));
   c.Call(shoot_out);
 }
-MADE_UP_AT(140926C90, 140926B00) {
-  const uint64_t asker = c.Arg(1), match = c.Arg(2), set_piece = c.Arg(3), pad = c.Arg(4);
-  c.Call(asker, c.Chance(0.05) ? 0 : match, c.Chance(0.05) ? 0 : set_piece, pad);
+// (the man's asker, the match, the team, the pad): the asker and the pad are those 0x140928FC0 has.
+MADE_UP_AT(140926C90, 140928FC0) {
+  const uint64_t asker = c.Arg(1), pad = c.Arg(2), match = At<uint64_t>(c.Main() + kMainMatch);
+  const int side = int(c.Int(0, 1));
+  c.Poke(match + 0x1558, int32_t(c.One<int>({0, 1, side, 1 - side})));
+  c.Call(asker, c.Chance(0.05) ? 0 : match, c.Chance(0.05) ? 0 : c.Team(side), pad);
 }
 // (a run's asker, the answer): as 0x140928FC0 asks it.
 MADE_UP_AT(14092ED30, 140928FC0) { c.Call(c.Arg(1), c.Arg(2)); }

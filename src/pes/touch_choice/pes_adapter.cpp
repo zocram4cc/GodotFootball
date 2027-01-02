@@ -156,4 +156,5 @@ void Run(PesState& s) {
 
 }  // namespace
 
-PES_REPLACE_ORDERS(1421139A0, Run)
+PES_REPLACE_ORDERS(1421139A0, Run, {s.gpr[RCX], sizeof(Choice)}, {s.gpr[R8], sizeof(Detail)},
+                   {pes::At<uint64_t>(s.gpr[RSP] + kEighth), sizeof(Mind)})
