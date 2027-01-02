@@ -5,6 +5,7 @@
 namespace pes::match_periods {
 
 inline constexpr float kUnitsPerSecond = 60, kSecondsPerMinute = 60;  // of the match
+// PES reads the two lengths from its data (0x142647C64, 0x142647C68); nothing in its translated code writes them.
 inline constexpr float kHalf_units = 162000, kExtraHalf_units = 54000;  // 45 and 15 minutes
 inline constexpr float kMostAdded_units = 21600;                        // 6 minutes
 
