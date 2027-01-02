@@ -5,7 +5,7 @@
 namespace pes::cross_rating {
 namespace {
 
-float Sign(float value) { return 0.0f <= value ? 1.0f : -1.0f; }
+float Sign(float value) { return 0.0f > value ? -1.0f : 1.0f; }  // no number is +1, as PES
 
 bool IsInside(const Area& area, const Place& at) {
   const float half_x = area.long_x * 0.5f, half_z = area.wide_z * 0.5f;
