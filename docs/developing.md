@@ -78,6 +78,11 @@ definition wins when the program is linked. `src/pes/ball_flight` (gravity, drag
    in a comparison (what no match reaches, with made-up situations), and a whole match the same in every frame, byte for byte. The module's README gives
    the numbers.
 
+   Then let it play along with the original game, if you have recordings of it ([real_match](../tools/dev/real_match/README.md)): the strictest judge there
+   is. Two functions that had been the same in thousands of compared calls and in four whole matches answered otherwise than PES in a case only the
+   original's matches held. Where a recording parts, save your match's state a few steps before (`PES_SAVE="FRAME FOLDER"`) and start `pes_match_check`
+   from it: it names the function in seconds.
+
    After a wanted change they differ, of course. Such a change is a setting of its own, and with the setting off the match is PES's.
 
 ## Add functions the layer lacks
