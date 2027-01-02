@@ -21,7 +21,7 @@ namespace {
 using namespace pes::defence;
 using namespace pes::man_thinks;
 using pes::At;
-using pes::Call;
+using pes::CallFromPesFrame;
 
 enum { RCX = 1, RDX = 2, RSP = 4 };
 
@@ -34,19 +34,19 @@ uint64_t Main() { return At<uint64_t>(kMain); }
 
 void Gather(PesState& s, uint64_t mind, uint64_t command) {
   const Numbers& n = kNumbers;
-  Call(s, pes_fn_14092E7E0, mind, 0);
-  Call(s, pes_fn_14092F5B0, mind, command, 0);
-  Call(s, pes_fn_140A0C3E0, mind + kMemory, At<uint64_t>(At<uint64_t>(mind + kTeams) + 0xE0));
+  CallFromPesFrame(s, pes_fn_14092E7E0, mind, 0);
+  CallFromPesFrame(s, pes_fn_14092F5B0, mind, command, 0);
+  CallFromPesFrame(s, pes_fn_140A0C3E0, mind + kMemory, At<uint64_t>(At<uint64_t>(mind + kTeams) + 0xE0));
   const int32_t first = At<int32_t>(mind + kMan);
   const int side = first >= 11 && first < 22 ? 1 : 0;
   const int slot = uint32_t(first) <= 21 ? int(uint32_t(first) % 11) : 0;
-  const uint64_t team = Call<uint64_t>(s, pes_fn_140A48A30, Main(), side);
+  const uint64_t team = CallFromPesFrame<uint64_t>(s, pes_fn_140A48A30, Main(), side);
   const uint64_t clock = At<uint64_t>(Main() + 0x270);
   const uint64_t events = At<uint64_t>(At<uint64_t>(mind + kTeams) + 0xE0);
-  const uint64_t body = Call<uint64_t>(s, pes_fn_140A48910, Main(), At<int32_t>(mind + kMan));
+  const uint64_t body = CallFromPesFrame<uint64_t>(s, pes_fn_140A48910, Main(), At<int32_t>(mind + kMan));
   const uint64_t state = At<uint64_t>(Main() + 0x1A8);
   const uint64_t teams = At<uint64_t>(mind + kTeams);
-  const uint64_t record = Call<uint64_t>(s, pes_fn_140927470, teams, At<uint64_t>(teams + 0x68), At<int32_t>(mind + kMan));
+  const uint64_t record = CallFromPesFrame<uint64_t>(s, pes_fn_140927470, teams, At<uint64_t>(teams + 0x68), At<int32_t>(mind + kMan));
 
   const uint64_t told = mind + kTold;
   At<uint32_t>(told) = At<uint32_t>(clock + 0x1198);
@@ -62,23 +62,23 @@ void Gather(PesState& s, uint64_t mind, uint64_t command) {
   At<uint32_t>(told + 0x18) = 0;
 
   const uint64_t room = s.gpr[RSP] + kRoom;
-  const uint64_t event = Call<uint64_t>(s, pes_fn_140A3E7D0, events, room, 0);
-  if (Call<bool>(s, pes_fn_140A60530, event)) {
+  const uint64_t event = CallFromPesFrame<uint64_t>(s, pes_fn_140A3E7D0, events, room, 0);
+  if (CallFromPesFrame<bool>(s, pes_fn_140A60530, event)) {
     At<uint8_t>(mind + kTiming) = 0;
   } else if (record != 0 && At<uint8_t>(record) < 248 && (At<uint8_t>(record) & 127) == n.record_code &&
-             At<uint8_t>(Call<uint64_t>(s, pes_fn_140A65B80, record, room) + 8) == n.nobody &&
-             Call<bool>(s, pes_fn_140A6E5E0, int(At<int8_t>(body + 1)))) {
+             At<uint8_t>(CallFromPesFrame<uint64_t>(s, pes_fn_140A65B80, record, room) + 8) == n.nobody &&
+             CallFromPesFrame<bool>(s, pes_fn_140A6E5E0, int(At<int8_t>(body + 1)))) {
     At<uint8_t>(mind + kTiming) = Timing(At<uint8_t>(mind + kTiming), At<uint16_t>(body + 0x1A), At<uint16_t>(body + 0x1C));
   }
 
   At<uint64_t>(mind + 0xAD20) = At<uint64_t>(mind + kTeams);
   At<uint64_t>(mind + 0xAD28) = At<uint64_t>(mind + kFirst);
   At<uint8_t>(mind + 0xACFE) = At<uint8_t>(mind + kTiming);
-  const uint64_t place = Call<uint64_t>(s, pes_fn_1409F5530, room, mind + kMan, mind + 0xACB8,
+  const uint64_t place = CallFromPesFrame<uint64_t>(s, pes_fn_1409F5530, room, mind + kMan, mind + 0xACB8,
                                         At<uint64_t>(mind + kTeams));
   if (mind + 0xACF0 != place) At<Vec3>(mind + 0xACF0) = At<Vec3>(place);
   At<uint8_t>(mind + 0xACFC) = 0;
-  Call(s, pes_fn_140927D50, mind + kMan, At<uint64_t>(mind + kTeams), mind + 0xAD31);
+  CallFromPesFrame(s, pes_fn_140927D50, mind + kMan, At<uint64_t>(mind + kTeams), mind + 0xAD31);
 
   const int32_t flags = At<int32_t>(team + 0x4C00 + 4 * slot);
   if (flags == 0) {
@@ -87,7 +87,7 @@ void Gather(PesState& s, uint64_t mind, uint64_t command) {
     At<uint8_t>(command + 0x1398) = 0;
     At<uint8_t>(command + 0x139B) = 0;
     At<uint8_t>(command + 0x13A1) = 0;
-    if (!Call<bool>(s, pes_fn_140A63F80, At<uint64_t>(mind + kTeams), At<int32_t>(mind + kMan), 0)) {
+    if (!CallFromPesFrame<bool>(s, pes_fn_140A63F80, At<uint64_t>(mind + kTeams), At<int32_t>(mind + kMan), 0)) {
       const int32_t phase = At<int32_t>(clock + 0x116C);
       if (phase == n.open_play || At<int32_t>(clock + 0x173C) != At<int32_t>(mind + kMan) || phase == n.set_phase) At<uint8_t>(mind + 0xAD30) = 1;
     }
@@ -104,8 +104,8 @@ void Gather(PesState& s, uint64_t mind, uint64_t command) {
     }
   if (records != 0 && at < n.places) {
     const uint64_t copy = command + 0x1508;
-    Call(s, pes_fn_140A676B0, copy, 11);
-    const uint64_t from = Call<uint64_t>(s, pes_fn_140A66FF0, records, at);
+    CallFromPesFrame(s, pes_fn_140A676B0, copy, 11);
+    const uint64_t from = CallFromPesFrame<uint64_t>(s, pes_fn_140A66FF0, records, at);
     std::memmove(&At<uint8_t>(copy), &At<uint8_t>(from), 0xB4);
   }
 }
@@ -114,35 +114,35 @@ void Think(PesState& s, uint64_t mind, uint64_t command) {
   const Numbers& n = kNumbers;
   Gather(s, mind, command);
 
-  Call(s, pes_fn_140921B20, mind + kPlans);
+  CallFromPesFrame(s, pes_fn_140921B20, mind + kPlans);
   // In PES's own frame: the bytes nothing here sets are copied along, as PES copies them.
   const uint64_t work = s.gpr[RSP] + kWork;
-  Call(s, pes_fn_140A85270, work);
+  CallFromPesFrame(s, pes_fn_140A85270, work);
   At<uint64_t>(work + 0x86C) = 0;
   At<uint32_t>(work + 0x868) = 0;
-  Call(s, pes_fn_140A85820, work);
+  CallFromPesFrame(s, pes_fn_140A85820, work);
   std::memcpy(&At<uint8_t>(mind + 0xB5AC), &At<uint8_t>(work), kWorkBytes);
   At<uint64_t>(mind + 0xC6F8) = mind + 0xA368;
   At<uint64_t>(mind + 0xC700) = mind + 0xAC08;
   At<uint64_t>(mind + 0xC708) = mind + 0xAC50;
   At<uint64_t>(mind + 0xC710) = mind + 0x19E90;
-  Call(s, pes_fn_141794410, work);
+  CallFromPesFrame(s, pes_fn_141794410, work);
 
-  Call(s, pes_fn_1409257B0, mind, mind + kTold, mind + kPlans, command);
-  Call(s, pes_fn_14092ED30, mind, command);
-  if (At<uint64_t>(At<uint64_t>(mind + kFirst) + 0xA08) != 0) Call(s, pes_fn_1409F20C0, mind, mind + kTold, mind + kPlans);
+  CallFromPesFrame(s, pes_fn_1409257B0, mind, mind + kTold, mind + kPlans, command);
+  CallFromPesFrame(s, pes_fn_14092ED30, mind, command);
+  if (At<uint64_t>(At<uint64_t>(mind + kFirst) + 0xA08) != 0) CallFromPesFrame(s, pes_fn_1409F20C0, mind, mind + kTold, mind + kPlans);
 
   const uint64_t clock = At<uint64_t>(Main() + 0x270), pace = At<uint64_t>(Main() + 0x2C0);
-  if (pace != 0 && clock != 0 && Call<bool>(s, pes_fn_140A3F560, pace) && Call<bool>(s, pes_fn_140A6BF50, clock, 0)) {
-    const float passed = Call<float>(s, pes_fn_140A6BCA0, pace);
+  if (pace != 0 && clock != 0 && CallFromPesFrame<bool>(s, pes_fn_140A3F560, pace) && CallFromPesFrame<bool>(s, pes_fn_140A6BF50, clock, 0)) {
+    const float passed = CallFromPesFrame<float>(s, pes_fn_140A6BCA0, pace);
     At<float>(mind + 0x1A480) = passed + At<float>(mind + 0x1A480);
   }
-  Call(s, pes_fn_14092F6D0, mind);
-  Call(s, pes_fn_140924300, mind);
-  Call(s, pes_fn_1408BFCB0, mind, mind + 0x1A474);
-  const uint64_t body = Call<uint64_t>(s, pes_fn_140A48910, Main(), At<int32_t>(mind + kMan));
-  if (At<uint64_t>(mind + kFirst) != 0 && body != 0 && n.low_m > At<float>(body + 0xC8)) Call(s, pes_fn_1408BFA40, mind, uint8_t(1));
-  Call(s, pes_fn_14092F320, mind, command);
+  CallFromPesFrame(s, pes_fn_14092F6D0, mind);
+  CallFromPesFrame(s, pes_fn_140924300, mind);
+  CallFromPesFrame(s, pes_fn_1408BFCB0, mind, mind + 0x1A474);
+  const uint64_t body = CallFromPesFrame<uint64_t>(s, pes_fn_140A48910, Main(), At<int32_t>(mind + kMan));
+  if (At<uint64_t>(mind + kFirst) != 0 && body != 0 && n.low_m > At<float>(body + 0xC8)) CallFromPesFrame(s, pes_fn_1408BFA40, mind, uint8_t(1));
+  CallFromPesFrame(s, pes_fn_14092F320, mind, command);
 }
 
 void OneMansThink(PesState& s) {
