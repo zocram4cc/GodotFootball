@@ -24,7 +24,7 @@ struct Numbers {
 
   // The other kind of long ball, which 0x1421240B0 is asked for by its third argument.
   float other_shortest_m = 15;
-  float running_kmh = 10;          // the carrier faster than this ...
+  float running_kmh = 10;          // the man the ball is for, faster than this ...
   float running_off_deg = 100;     // ... may not run farther than this from the way his team attacks
   float beyond_across_m = 15;      // the first opponent at or beyond the target, this near it across the pitch, is the one to beat
   float beyond_farther_m = 3;      // he may not be farther up than the target by more

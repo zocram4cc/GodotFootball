@@ -58,14 +58,15 @@ class Receiver : Man {
   float AcrossFromTheBall() const { return across_; }
   float AheadOfTheBallAlongThePitch() const { return along_; }
 
-  float CarrierKmh() { return Kmh(Me()); }
+  // PES asks both of these of the man the ball is for, not of the one who has it.
+  float HisKmh() { return Call<float>(s_, pes_fn_140477130, his_); }
   float DegreesHeRunsFromTheAttack() {
     constexpr float kSlowest_mPerS = 2.5f / 3.6f;
     const float heading = At<float>(team_ + kTeamHeading);
     const float slowest = kSlowest_mPerS / Call<float>(s_, pes_fn_141E532D0);
     Vec3 way{};
     float bearing = 0;
-    const uint64_t runs = Call<uint64_t>(s_, pes_fn_140A6C780, mine_, AddressOf(way), slowest);
+    const uint64_t runs = Call<uint64_t>(s_, pes_fn_140A6C780, his_, AddressOf(way), slowest);
     return Call<float>(s_, pes_fn_14043A020, heading, Call<uint64_t>(s_, pes_fn_14046F230, runs, AddressOf(bearing)));
   }
 

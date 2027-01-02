@@ -27,7 +27,7 @@ out, and not wider out than the carrier himself.
 
 Last, always: a lane from the ball towards the target (6 m long, 20 degrees, 1 m wide, 0.2 s ahead) has nobody of theirs in it.
 
-**The other kind** (third argument; who asks for it is not traced here) replaces the usual tests: at least 15 m; the carrier not running faster than
+**The other kind** (third argument; who asks for it is not traced here) replaces the usual tests: at least 15 m; the man not running faster than
 10 km/h more than 100 degrees off the way of the attack; the first opponent (not their goalkeeper) at or beyond the target and within 15 m of it across
 is not more than 3 m farther up than the target, and a pass within 30 degrees of the way of the attack goes at least 10 m across; at most 45 m along
 the pitch. To find that opponent PES goes through their ranking, and tests for the goalkeeper with the place in the ranking, not the man's number.

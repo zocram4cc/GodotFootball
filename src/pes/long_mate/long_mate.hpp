@@ -26,7 +26,7 @@ bool IsRuledOut(Him& he, const Numbers& n) {
 template <typename Him>
 bool IsRuledOutForTheOtherKind(Him& he, const Numbers& n) {
   if (n.other_shortest_m > he.DistanceFromTheBall()) return true;
-  if (he.CarrierKmh() > n.running_kmh && he.DegreesHeRunsFromTheAttack() > n.running_off_deg) return true;
+  if (he.HisKmh() > n.running_kmh && he.DegreesHeRunsFromTheAttack() > n.running_off_deg) return true;
   he.FindTheOpponentBeyond(n.beyond_across_m);
   if (!he.AsksNothingOfTheOpponentBeyond()) {
     if (he.IsTheOpponentBeyondFartherUpBy(n.beyond_farther_m)) return true;

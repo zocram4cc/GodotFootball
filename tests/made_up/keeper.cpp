@@ -178,3 +178,6 @@ MADE_UP(14211E650) {
   c.Poke(c.Arg(1) + 0xC4, int32_t(c.Int(0, 9)));
   c.Call(c.Arg(1), c.Arg(2));
 }
+
+// The other kind of long ball: PES judges the run of the man it is for.
+MADE_UP(1421240B0) { c.Call(c.Int(0, 21), c.Arg(2), 1, c.Arg(4)); }
