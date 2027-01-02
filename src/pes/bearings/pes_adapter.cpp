@@ -64,7 +64,7 @@ void Turn(PesState& s) { Answer(s, TurnBetween(s.x_f32(0), s.x_f32(1))); }
 // (a bearing, where another is kept)
 void ApartFromKept(PesState& s) { Answer(s, Apart(s.x_f32(0), At<float>(s.gpr[RDX]))); }
 // (where a bearing is kept, another)
-void KeptApartFrom(PesState& s) { Answer(s, Apart(s.x_f32(1), At<float>(s.gpr[RCX]))); }
+void KeptApartFrom(PesState& s) { Answer(s, ApartFrom(At<float>(s.gpr[RCX]), s.x_f32(1))); }
 
 void Step(PesState& s) { Answer(s, StepAlong(s.x_f32(0), s.x_f32(1))); }
 // (a place, where a bearing is kept, metres): moves the place
