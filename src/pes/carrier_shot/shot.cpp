@@ -7,7 +7,7 @@ float Square(float x) { return x * x; }
 
 float Rise(float x, float from, float to) {
   if (x <= from) return 0;
-  return x < to ? (x - from) / (to - from) : 1;
+  return x >= to ? 1 : (x - from) / (to - from);  // as here and in WorthOfPlace, a NaN stays one
 }
 
 float TurnAllowedClose(float allowed, float distance, float edge, float less_when_far, float far_from) {
@@ -41,7 +41,7 @@ Shot CloseShotBecomes(float ball_height, float distance, int percent, const Numb
 
 float WorthOfPlace(float worth, float turned, const Numbers& numbers) {
   const auto& n = numbers.aim;
-  const float facing = turned <= n.turned_from ? 1 : turned < n.turned_to ? (turned - n.turned_to) / (n.turned_from - n.turned_to) : 0;
+  const float facing = turned <= n.turned_from ? 1 : turned >= n.turned_to ? 0 : (turned - n.turned_to) / (n.turned_from - n.turned_to);
   return facing * facing * worth;
 }
 
