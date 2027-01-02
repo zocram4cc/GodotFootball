@@ -15,6 +15,7 @@ namespace pes::made_up {
 namespace {
 
 constexpr unsigned kLimit_s = 120;  // for one copy of the match
+constexpr unsigned kAboveTheStack = 0x100;  // a call's home space and its arguments on the stack, which some functions use up as room
 
 struct Listed {
   const char* name;
@@ -37,7 +38,11 @@ int g_frame = 0;
   s.mem.wlog = nullptr, s.mem.wold = nullptr;
   StartTallyAnew();
   const PesState at_start = s;
+  auto* const stack = reinterpret_cast<uint8_t*>(s.gpr[4]);
+  uint8_t arguments[kAboveTheStack] = {};
+  if (one.where) std::memcpy(arguments, stack, sizeof arguments);  // of the call the case waits for
   for (int round = 0; round < kRounds; ++round) {
+    if (one.where) std::memcpy(stack, arguments, sizeof arguments);
     std::memcpy(s.gpr, at_start.gpr, sizeof s.gpr);
     std::memcpy(s.xmm, at_start.xmm, sizeof s.xmm);
     Case c(s, one.function, (std::strtoull(one.name, nullptr, 16) << 20) ^ (uint64_t(g_frame) << 10) ^ uint64_t(round));
