@@ -20,7 +20,7 @@ void Reads(PesState& s) {
   s.gpr[RSP] -= 0x38;  // PES's stack at its call
   const uint64_t table = pes::CallFromPesFrame<uint64_t>(s, pes_fn_141E5CA20, pes::At<uint64_t>(kTables), uint32_t(kTable));
   s.gpr[RSP] += 0x38;
-  s.gpr[RAX] = table + kFirstEntry + uint64_t(int64_t(IndexOf(row, degrees))) * kEntryBytes;
+  s.gpr[RAX] = table + kFirstEntry + uint64_t(uint32_t(IndexOf(row, degrees))) * kEntryBytes;  // PES widens the index without its sign
 }
 
 }  // namespace
