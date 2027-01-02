@@ -10,7 +10,7 @@ bool IsHigh(const Race& race, const Numbers::Race& n) { return race.height > n.h
 
 // How much sooner he must be there; none where nothing is open.
 std::optional<uint32_t> MarginAsked(const Race& race, uint32_t second, const Numbers::Race& n) {
-  const bool in_own_part = race.up_the_pitch <= n.own_part_up_to;
+  const bool in_own_part = !(n.own_part_up_to < race.up_the_pitch);  // PES asks which third: a NaN is its own
   if (!in_own_part && !(race.up_the_pitch < n.middle_up_to)) return std::nullopt;
   uint32_t margin = in_own_part || IsHigh(race, n) ? second : second / 2;
   if (race.he_is_the_keeper) margin += uint32_t(n.keeper_s) * second;
