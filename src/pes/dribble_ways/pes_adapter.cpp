@@ -537,7 +537,7 @@ class Chooser {
     const uint64_t point = At<uint64_t>(t_ + kThoughtOfHim) + kThoughtPoint;
     if (!CallFromPesFrame<bool>(s_, pes_fn_140698950, Near() + 0x128, point)) return false;
     const float along = At<float>(point) * Attack();
-    return At<float>(CallFromPesFrame<uint64_t>(s_, pes_fn_140698930, Near() + kAbilityRange)) <= along;
+    return !(At<float>(CallFromPesFrame<uint64_t>(s_, pes_fn_140698930, Near() + kAbilityRange)) > along);
   }
   // PES's sector, at bp-0x70: from, direction, length, how wide, extra
   void LayTheSector(float one_side, float other_side, float length) {
@@ -551,7 +551,7 @@ class Chooser {
     CallFromPesFrame(s_, pes_fn_140A8F7C0, sp_ + 0x78, bp_ - 0x78, length);
     const float wide = At<float>(CallFromPesFrame<uint64_t>(s_, pes_fn_1404BEF30, sp_ + 0x50, sp_ + 0x70, sp_ + 0x54));
     float extra = 1.f;
-    if (0.f < wide) extra = wide < n.spread_none ? (wide - n.spread_none) / -n.spread_none : 0.f;
+    if (!(wide <= 0.f)) extra = !(wide >= n.spread_none) ? (wide - n.spread_none) / -n.spread_none : 0.f;
     At<Vec3>(bp_ - 0x70) = At<Vec3>(sp_ + 0x60);
     At<float>(bp_ - 0x64) = 0.f;
     At<float>(bp_ - 0x64) = At<float>(CallFromPesFrame<uint64_t>(s_, pes_fn_140474C40, sp_ + 0x60, sp_ + 0x70, sp_ + 0x78));
