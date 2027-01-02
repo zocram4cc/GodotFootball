@@ -32,7 +32,7 @@ struct Numbers {
     float not_after_seconds = 3.3f;
     float already_lead = 0.65f;          // on his way he takes his own time for so much shorter
     float past_the_post = 0.8f, past_the_post_already = 1.2f, wide_of_the_field = 1;
-    float behind_the_goal = 3, over_the_bar = 1.5f, beside_the_post = 0.5f, ball_radius = 0.108686f;
+    float behind_the_goal = 3, over_the_bar = 1.5f, beside_the_post = 0.5f, ball_radius = 0.108685933f;
     float goes_out_seconds = 4, goes_out_near_goal = 0.5f;  // the ball goes past the goal: only with so much time before all others
     float goal_area_adds = 1;
     // A high ball, for his hands.
