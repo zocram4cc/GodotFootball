@@ -164,7 +164,7 @@ class Shot {
     return Ask<bool>(pes_fn_140A53DA0, teams_, uint64_t(int64_t(man)), ball, At<float>(stack_ + kBackward), n.shot_cone_deg,
                      n.shot_cone_reach_m, 0.0f);
   }
-  bool BallHasFarToGo(const Numbers& n) const { return !(At<float>(stack_ + kBallFar) <= n.ball_cone_short_m); }
+  bool BallHasFarToGo(const Numbers& n) const { return At<float>(stack_ + kBallFar) > n.ball_cone_short_m; }
   bool ComesAcrossTheBall(const Numbers& n) {
     const float ticks = Rounded(Ask<float>(pes_fn_141E532D0) * n.ahead_s + n.ahead_round);
     At<Vec>(stack_ + kManAhead) = After(his_, ticks);
@@ -182,7 +182,7 @@ class Shot {
     const Vec at = At<Vec>(his_ + kMotionPosition), speed = At<Vec>(his_ + kMotionVelocity);
     const float moved_x = at.x - (ticks * speed.x + at.x), moved_z = at.z - (ticks * speed.z + at.z);
     const Vec& heads = At<Vec>(Ask<uint64_t>(pes_fn_140A76240, his_));
-    if (moved_z * moved_z + moved_x * moved_x <= Squared(At<Vec>(his_ + kMotionPosition), heads)) return false;
+    if (!(moved_z * moved_z + moved_x * moved_x > Squared(At<Vec>(his_ + kMotionPosition), heads))) return false;
     const uint64_t where = Ask<uint64_t>(pes_fn_140A76240, his_);
     return Ask<bool>(pes_fn_140A8FF10, where, mine_ + kMotionPosition, to_point_, n.heading_wide_m, At<float>(stack_ + kReach), 0.0f);
   }
@@ -194,7 +194,7 @@ class Shot {
     const float line = std::fabs(Ask<float>(pes_fn_14043A0A0, my_line, facing)) > n.before_him_deg ? facing : my_line;
     const Vec his = After(his_, ticks);
     const float his_line = Bearing(Point().x, Point().z, his.x, his.z);
-    if (n.same_line_deg < std::fabs(Ask<float>(pes_fn_14043A0A0, line, his_line))) return false;
+    if (!(n.same_line_deg >= std::fabs(Ask<float>(pes_fn_14043A0A0, line, his_line)))) return false;
     return Ask<int>(pes_fn_140A75BE0, mine_) >= n.skill_from;
   }
   bool IsNearerThanHeIs(uint32_t tick) const {  // true: the man is farther from the point than I, and does not count
@@ -212,7 +212,7 @@ class Shot {
     const uint64_t body = Ask<uint64_t>(pes_fn_140A489F0, Players(), uint64_t(int64_t(man)));
     At<int32_t>(stack_ + kAsked) = n.reach_asked;
     const float reach = Ask<float>(pes_fn_140A4EB80, body, stack_ + kAsked) + n.head_over_m;
-    return At<Vec>(ball_then).y <= reach;
+    return !(At<Vec>(ball_then).y > reach);
   }
 
  private:

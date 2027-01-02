@@ -21,8 +21,9 @@ bool MayTouchIt(World& he, int side, int place, int man, uint32_t tick, bool at_
     if (he.OwnSide(side) && he.TeamLeavesItsMen()) return false;
     const float his = he.ManTurn(man);
     const uint32_t soon = (tick < n.last_tick + 1 ? tick : n.last_tick) + he.TicksPerSecondWhole() * n.soon_tick_rates;
-    if (!(his <= float(soon)) && action != n.running_action) return false;
-    if (!(his <= he.TicksPerSecond() * n.soon_s) && action != n.running_action) return false;
+    // Here and below, a value that is not a number takes PES's side of each test.
+    if (his > float(soon) && action != n.running_action) return false;
+    if (his > he.TicksPerSecond() * n.soon_s && action != n.running_action) return false;
   }
   if (at_his_turn) {
     if (!he.StandsInTheShotsWay(man, n) && !(he.BallHasFarToGo(n) && he.ComesAcrossTheBall(n))) return false;
@@ -41,7 +42,7 @@ bool ShotIsInDoubt(World& he, int asked_tick, const Numbers& n = {}) {
   if (he.AimAcross() > he.HalfWidth()) return false;  // PES tests this one side only
   const float my_turn = he.MyTurn();
   he.KeepsMyTurn(my_turn);
-  if (he.SomebodyHasTheBall() && !(n.low_ball_m <= he.BallHeight())) {
+  if (he.SomebodyHasTheBall() && n.low_ball_m > he.BallHeight()) {
     const float first = he.FirstTurn();
     if ((asked_tick < 0 ? my_turn : float(asked_tick)) > first) return true;
   }
