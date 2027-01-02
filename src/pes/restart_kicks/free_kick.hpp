@@ -54,9 +54,8 @@ bool ShortFreeKick(Man& he) {
     const uint32_t opponent = he.OpponentNearest(mate);
     if (opponent <= kNumbers.kNoMan) {
       he.LookAtTheTwo(mate, opponent);
-      const float now = he.Apart();
-      if (kNumbers.clear_of_him_squared > now) continue;
-      if (kNumbers.clear_of_him_squared > he.ApartInAMoment()) continue;
+      const float now = he.Apart(), soon = he.ApartInAMoment();  // PES works both out before it looks at either
+      if (kNumbers.clear_of_him_squared > now || kNumbers.clear_of_him_squared > soon) continue;
     }
     he.AnswerPass(mate, kFeet);
     return true;

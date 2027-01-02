@@ -437,15 +437,25 @@ MADE_UP_AT(1409243F0, 1409243F0) {
   c.Call(self);  // not as given: the two lookups above have used the registers
 }
 
-// ---- A free kick taker who has waited any time, the ball out wide and no shot allowed: the two times he waits for a mate ----
+// ---- A free kick taker who has waited any time and no shot allowed: the ball out wide (the two times he waits for a mate), or a
+// side that builds up short among men close together (the opponent nearest a mate near him now or not) ----
 MADE_UP_AT(142136330, 142136330) {
-  const uint64_t self = c.Arg(1), senses = At<uint64_t>(c.Arg(3) + 0x20);
+  const uint64_t self = c.Arg(1), senses = At<uint64_t>(c.Arg(3) + 0x20), match = At<uint64_t>(c.Main() + 0x270);
   c.Poke(self + 0x40, uint32_t(c.Int(0, 800)));  // ticks waited
   c.Poke(self + 0x4C, uint32_t(3));              // thoughts
   c.Poke(senses + 0x71, uint8_t(1));             // no shot
-  if (c.Chance(0.8)) {
+  if (c.Chance(0.6)) {
     c.Poke(senses + 0x40, c.One<float>({-45.f, 45.f}));
     c.Poke(senses + 0x48, c.One<float>({-33.f, 33.f}));
+  } else {
+    c.Poke(senses + 0x48, 0.0f);
+    c.Poke(At<uint64_t>(c.Arg(3)) + 0x3C, int32_t(1));  // builds up short
+    c.Poke(match + 0x14B8, c.Float(20, 60));
+    for (int man = 0; man < 22; ++man) {
+      const uint64_t body = c.Motion(man);
+      c.Poke(body + 0x55C, c.Float(-14, 14));
+      c.Poke(body + 0x564, c.Float(-14, 14));
+    }
   }
   c.CallAsGiven();
 }
