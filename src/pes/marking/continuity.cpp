@@ -82,9 +82,9 @@ void GiveBackOrHandOn(PesState& s, Marking& marking, const Side& side, uint64_t 
   const uint32_t our_man = At<uint32_t>(real + kTeamGoesForTheBall);
 
   for (uint8_t i = 0; i < count; ++i) {
-    const int32_t number = marking.to_mark[i];
+    const int32_t number = i < kTeamSize ? marking.to_mark[i] : 255;
     const uint32_t his = uint32_t(opponents * kTeamSize + number);
-    if (!IsPlayer(his)) continue;
+    if (!IsPlayer(his) || number >= kTeamSize) continue;
     const uint32_t before = marking.marker_before[number];
     if (!IsPlayer(before) || marking.marked_by[number] != 255) continue;
     const int marker = int(before % kTeamSize);

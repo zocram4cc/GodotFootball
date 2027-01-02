@@ -80,7 +80,7 @@ struct OtherMarkerInPes : Questions {
   }
   bool ExcludedAreRead() override { return pes::CallFromPesFrame<bool>(s, pes_fn_140510C10, side.teams); }
   Near Nearest(int rank) override {
-    uint64_t table = analysis + kAnalysisNearest + (his < 22 ? kNearestOfAMan * his : 0);
+    uint64_t table = analysis + kAnalysisNearest + (int32_t(his) < 22 ? kNearestOfAMan * int64_t(int32_t(his)) : 0);
     if (side.side < 2) table += uint64_t(side.side * 11 + rank) * sizeof(Near);
     return At<const Near>(table);
   }
@@ -182,7 +182,7 @@ struct LeaveInPes : LeaveQuestions {
   bool Asks13() override { return pes::CallFromPesFrame<bool>(s, pes_fn_140A63950, side.teams, side.side, 13, 0xFF); }
   int32_t RestartKind() override { return At<int32_t>(match + kMatchPlay) == 1 ? 0 : At<int32_t>(At<uint64_t>(Data() + kDataMatch) + kMatchRestart); }
   Near NearestToCurrent(int rank) override {
-    uint64_t table = analysis + kAnalysisNearest + (int32_t(cur) < 22 ? kNearestOfAMan * cur : 0);
+    uint64_t table = analysis + kAnalysisNearest + (int32_t(cur) < 22 ? kNearestOfAMan * int64_t(int32_t(cur)) : 0);
     if (side.side < 2) table += uint64_t(side.side * 11 + rank) * sizeof(Near);
     return At<const Near>(table);
   }

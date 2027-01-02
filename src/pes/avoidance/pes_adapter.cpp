@@ -219,7 +219,8 @@ class KeepingClear {
   }
 
   float DistanceTo(uint32_t mate) const {
-    const uint64_t nearest = analysis_ + kAnalysisNearest + me_ * kEachMan;
+    const uint64_t list = int32_t(me_) < 22 ? kEachMan * uint64_t(int64_t(int32_t(me_))) : 0;  // from 22 on man 0's, as PES
+    const uint64_t nearest = analysis_ + kAnalysisNearest + list;
     return std::sqrt(At<float>(nearest + SideOf(mate) * kEachSide + At<uint8_t>(nearest + kRanks + mate) * 8 + 4));
   }
 

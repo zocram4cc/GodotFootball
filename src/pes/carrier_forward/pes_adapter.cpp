@@ -164,7 +164,8 @@ class Forward {
   bool IsMarked(uint32_t mate) {
     const auto& n = n_.to_feet;
     constexpr uint64_t kDistances = 0x22E4C, kOfAMan = 200, kOfASide = 0x58;  // for every man all others, squared, nearest first
-    const uint64_t nearest = analysis_ + kDistances + kOfAMan * mate + kOfASide * Others();
+    const uint64_t list = int32_t(mate) < 22 ? kOfAMan * uint64_t(int64_t(int32_t(mate))) : 0;  // from 22 on man 0's, as PES
+    const uint64_t nearest = analysis_ + kDistances + list + kOfASide * Others();
     const uint32_t opponent = At<uint32_t>(nearest);
     if (!IsPlayer(opponent)) return false;
     float room = n.room_else;
