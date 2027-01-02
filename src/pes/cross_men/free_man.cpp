@@ -19,7 +19,7 @@ uint32_t FreeManForTheCross(Match& m, const Numbers& n, int side) {
     if (m.PositionOf(side, mate % kTeam) == kPositionLeftOut) continue;
     if (list.entry[(mate >= kTeam ? kTeam : 0) + list.place_of[mate]].squared_m > n.near_goal_m2) continue;
     if (m.CrossReaches(mate, m.Ball(), point, n.reach_m, n.room_m)) return mate;
-    if (std::fabs(his.z) <= box_half) continue;
+    if (!(std::fabs(his.z) > box_half)) continue;
     if (m.CrossReaches(mate, his, point, n.reach_m, n.room_m)) return mate;
   }
   return kNobody;

@@ -19,7 +19,7 @@ void StirTwo(Case& c) {
   if (c.Chance(0.4)) c.Poke(match + 0x116C, int32_t(c.One<int>({1, 2, 2, 3, 4})));      // in play, stopped, at rest ...
   if (c.Chance(0.2)) c.Poke(match + 0x1574, int32_t(c.Int(0, 6)));                      // the phase
   if (object && c.Chance(0.6)) {
-    const uint64_t ball = pes::Call<uint64_t>(c.s, pes_fn_140A57800, object);
+    const uint64_t ball = c.Ask(pes_fn_140A57800, object);
     const bool by_a_goal = c.Chance(0.4);
     c.Poke(ball, by_a_goal ? (c.Chance(0.5) ? 1.0f : -1.0f) * c.Float(35, 52) : c.Float(-52, 52));
     c.Poke(ball + 4, c.Chance(0.6) ? 0.11f : c.Float(0.11f, 3.0f));

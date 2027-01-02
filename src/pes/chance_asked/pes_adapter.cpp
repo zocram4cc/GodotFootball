@@ -104,8 +104,8 @@ class KeepsOff {
     const uint64_t analysis = Analysis();
     const float to_man = Ask<float>(pes_fn_140439FE0, analysis, other, player_);
     const float looks_off = std::fabs(Ask<float>(pes_fn_14043A0A0, to_man, At<float>(his_body + kBodyHeading)));
-    if (!(kNumbers.looks_away_min_deg <= looks_off) &&
-        !(std::fabs(Ask<float>(pes_fn_14043A0A0, faced, to_man)) <= kNumbers.man_ahead_of_team_way_max_deg) &&
+    if (kNumbers.looks_away_min_deg > looks_off &&
+        std::fabs(Ask<float>(pes_fn_14043A0A0, faced, to_man)) > kNumbers.man_ahead_of_team_way_max_deg &&
         kNumbers.apart_min_m2 > Ask<float>(pes_fn_1404C8EA0, analysis, player_, other))
       return false;
     return OtherIsAhead(body, his_body);

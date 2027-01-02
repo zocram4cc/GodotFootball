@@ -428,13 +428,13 @@ MADE_UP_AT(1409243F0, 1409243F0) {
   // The naming (the record at +0x24F2C): the tick (+8), the side (+0x14), the man's number in his squad (+0x18).
   c.Poke(side_object + 0x24F34, int32_t(At<int32_t>(match + 0x1198) - c.Int(0, 400)));
   c.Poke(side_object + 0x24F40, int32_t(c.Chance(0.9) ? side : side ^ 1));
-  c.Poke(side_object + 0x24F44, pes::CallFromPesFrame<uint32_t>(c.s, pes_fn_140A3AEE0, c.Squad(side), man));
+  c.Poke(side_object + 0x24F44, c.Ask<uint32_t>(pes_fn_140A3AEE0, c.Squad(side), man));
   c.Poke(side_object + 0x24FE0, int32_t(c.Chance(0.4)));  // 0x140A4C6B0
   c.Poke(side_object + 0x24FE4, int32_t(c.Chance(0.4)));  // 0x140A4C680
-  const uint64_t clip = pes::CallFromPesFrame<uint64_t>(c.s, pes_fn_140A489A0, c.Main(), man);
+  const uint64_t clip = c.Ask<uint64_t>(pes_fn_140A489A0, c.Main(), man);
   c.Poke(clip + 0x6C, uint8_t(c.Chance(0.2)));   // a scene runs
   c.Poke(clip + 0x04, int32_t(c.Int(0, 2)));     // its number
-  c.Call(self);  // not as given: the two lookups above have used the registers
+  c.Call(self);
 }
 
 // ---- A free kick taker who has waited any time and no shot allowed: the ball out wide (the two times he waits for a mate), or a
@@ -482,7 +482,7 @@ MADE_UP_AT(14058CF90, 14058CF90) {
   const uint32_t man = At<uint32_t>(asker + 4);
   if (man < 22) {
     const uint64_t body = c.Motion(int(man));
-    const uint64_t ball = pes::CallFromPesFrame<uint64_t>(c.s, pes_fn_140A57800, At<uint64_t>(c.Main() + 0x40));
+    const uint64_t ball = c.Ask<uint64_t>(pes_fn_140A57800, At<uint64_t>(c.Main() + 0x40));
     c.Poke(body + 0x55C, At<float>(ball) + c.Float(-4, 4));
     c.Poke(body + 0x564, At<float>(ball + 8) + c.Float(-4, 4));
     c.Poke(body + 0x554, c.Float(0, 360));
@@ -512,7 +512,7 @@ MADE_UP_AT(1405BBAB0, 1405BBAB0) {
   const uint64_t self = c.Arg(1), second = c.Arg(2), third = c.Arg(3), fourth = c.Arg(4), record = c.Arg(5);
   const uint32_t player = uint32_t(c.Arg(6));
   if (record != 0 && player < 22) {
-    const uint64_t body = pes::CallFromPesFrame<uint64_t>(c.s, pes_fn_140A48A10, c.Main(), player);
+    const uint64_t body = c.Ask<uint64_t>(pes_fn_140A48A10, c.Main(), player);
     c.Poke(body + 0x3F4, uint8_t(1));  // 0x140A75BE0 answers 4: one reading, above 22
     c.Poke(body + 0x108, uint8_t(0));
     c.Poke(body + 0x3FC, 30.0f);

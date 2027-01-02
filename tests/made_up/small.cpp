@@ -126,7 +126,7 @@ MADE_UP_AT(142135BB0, 142135BB0) {
 void pes_fn_140A3E8A0(PesState& s);
 MADE_UP_AT(140A74E60, 140A74E60) {
   constexpr uint64_t kTeamsEvents = 0xE0, kGoldenRules = 0x108DAC;
-  const uint64_t ai = c.Arg(1), rules = pes::Call<uint64_t>(c.s, pes_fn_140A3E8A0, At<uint64_t>(ai + kTeamsEvents));
+  const uint64_t ai = c.Arg(1), rules = c.Ask(pes_fn_140A3E8A0, At<uint64_t>(ai + kTeamsEvents));
   c.Poke(rules + kGoldenRules, uint8_t(c.Int(0, 255)));
   c.Poke(At<uint64_t>(c.Main() + kMainMatch) + kMatchPhase, uint32_t(c.Int(6, 12)));
   c.Call(ai);

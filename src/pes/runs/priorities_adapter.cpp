@@ -46,7 +46,7 @@ void Priorities(PesState& s) {
     for (int skill = 0; skill < kSkills; ++skill) {
       const uint64_t says = At<uint64_t>(kBySkill + 8 * skill);
       if (says == 0 || !(At<uint64_t>(skills_of(player) + kSkillBits) >> skill & 1)) continue;
-      for (int row = 0; row < kSkillGroups * kGroupRows; ++row) {
+      for (int row = 0; row < kRuns; ++row) {
         if (held(row) == 0.0f) continue;
         const float said = At<float>(At<uint64_t>(kBySkill + 8 * skill) + 4 * row);
         if (TakesOver(said, held(row))) held(row) = said;

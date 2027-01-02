@@ -82,7 +82,7 @@ bool NoMateBeforeHim(Match& m, const Numbers&, int32_t man) {
     if (!in_the_way) return false;
     const Vec3& at = m.Place(mate);
     const float z = at.z - ball.z, x = at.x - ball.x;
-    if (z * z + x * x <= mine) return false;
+    if (!(z * z + x * x > mine)) return false;
   }
   return true;
 }

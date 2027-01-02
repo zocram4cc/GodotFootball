@@ -31,7 +31,7 @@ float Edge(Case& c, std::initializer_list<float> limits) {
 // PES's function at `address`, asked from a case for where an object lies.
 template <typename... A>
 uint64_t Where(Case& c, void (*function)(PesState&), A... arguments) {
-  return pes::Call<uint64_t>(c.s, function, arguments...);
+  return c.Ask(function, arguments...);
 }
 
 }  // namespace
@@ -278,7 +278,7 @@ uint64_t Records(Case& c, uint64_t first, int have, uint64_t order, int count, b
   const uint64_t list = c.Room(24 * (count + 1), 0);
   for (int n = 0; n < count; ++n)
     std::memcpy(reinterpret_cast<void*>(list + 24 * n), reinterpret_cast<void*>(first + 24 * c.Int(0, have - 1)), 24);
-  if (sorted && count > 1) pes::Call(c.s, pes_fn_14063BD70, list, list + 24 * count, order);
+  if (sorted && count > 1) c.Ask<void>(pes_fn_14063BD70, list, list + 24 * count, order);
   return list;
 }
 
@@ -299,7 +299,7 @@ MADE_UP_AT(14063BAD0, 14063BD70) {
   const uint64_t list = Records(c, first, have, order, count, false), to = c.Room(24 * (count + 1), 0);
   for (int from = 0; from < count; from += chunk) {
     const int end = from + chunk < count ? from + chunk : count;
-    if (end - from > 1) pes::Call(c.s, pes_fn_14063BD70, list + 24 * from, list + 24 * end, order);
+    if (end - from > 1) c.Ask<void>(pes_fn_14063BD70, list + 24 * from, list + 24 * end, order);
   }
   c.Call(list, list + 24 * count, to, int64_t{chunk}, int64_t{count}, order);
 }

@@ -13,6 +13,7 @@
 #pragma once
 
 #include <cstdint>
+#include <cstring>
 #include <initializer_list>
 #include <iterator>
 #include <random>
@@ -58,6 +59,20 @@ class Case {
   uint64_t Motion(int man) { return PartOf(0x1DD8, man); }  // the referees' too: up to 25
   uint64_t Record(int man) { return PartOf(0x25F8, man); }
 
+  // What one of PES's own functions answers. The registers are put back, so that the call the case waits for keeps its arguments (Arg, CallAsGiven).
+  template <typename Result = uint64_t, typename... Arguments>
+  Result Ask(void (*function)(PesState&), Arguments... arguments) {
+    decltype(s.gpr) integers;
+    decltype(s.xmm) floats;
+    std::memcpy(integers, s.gpr, sizeof integers), std::memcpy(floats, s.xmm, sizeof floats);
+    struct PutBack {
+      PesState& s;
+      const decltype(integers)& integers_;
+      const decltype(floats)& floats_;
+      ~PutBack() { std::memcpy(s.gpr, integers_, sizeof s.gpr), std::memcpy(s.xmm, floats_, sizeof s.xmm); }
+    } const put_back{s, integers, floats};
+    return pes::Call<Result>(s, function, arguments...);
+  }
   template <typename... Arguments>
   void Call(Arguments... arguments) { pes::Call(s, function_, arguments...); }
   // With the arguments the match has just given, after the case has changed something.
