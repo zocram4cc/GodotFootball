@@ -191,3 +191,19 @@ MADE_UP(140509890) {
   c.Poke(match + 0x1168, int32_t(c.One({3, 5})));
   c.Call(c.Arg(1), c.Int(0, 1));
 }
+
+// Every man moving at exactly 2.5 km/h: whether he is taken to head where he moves turns on the last bit of that number.
+static void AtTheSlowestWalk(pes::made_up::Case& c) {
+  const float a_tick = 0.6944444179534912f / 60.f;
+  for (int man = 0; man < 22; ++man) {
+    const uint64_t motion = c.Motion(man);
+    c.Poke(motion + 0x574, a_tick);
+    c.Poke(motion + 0x578, 0.f);
+    c.Poke(motion + 0x57C, 0.f);
+  }
+  c.CallAsGiven();
+}
+MADE_UP_AT(1409F3930, 1409F3930) { AtTheSlowestWalk(c); }
+MADE_UP_AT(1409FA0B0, 1409FA0B0) { AtTheSlowestWalk(c); }
+MADE_UP_AT(140694EE0, 140694EE0) { AtTheSlowestWalk(c); }
+MADE_UP_AT(140594A10, 140594A10) { AtTheSlowestWalk(c); }
