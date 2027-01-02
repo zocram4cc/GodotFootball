@@ -343,7 +343,7 @@ bool SearchTheWay(PesState& s, const Asked& a) {
       return CallFromPesFrame<bool>(s, pes_fn_1405912D0, a.he, mine, he.player, spot, when, 0x38, quick, lies, second);
     };
     uint8_t ways = 0;
-    if (At<uint8_t>(hurry) == 1 && can(1, 0)) ways = 2;
+    if (At<uint8_t>(hurry) != 1 || can(1, 0)) ways = 2;  // only when he hurries does PES ask whether he has the quick one
     if (can(0, 0)) ++ways;
     if (can(0, 1)) ways += 4;
     ways += 8;

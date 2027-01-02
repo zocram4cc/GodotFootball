@@ -157,3 +157,11 @@ MADE_UP(14050EE40) {
 MADE_UP(1406AECF0) { c.Call(c.Room(0xE0)); }
 // A place of a lane, any lane.
 MADE_UP(14051C000) { c.Call(c.Room(16), c.Int(0, 255)); }
+
+// Along the ball's way when he need not hurry (a ball that hardly moves, or any kind above 1): PES then has the quick way without asking.
+MADE_UP(14058BD90) {
+  const uint64_t kind = c.Room(4, 0), speed = c.Room(12, 0);
+  c.Poke(kind, int32_t(c.Int(0, 2)));
+  if (c.Chance(0.3)) c.Poke(speed, c.Float(0, 0.5f));
+  c.Call(c.Arg(1), c.Arg(2), c.Arg(3), c.Arg(4), speed, c.ArgFloat(6), kind, c.Arg(8), c.Arg(9), c.Arg(10), c.Arg(11), c.Arg(12), c.Arg(13));
+}

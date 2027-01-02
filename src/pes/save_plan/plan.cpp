@@ -47,7 +47,7 @@ int SideOfHim(float degrees_off, const Numbers& numbers) {
   const auto& n = numbers.reach;
   if (n.ahead > degrees_off) return 1;
   if (n.beside > degrees_off) return 2;
-  return n.behind <= degrees_off ? 4 : 3;
+  return !(n.behind > degrees_off) ? 4 : 3;
 }
 
 bool IsOutsideTheBox(float ball_x, float ball_z, const Box& box) { return box.line > std::abs(ball_x) || std::abs(ball_z) > box.half_width; }
