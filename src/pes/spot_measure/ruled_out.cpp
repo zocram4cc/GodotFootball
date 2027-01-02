@@ -9,9 +9,9 @@ bool SpotRuledOut(RuleMatch& m, const Numbers& n, uint32_t man, const Measure& m
   if (!(box_half <= std::fabs(spot.z))) return true;
   const int side = man >= 11 && man < 22 ? 1 : 0;
   const float heading = m.SideHeading(side);
-  if (!(std::fabs(m.AngleBetween(measure.from_ball_deg, heading)) <= n.heading_off_deg)) return true;
+  if (std::fabs(m.AngleBetween(measure.from_ball_deg, heading)) > n.heading_off_deg) return true;
   const Vec3& ball = m.Ball();
-  if (!(box_half - n.ball_inside_box_side_m <= std::fabs(ball.z))) return true;
+  if (box_half - n.ball_inside_box_side_m > std::fabs(ball.z)) return true;
   if ((0.0f > ball.z) != (0.0f > spot.z)) return true;  // the spot on the ball's side
   if (n.at_ball_m2 >= measure.him_to_ball_m2) return true;
   if (n.near_ball_m2 > measure.him_to_ball_m2 && m.Check5A0D20(man)) return true;
@@ -37,7 +37,7 @@ bool SpotRuledOut(RuleMatch& m, const Numbers& n, uint32_t man, const Measure& m
   if (!covered) return true;
 
   const float wide = std::fabs(me.z);
-  if (!(wide <= std::fabs(ball.z)) && !(std::fabs(me.z - ball.z) <= n.wider_than_ball_m)) return false;
+  if (wide > std::fabs(ball.z) && std::fabs(me.z - ball.z) > n.wider_than_ball_m) return false;
   if (n.apart_from_spot_m > std::fabs(me.z - spot.z)) return false;
   if (n.spot_off_heading_deg > std::fabs(m.AngleBetween(heading, measure.from_him_deg))) return false;
   if ((0.0f > ball.z - me.z) != (0.0f > spot.z - me.z)) return false;  // the ball and the spot on one side of him
