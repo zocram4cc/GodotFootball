@@ -26,7 +26,7 @@ uint32_t RunWhileTurning(He& he, float distance, float speed, float off, const P
     bool turns = off > turned;
     const bool coming_round = !(turned >= off);
     // Still coming round fast enough on a gentle turn, he only goes on turning; else he also gains speed.
-    const bool only_turns = coming_round && !(pace.top * n.turn_worth > speed) && off <= n.sharp_deg;
+    const bool only_turns = coming_round && !(pace.top * n.turn_worth > speed) && !(off > n.sharp_deg);
     if (only_turns) {
       turns = true;
     } else {
@@ -106,22 +106,23 @@ uint32_t TicksToRun(He& he, float distance, bool turning, const Numbers& n = kPe
   const float speed = he.Speed(n.speed_made_of);
   const float rate = he.TicksPerSecondAsNumber();
   const float kmh = rate * n.seconds_in_a_minute * n.seconds_in_a_minute / n.metres_in_a_km * speed;
-  const float moving = !(n.moving_from_kmh < kmh) ? 0 : kmh < n.moving_to_kmh ? (kmh - n.moving_from_kmh) / n.moving_span_kmh : 1.0f;
+  // The ramps here and below are written so that a value that is not a number goes through them, as in PES.
+  const float moving = n.moving_from_kmh >= kmh ? 0 : !(kmh >= n.moving_to_kmh) ? (kmh - n.moving_from_kmh) / n.moving_span_kmh : 1.0f;
   const float least = (1.0f - moving) * n.keeps_wide_deg + n.keeps_least_deg, most = least + n.keeps_fade_deg;
   const float off = std::abs(he.Apart(run, bearing));
-  const float keeps = !(least < off) ? 1.0f : off < most ? (off - most) / (least - most) : 0;
+  const float keeps = least >= off ? 1.0f : !(off >= most) ? (off - most) / (least - most) : 0;
   const float start = he.UnknownOfAnAngle(off + 90) * speed * keeps;  // 0x140A92C80: his speed along the way
   const float angle_a_tick = float(Ticks(he, 1)) * n.angle_per_s / n.angle_per;
 
   const uint32_t ticks = turning ? RunWhileTurning(he, distance, start, off, pace, run_pace, angle_a_tick, n)
                                  : RunStraight(he, distance, start, off, pace, run_pace, angle_a_tick, n);
 
-  const float u = !(n.behind_from_deg < behind) ? 0 : !(behind < n.behind_to_deg) ? 1.0f : (behind - n.behind_from_deg) / n.behind_span_deg;
+  const float u = n.behind_from_deg >= behind ? 0 : !(behind >= n.behind_to_deg) ? (behind - n.behind_from_deg) / n.behind_span_deg : 1.0f;
   const uint32_t turn_round = uint32_t(int32_t(float(Ticks(he, n.turning_s)) * u));
   const float off_run = std::abs(he.Apart(he.HeadingOfHisRun(n.speed_made_of), bearing));
-  const float q = !(n.off_run_from_deg < off_run) ? 0
-                  : !(off_run < n.off_run_to_deg) ? 1.0f
-                                                  : (off_run - n.off_run_from_deg) / n.off_run_span_deg;
+  const float q = n.off_run_from_deg >= off_run ? 0
+                  : !(off_run >= n.off_run_to_deg) ? (off_run - n.off_run_from_deg) / n.off_run_span_deg
+                                                   : 1.0f;
   uint32_t off_cost = uint32_t(int32_t(float(Ticks(he, n.off_run_s)) * moving));
   if (he.MotionByte() == n.slower_motion) off_cost = uint32_t(int32_t(float(int32_t(off_cost)) * n.half));
   return uint32_t(int32_t(float(int32_t(off_cost)) * q + float(int32_t(turn_round)))) + ticks;
