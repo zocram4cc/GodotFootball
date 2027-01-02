@@ -45,7 +45,8 @@ class WithoutTheBall {
   float RearOfForwards(float front) const {
     const float deeper = PartOfTheWay(kDeeperWithDeepBall_m, kDeeperCautious_m, Caution());
     const float deep_ball = Fall(now_.ball.x, {-pitch_.box - kDeepBallBehindBox_m, kDeepBallEnds_m});
-    const float depth = std::max(DrawnForwards() * ShareOfDrawnForwards(), deep_ball * deeper + kForwardsDepth_m);
+    // Here and below each pair stands in this order for PES's minss and maxss: which of the two a NaN leaves.
+    const float depth = std::max(deep_ball * deeper + kForwardsDepth_m, DrawnForwards() * ShareOfDrawnForwards());
     return std::max(front - depth, -pitch_.circle_radius - kForwardsBehindCircle_m);
   }
 
@@ -54,7 +55,7 @@ class WithoutTheBall {
     const float back_line = lines.defenders.rear;
     float front = PercentOfTheWay(back_line, lines.forwards.front, MidfieldPercent());
     float rear = front - tuning_.midfield_depth;
-    lines.defenders.front = std::min(PercentOfTheWay(back_line, rear, kBackLineReachPercent), back_line + kBackLineDepth_m);
+    lines.defenders.front = std::min(back_line + kBackLineDepth_m, PercentOfTheWay(back_line, rear, kBackLineReachPercent));
     rear -= RearDrops() * std::abs(lines.defenders.front - rear);
     if (const float nearest = GapToMidfield() + back_line; rear < nearest) {
       front += std::abs(rear - nearest);
@@ -69,7 +70,7 @@ class WithoutTheBall {
   float Level() const { return float(coach_.attack_level); }
   // 1 at the normal attack level and below, 0 with all men forward.
   float Caution() const { return Fall(Level(), {kNormalLevel, kAllForward}); }
-  float DrawnForwards() const { return std::max(kLeastDepth_m, team_.drawn.forwards.Depth()); }
+  float DrawnForwards() const { return std::max(team_.drawn.forwards.Depth(), kLeastDepth_m); }
 
   // --- Back line
 
@@ -187,7 +188,7 @@ class WithoutTheBall {
     const float ball_behind = Fall(now_.ball.x, {kBallInBox_m - pitch_.box, kBallInHalf_m});
     percent = percent + free_kick * kFreeKickPercent - (1 - free_kick) * ball_behind * tuning_.midfield_drops_behind_ball;
     constexpr float kAll = 100;
-    if (!coach_.swarms_the_box) percent = percent > kAll ? kAll : std::max(tuning_.midfield_percent - tuning_.midfield_drops_behind_ball, percent);
+    if (!coach_.swarms_the_box) percent = percent > kAll ? kAll : std::max(percent, tuning_.midfield_percent - tuning_.midfield_drops_behind_ball);
     if (AgainstLongGoalKick()) percent = std::min(percent, kGoalKickPercent);
     const float ball_in_box = Fall(now_.ball.x, {kCautiousDropFull_m - pitch_.box, kCautiousDropNone_m - pitch_.box});
     percent = percent + CautionInMidfield() * tuning_.midfield_percent_cautious - ball_in_box * tuning_.midfield_drops_cautious * CautionInMidfield();
@@ -207,7 +208,7 @@ class WithoutTheBall {
 
   float RearDrops() const {
     const float wide = Rise(now_.ball.from_middle, {kWideNone_m, kWideFull_m}) * kWideRearDrops;
-    return std::max(wide, FluidShare() * kFluidRearDrops + BallNear(kRearDropsFar_m) * tuning_.midfield_rear_drops);
+    return std::max(FluidShare() * kFluidRearDrops + BallNear(kRearDropsFar_m) * tuning_.midfield_rear_drops, wide);
   }
 
   float GapToMidfield() const {
