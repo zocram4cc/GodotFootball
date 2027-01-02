@@ -66,7 +66,7 @@ class Meeting {
 
   // For a shot kind: whether the ball passes too awkwardly now, so that the later tick counts. 1 the later tick, -1 the answer is given, 0 go on.
   int Awkward(int kind, float facing_off_target, const Vec3& then, float path_deg) {
-    if (kind == n_.long_kick_kind && !(std::fabs(then.x) <= m_.FieldHalfLength() - n_.by_their_line_m) &&
+    if (kind == n_.long_kick_kind && std::fabs(then.x) > m_.FieldHalfLength() - n_.by_their_line_m &&
         m_.GoalHalfWidth() + n_.beside_goal_m > std::fabs(then.z)) {
       const int16_t half = int16_t(uint16_t(m_.SecondOfTicks() >> 1));
       if (After() < half) {
