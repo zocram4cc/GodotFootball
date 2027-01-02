@@ -60,7 +60,7 @@ class Receiver : Man {
   void LookAtTheGoal() {
     constexpr uint64_t kViewOwnGoal = 0x10C;  // INF
     const uint32_t other = side_ < 2 ? side_ ^ 1 : 0;
-    const uint64_t record = analysis_ + kAnalysisNearest + (man_ < kPlayers ? man_ * kNearestOfOneMan : 0);
+    const uint64_t record = analysis_ + kAnalysisNearest + (int32_t(man_) < int32_t(kPlayers) ? uint64_t(int64_t(int32_t(man_))) * kNearestOfOneMan : 0);
     opponent_ = &At<Nearest>(record + (other < 2 ? other * kNearestOfOneSide : 0));
     Call(s_, pes_fn_140698CC0, AddressOf(seen_));
     Call(s_, pes_fn_14063C560, AddressOf(player_), teams_, man_);
