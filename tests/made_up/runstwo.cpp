@@ -576,6 +576,14 @@ MADE_UP_AT(1405A2850, 1405A2850) {
   c.CallAsGiven();
 }
 
+// (the AI, a man, a spot, watch the passer): the spot no number along or across, so how near a mate may be is none.
+MADE_UP_AT(1405A3080, 1405A3080) {
+  const uint64_t spot = c.Arg(3);
+  if (c.Chance(0.2)) c.Poke(spot, kNan);
+  if (c.Chance(0.2)) c.Poke(spot + 8, kNan);
+  c.CallAsGiven();
+}
+
 // (the teams, a man, his team's record or 0): the number his chance is held against is none: PES answers yes.
 MADE_UP_AT(140A54220, 140A54220) {
   const uint32_t man = uint32_t(c.Arg(2));
