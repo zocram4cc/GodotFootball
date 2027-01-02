@@ -438,7 +438,15 @@ class FreeKickTaker : public MateLists {
     if (!(std::fabs(At<float>(senses + 0x48)) > At<float>(field_ + 0x1C) - kNumbers.cross_if_ball_beyond_m)) return false;
     return At<float>(senses + 0x40) * he_.forward > At<float>(field_) * kNumbers.half;
   }
-  uint32_t CrossOfTheWing() { return Ask<uint32_t>(pes_fn_142134FE0, thought_, t_at_); }
+  // PES calls it with the match in rsi, and 0x142134FE0 stores the rsi it finds (an exchange with a slot at 0x15B928CA8).
+  uint32_t CrossOfTheWing() {
+    enum { RSI = 6 };
+    const uint64_t kept = s_.gpr[RSI];
+    s_.gpr[RSI] = match_;
+    const uint32_t mate = Ask<uint32_t>(pes_fn_142134FE0, thought_, t_at_);
+    s_.gpr[RSI] = kept;
+    return mate;
+  }
   float MatchValue14B8() const { return At<float>(match_ + kMatch14B8); }
   int PassRating(uint32_t mate) {
     pass_ = Ask<uint64_t>(pes_fn_142118C90, Passes(), mate % kTeamSize);

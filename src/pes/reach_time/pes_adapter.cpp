@@ -44,7 +44,7 @@ void ReachAmount(PesState& s) {
         Vec3 out{};
         const Vec3 v = At<Vec3>(Call<uint64_t>(s, pes_fn_140A6C6D0, body, AddressOf(out), per));
         const float speed = std::sqrt(v.y * v.y + v.x * v.x + v.z * v.z);
-        fast = !(speed < Call<float>(s, pes_fn_14043C430, n.fast_kmh)) && fast_counts != 0;
+        fast = speed >= Call<float>(s, pes_fn_14043C430, n.fast_kmh) && fast_counts != 0;
       }
       amount = fast ? At<float>(self + kSelfScale) * n.fast : At<float>(record + kRecordWord) * At<float>(self + kSelfScale);
     }
