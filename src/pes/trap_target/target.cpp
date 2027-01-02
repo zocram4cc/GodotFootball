@@ -6,7 +6,8 @@
 namespace pes::trap_target {
 namespace {
 
-float Stretched(float length, const Stretch& by) { return std::min(std::max(length * by.ratio, by.min), by.max); }
+// In this order for PES's compares: a NaN length is the least and then stays within the most.
+float Stretched(float length, const Stretch& by) { return std::min(by.max, std::max(by.min, length * by.ratio)); }
 
 float BySpeed(const Trap& trap, const Tuning& t) {
   float ahead = t.by_speed_ahead;
