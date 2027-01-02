@@ -298,7 +298,7 @@ struct Analysis {
   uint64_t Squad(int side) const { return At<uint64_t>(context + 0x250 + 8 * side); }
   uint64_t Team(int side) const { return At<uint64_t>(context + 0x260 + 8 * side); }
   float Forward(int side) const { return At<int8_t>(Team(side) + 0x254); }
-  bool IsOnThePitch(int player) const { return At<uint8_t>(Match() + kMatchOnPitch + player) != 0; }
+  bool IsOnThePitch(int player) const { return uint32_t(player) <= 21 && At<uint8_t>(Match() + kMatchOnPitch + player) != 0; }
   float& Line(int side) const { return At<float>(results + 0x44 + 0x14 * side); }
 };
 constexpr uint64_t kResultsLines = 0x44, kResultsMarks = 0x253BC;
