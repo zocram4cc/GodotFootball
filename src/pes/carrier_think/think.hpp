@@ -31,6 +31,7 @@ bool Think(Brain& he) {
       Decide(he);
       he.ClearTheCommand();
       if (he.HasChosen()) he.GiveTheCommand();
+      he.EndTheDecision();  // with or without a command
     }
   }
   return he.HasACommand();

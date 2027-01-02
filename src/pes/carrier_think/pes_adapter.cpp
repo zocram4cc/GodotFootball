@@ -125,8 +125,8 @@ class Brain : public Match {
     std::memcpy(reinterpret_cast<void*>(at_ + kBallThen), reinterpret_cast<const void*>(at_ + kSenses + kSensesBall), sizeof(Vec3));
     const uint64_t name = CallFromPesFrame<uint64_t>(s_, pes_fn_140A85E80, At<int32_t>(at_ + kCommandAction));
     CallFromPesFrame(s_, pes_fn_1405CE4E0, uint32_t(he_.player), kLogCommand, name);
-    At<float>(at_ + kUnknown41CC) = -1;
   }
+  void EndTheDecision() { At<float>(at_ + kUnknown41CC) = -1; }
   bool HasACommand() {
     At<int32_t>(at_ + kAction) = At<int32_t>(at_ + kCommandAction);
     return At<uint8_t>(at_ + kCommand) != 0;
