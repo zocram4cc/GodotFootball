@@ -90,7 +90,7 @@ class Crosser {
     const uint32_t opponent = Ask<uint32_t>(pes_fn_140A4EE40, t_.teams, Other(), AddressOf(t_.senses->ball), 0);
     if (!IsPlayer(opponent)) return false;
     PlaceIn(Ask<uint64_t>(pes_fn_140A48A10, Main(), opponent), At<uint32_t>(t_.view + kViewPasses + offsetof(Passes, kick_frames)));
-    return Ask<float>(pes_fn_140A8F890, AddressOf(t_.senses->ball), entry_ - kPoint) < n.opponent_within_m * n.opponent_within_m;
+    return !(Ask<float>(pes_fn_140A8F890, AddressOf(t_.senses->ball), entry_ - kPoint) >= n.opponent_within_m * n.opponent_within_m);
   }
 
   bool FindsAManForTheCross() {
