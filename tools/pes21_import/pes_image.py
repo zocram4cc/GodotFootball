@@ -6,6 +6,7 @@ import struct
 
 IMAGE_BASE = 0x140000000
 SECTION_BYTES = 40
+PAGE = 0x1000
 
 
 class Image:
@@ -29,7 +30,8 @@ class Image:
             at = self.optional + optional + SECTION_BYTES * i
             room, start, raw_size, raw = struct.unpack_from("<4I", self._file, at + 8)
             self.sections.append((self._file[at:at + 8].rstrip(b"\0"), start, room))
-            held.append((start, raw, min(room, raw_size)))
+            # Windows maps whole pages: the file may hold something between a section's end and its last page's (the 4chan Cup's own functions).
+            held.append((start, raw, min(room + PAGE - 1 & ~(PAGE - 1), raw_size)))
         if self.size >= in_memory:  # the tests' small programs lie in their files as in memory
             return
         self.size = in_memory

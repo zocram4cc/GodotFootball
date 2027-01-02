@@ -24,7 +24,6 @@ void NotInTheExe(PesState&) {
 
 }  // namespace
 
-PES_REPLACE_MISSING(14252E758, NotInTheExe<0x14252E758>)  // the end of a piece the 4chan Cup added, called by 0x14252E700
 PES_REPLACE_MISSING(15AB9A0F0, NotInTheExe<0x15AB9A0F0>)  // named by 0x15595BAF0
 PES_REPLACE_MISSING(15B123375, NotInTheExe<0x15B123375>)  // named by 0x144132308
 PES_REPLACE_MISSING(144132308, NotInTheExe<0x144132308>)  // a piece of 0x14412DD20, which pes_adapter.cpp replaces

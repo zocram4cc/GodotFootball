@@ -87,6 +87,12 @@ std::optional<PeImage> PeImage::Open(const std::string& path, std::string* error
       error);
 }
 
+// Windows maps whole pages: what the file holds between a section's end and its last page's is in memory, too (the 4chan Cup's own functions are there).
+static uint64_t WholePages(uint64_t bytes) {
+  constexpr uint64_t kPage = 0x1000;
+  return (bytes + kPage - 1) & ~(kPage - 1);
+}
+
 bool PeImage::WriteAsInMemory(std::FILE* to) const {
   if (!os::SetFileSize(to, image_bytes_)) return false;
   std::vector<uint8_t> chunk(1 << 20);
@@ -100,7 +106,7 @@ bool PeImage::WriteAsInMemory(std::FILE* to) const {
   };
   if (!copy(0, 0, header_bytes_)) return false;
   for (const Section& s : sections_)
-    if (!copy(s.raw, s.va - base_, std::min(s.size, s.room))) return false;
+    if (!copy(s.raw, s.va - base_, std::min(s.size, WholePages(s.room)))) return false;
   return std::fflush(to) == 0;  // the program maps the file, past the stream's buffer
 }
 
