@@ -21,7 +21,7 @@ int How(He& he, const Numbers& n) {
   if (planned >= 0) return planned;
 
   const float mine = he.MyPlace().z, ball = he.BallZ();
-  int how = (0.f <= mine ? 1.f : -1.f) == (0.f > ball ? -1.f : 1.f) ? kNear : kFar;
+  int how = (!(0.f > mine) ? 1.f : -1.f) == (0.f > ball ? -1.f : 1.f) ? kNear : kFar;  // !(>): PES's side for a NaN, here and below
   he.Reconsider(how);
   const bool forced_far = he.IsForcedFar();
   if (forced_far) how = kFar;
@@ -39,7 +39,7 @@ int How(He& he, const Numbers& n) {
     }
     if (std::fabs(his.z) > half + n.wider_m) continue;
     if (std::fabs(his.x - me.x) > n.level_m) continue;
-    if (std::fabs(me.z - he.BallZ()) <= std::fabs(his.z - he.BallZ())) return kNear;
+    if (!(std::fabs(me.z - he.BallZ()) > std::fabs(his.z - he.BallZ()))) return kNear;
   }
   return how;
 }
