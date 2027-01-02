@@ -58,7 +58,7 @@ float Share(PesState& s, uint64_t self, uint64_t asked, uint64_t at_body) {
     if (!(n.ahead > OffBy(heading, At<float>(bearing_at)))) return 1;
     const uint64_t object = he.motions + kMotionsObject;
     const auto asks = pes_dispatch_lookup(At<uint64_t>(At<uint64_t>(object) + kVirtualAsks)).fn;
-    return CallFromPesFrame<float>(s, asks, object, 1) < n.answers_below ? 1.0f : 0.0f;
+    return CallFromPesFrame<float>(s, asks, object, 1) >= n.answers_below ? 0.0f : 1.0f;  // a NaN answers 1
   }
 
   uint32_t id = he.player;
