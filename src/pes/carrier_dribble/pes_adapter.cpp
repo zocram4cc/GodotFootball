@@ -188,8 +188,8 @@ class Man {
       const float box = At<float>(field_ + kFieldBoxLine);
       float up = float(he_.player) * At<float>(motion_ + kMotionPosition);  // PES takes the man's number here, not his team's direction
       if (0 >= up) return 1;
-      if (!(up < box)) return 0;
-      return (up - box) / (0 - box);
+      if (up >= box) return 0;
+      return (up - box) / (0 - box);  // a NaN comes here, as in PES
     }
     return stage == 4 ? 0 : 1;
   }
