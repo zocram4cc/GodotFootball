@@ -166,7 +166,7 @@ double SetOldLight(const pes::PesVfs& vfs, int number, int weather, bool night, 
   const Vector3 sun = Vector3(light.sun_colour.x, light.sun_colour.y, light.sun_colour.z) * down;
   const std::string folder = pes::OldStadiumFolder(number) + "texture/" + pes::ConditionSuffix(night, weather) + "/";
   std::string err;
-  const bool floodlit = night || (weather != pes::kWeatherFine && vfs.Exists(folder + "st_shade.dds"));
+  const bool floodlit = sun == Vector3() || (weather != pes::kWeatherFine && vfs.Exists(folder + "st_shade.dds"));
   double there = floodlit ? kFloodlights : Luminance({sun.x, sun.y, sun.z});
   const auto middle = [&](const char* name) {
     const Ref<Image> image = vfs.Exists(folder + name) ? LoadPesPixels(vfs, folder + name, &err) : Ref<Image>();
