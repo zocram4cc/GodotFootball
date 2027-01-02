@@ -129,7 +129,7 @@ class Crosser {
     motion_ = Call<uint64_t>(s_, pes_fn_140A48A10, Main(), man_);
   }
   float DegreesHeRunsFromTheAttack() {
-    constexpr float kSlowest_mPerS = 2.5f / 3.6f;
+    constexpr float kSlowest_mPerS = 0.6944444179534912f;  // 2.5 km/h as PES has it (2.5f / 3.6f is one step above)
     const float slowest = kSlowest_mPerS / Call<float>(s_, pes_fn_141E532D0);
     return DegreesBetween(s_, heading_, Call<float>(s_, pes_fn_140458740, motion_, slowest));
   }
@@ -241,7 +241,7 @@ void IsHeOnsideWhenPlayed(PesState& s) {
   paces.sprint = pace(n.sprint_s), paces.run = pace(n.run_s), paces.jog = pace(n.jog_s), paces.walk = pace(n.walk_s);
   const float wanted = asked == 2 ? paces.jog : asked == 3 ? paces.run : asked == 4 ? paces.sprint : paces.walk;
 
-  constexpr float kSlowest_mPerS = 2.5f / 3.6f;
+  constexpr float kSlowest_mPerS = 0.6944444179534912f;  // 2.5 km/h as PES has it (2.5f / 3.6f is one step above)
   const auto going = [&](Vec3& room) {  // which way he goes; where he looks when slower than that
     const uint64_t body = Call<uint64_t>(s, pes_fn_140A48A10, Main(), man);
     const float slowest = kSlowest_mPerS / Call<float>(s, pes_fn_141E532D0);

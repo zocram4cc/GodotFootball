@@ -85,7 +85,7 @@ class Subject {
   float BallHeight() { return At<Vec3>(Call<uint64_t>(s_, pes_fn_140A57800, sim_)).y; }
   int32_t Event() const { return At<int32_t>(second_ + kSecondEvent); }
   float DegreesHeRunsFromWhereHeLooks() {
-    constexpr float kSlowest_mPerS = 2.5f / 3.6f;
+    constexpr float kSlowest_mPerS = 0.6944444179534912f;  // 2.5 km/h as PES has it (2.5f / 3.6f is one step above)
     const float slowest = kSlowest_mPerS / Call<float>(s_, pes_fn_141E532D0);
     const float runs = Call<float>(s_, pes_fn_140458740, motion_, slowest);
     return Call<float>(s_, pes_fn_14043A020, runs, motion_ + kMotionFacing);

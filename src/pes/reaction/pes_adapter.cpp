@@ -66,7 +66,7 @@ class Subject {
     return At<int32_t>(asked_ + kAskedLevelAt);
   }
   float DegreesFromTheAskedWay() {
-    constexpr float kSlowest_mPerS = 2.5f / 3.6f;
+    constexpr float kSlowest_mPerS = 0.6944444179534912f;  // 2.5 km/h as PES has it (2.5f / 3.6f is one step above)
     float bearing = 0;
     Call(s_, pes_fn_1404A53E0, AddressOf(bearing), AddressOf(way_));
     const float slowest = kSlowest_mPerS / Call<float>(s_, pes_fn_141E532D0);

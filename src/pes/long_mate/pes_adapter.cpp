@@ -61,7 +61,7 @@ class Receiver : Man {
   // PES asks both of these of the man the ball is for, not of the one who has it.
   float HisKmh() { return Call<float>(s_, pes_fn_140477130, his_); }
   float DegreesHeRunsFromTheAttack() {
-    constexpr float kSlowest_mPerS = 2.5f / 3.6f;
+    constexpr float kSlowest_mPerS = 0.6944444179534912f;  // 2.5 km/h as PES has it (2.5f / 3.6f is one step above)
     const float heading = At<float>(team_ + kTeamHeading);
     const float slowest = kSlowest_mPerS / Call<float>(s_, pes_fn_141E532D0);
     Vec3 way{};
