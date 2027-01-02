@@ -62,7 +62,8 @@ void FindTheLeastDangerousDirection(He& he, const Numbers& n, float course, floa
   LeanAwayFromTheManRunningAcross(he, n, course);
 
   float sharpness = 0.f;
-  if (n.weight_from < weight) sharpness = weight < n.weight_full ? (weight - n.weight_from) + (weight - n.weight_from) : n.weight_full;
+  if (!(weight <= n.weight_from))  // a weight that is not a number goes on into the power, as PES does
+    sharpness = !(weight >= n.weight_full) ? (weight - n.weight_from) + (weight - n.weight_from) : n.weight_full;
   const float power = sharpness * n.power_near + n.power_span;
 
   he.SetBestDirection(-1.f);
@@ -76,7 +77,7 @@ void FindTheLeastDangerousDirection(He& he, const Numbers& n, float course, floa
       he.Move(at, angle, out);
       const float along = he.HalfLength() - std::fabs(at.x), across = he.HalfWidth() - std::fabs(at.z);
       const float inside = along < across ? along : across;
-      const float at_least = n.line_margin < inside ? 0.f : n.off_pitch;
+      const float at_least = !(inside <= n.line_margin) ? 0.f : n.off_pitch;
       const float lean = LeanCost(he, n, weight, angle, out);
       const float cost = he.DangerAt(at, weight) + lean;
       const float distance = out - n.step;

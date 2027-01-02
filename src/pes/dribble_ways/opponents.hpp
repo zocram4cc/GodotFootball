@@ -50,8 +50,8 @@ float Alertness(He& he, const Numbers& n) {
   const float high = he.RangeWidth() * n.half + he.RangeCentre();
   const float value = he.Ability();
   const float span = n.notice_full - n.notice_easy;
-  if (!(low < value)) return n.notice_full - span;
-  if (!(value < high)) return n.notice_full;
+  if (low >= value) return n.notice_full - span;  // one that is not a number is weighed on, as PES does
+  if (value >= high) return n.notice_full;
   const float share = (value - high) / (low - high);
   return n.notice_full - (share + share);
 }
@@ -80,7 +80,7 @@ void ListTheOpponents(He& he, const Numbers& n, Opponents& list, const Vec3& fro
     man.place = he.Place();
     man.distance = he.Distance(list.from, man.place);
     float share = 0.f;
-    if (0.f < man.distance) share = man.distance < n.lead_length ? (man.distance - 0.f) / n.lead_length : 1.f;
+    if (!(man.distance <= 0.f)) share = !(man.distance >= n.lead_length) ? (man.distance - 0.f) / n.lead_length : 1.f;
     man.frames = uint32_t(int64_t(float(frames) * share));
     const float ticks = float(man.frames);
     const Vec3 by = he.Velocity();

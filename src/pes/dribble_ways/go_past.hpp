@@ -37,16 +37,16 @@ void GoPastHim(He& he, const Numbers& n, float course) {
   lane_end = ball;
   he.MoveAlongCourse(lane_end, n.lane);
   const Vec3 meet = he.WhereTheyMeet(ball, lane_end, now, later);
-  bool turn_to_second = 0.f <= side;
+  bool turn_to_second = !(0.f > side);
   bool behind = false;
-  if (!(meet.y < 0.f)) {
+  if (meet.y >= 0.f) {
     float angle = course;
     if (0.f > course) angle = course + n.full_circle;
     else if (!(course < n.full_circle)) angle = course - n.full_circle;
     Vec3 later_end = ball_later;
     he.Move(later_end, angle, n.lane);
     const float squared = he.SquaredDistance(meet, ball);
-    behind = !(squared <= n.cut_across_from) && !(n.cut_across_to <= squared);
+    behind = squared > n.cut_across_from && n.cut_across_to > squared;
   }
   float turn[2];
   if (behind) {

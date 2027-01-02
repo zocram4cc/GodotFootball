@@ -27,7 +27,7 @@ bool IsAnOpponentComingForIt(He& he, const Numbers& n, uint32_t& who) {
   wide = wide * n.angle_widest;
   if (!(he.ManSpeed() > asked)) return false;
   const float off = he.ManRunningOffHim();
-  return !(wide < off);
+  return wide >= off;
 }
 
 // a mate marked for it (by what: OPEN), beside him within 8 m and no farther back than him, but less than 5 m ahead
@@ -40,8 +40,8 @@ bool IsAMateJustAhead(He& he, const Numbers& n) {
     he.TakeMan(mate);
     const Vec3 me = he.Place(), him = he.ManPlace();
     if (std::fabs(me.z - him.z) > n.mate_across) continue;
-    if (!(he.Attack() * me.x <= he.Attack() * him.x)) continue;
-    return !(n.mate_along <= std::fabs(him.x - me.x));
+    if (he.Attack() * me.x > he.Attack() * him.x) continue;
+    return n.mate_along > std::fabs(him.x - me.x);
   }
   return false;
 }
