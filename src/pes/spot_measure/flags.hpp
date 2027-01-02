@@ -37,12 +37,12 @@ inline uint32_t SpotFlags(FlagsMatch& m, const Vec3& spot) {
   const float squared = dz * dz + dx * dx;
   if (kAt_m2 > squared) flags = kAtIt;
   const float off = ShortWay(m.Facing() - m.Heading());
-  if (!(std::fabs(off) <= kTurned_deg) && !(squared <= kAway_m2)) flags |= kTurnedAway;
-  if (!(0.0f <= m.Height57450())) flags |= kUnder;
+  if (std::fabs(off) > kTurned_deg && squared > kAway_m2) flags |= kTurnedAway;
+  if (0.0f > m.Height57450()) flags |= kUnder;
   const int32_t theirs = m.TheirMan78();
   if (uint32_t(theirs) <= 21) {
     const float turned = ShortWay(m.SpotToHisPoint(uint32_t(theirs)) - ball_heading);
-    if (!(std::fabs(turned) <= kTurned_deg)) flags |= kTheirsTurned;
+    if (std::fabs(turned) > kTurned_deg) flags |= kTheirsTurned;
   }
   return flags | kAlways;
 }
