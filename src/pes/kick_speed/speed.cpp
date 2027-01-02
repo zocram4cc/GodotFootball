@@ -101,7 +101,8 @@ float KeptSideways(const Kick& kick, const Numbers::Sideways::Loss& loss, float 
 // --- The ball that comes to him
 
 float SpeedThatCounts(const Kick& kick) {
-  return std::min(std::max(kick.ball_speed * n.incoming.counts_ball, kick.meeting_speed), n.incoming.counts_most);
+  // Here and below each pair stands in this order for PES's minss and maxss: which of the two a NaN leaves.
+  return std::min(n.incoming.counts_most, std::max(kick.ball_speed * n.incoming.counts_ball, kick.meeting_speed));
 }
 
 // 1: he sends it straight back where it came from.
@@ -109,14 +110,14 @@ float HowMuchItIsSentBack(const Kick& kick) {
   const auto& in = n.incoming;
   const float by_ball = Rise(kick.ball_course_from_wanted, in.sent_back), by_body = Fall(kick.facing_from_wanted, in.turned);
   const float even = kick.row == 1 ? in.more_even_row_1 : kick.row == 2 ? in.more_even_row_2 : in.more_even;
-  const float less = std::min(by_ball, by_body), more = std::max(by_ball, by_body);
+  const float less = std::min(by_body, by_ball), more = std::max(by_body, by_ball);
   return Between(less, more, even * kPercent);
 }
 
 float KickOfComingBall(const Kick& kick, float most) {
   const auto& in = n.incoming;
   const float sent_back = HowMuchItIsSentBack(kick), coming = SpeedThatCounts(kick);
-  return std::max(coming * in.returned / in.more_part * sent_back + most, (sent_back * in.least_share + in.least_share) * (most / in.own_part) + coming * in.returned);
+  return std::max((sent_back * in.least_share + in.least_share) * (most / in.own_part) + coming * in.returned, coming * in.returned / in.more_part * sent_back + most);
 }
 
 float HeaderOfComingBall(const Kick& kick, float most, Dice& dice) {
@@ -127,7 +128,7 @@ float HeaderOfComingBall(const Kick& kick, float most, Dice& dice) {
   if (kick.row == 0) returned = returned + in.header_backwards;
   else if (IsChestKind(kick.kind)) returned = returned + in.chest;
   const float coming = returned * SpeedThatCounts(kick);
-  return std::max(coming / in.more_part * sent_back + most, (most / in.own_part + coming) * (Sine(sent_back * kQuarterTurn) * in.header_more_share + in.header_least_share));
+  return std::max((most / in.own_part + coming) * (Sine(sent_back * kQuarterTurn) * in.header_more_share + in.header_least_share), coming / in.more_part * sent_back + most);
 }
 
 bool IsHammered(const Kick& kick, bool goes_through, float gain) {
@@ -234,7 +235,7 @@ Answer SpeedsOf(const Kick& kick, Range allowed, Dice& dice) {
     if (kick.part == Part::kInstep && IsNearlyAhead(kick)) most = KeptWithoutRunUp(kick, power, harder, most, dice) * most;
     if (kick.stronger_by) most = KeptUnderPressure(*kick.stronger_by, most) * most;
   }
-  if (kick.is_header) most = std::min(most, IsChestKind(kick.kind) ? n.chest_most : n.header_most);
+  if (kick.is_header) most = std::min(IsChestKind(kick.kind) ? n.chest_most : n.header_most, most);
   constexpr int kWithTheSole = 86;
   if (kick.kind == kWithTheSole) least = 0;
   return {{least, most}, hammered};

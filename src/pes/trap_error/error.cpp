@@ -82,7 +82,7 @@ class FirstTouch {
 
   void SpringOff(float too_hard, float chance) {
     const auto& n = n_.bounce;
-    const float for_certain = std::min(too_hard * n.up, n.up_at_most), rest = too_hard - for_certain;
+    const float for_certain = std::min(n.up_at_most, too_hard * n.up), rest = too_hard - for_certain;
     const float by_chance = LeftForChance(for_certain);
     const float up = (by_chance > rest ? rest / by_chance : 1) * chance * by_chance + for_certain;
     if (ball_.way.y > PerTick(n.played_down)) Rise(PerTick(up));
