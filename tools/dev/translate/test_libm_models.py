@@ -6,8 +6,8 @@ Three things, on the real C++ model (pes_stubs.hpp, built by g++) and the harnes
      results, which is the contract of the ucrtbase PES calls.
   2. The C++ and Python models agree on every input: the translator and the harness model one function.
   3. When PES_UCRT_SNAP names a full snapshot of the running game (else skipped), its ucrtbase logf/powf machine
-     code is run in unicorn on the same inputs: special values are bit-identical, an
-     ordinary argument is within one ulp, and the count of one-ulp differences is printed (the documented gap).
+     code is run in unicorn on the same inputs: every result is bit-identical (all arguments there are:
+     tools/dev/windows_math).
 Usage: [PES_UCRT_SNAP=<snapshot dir>] GF_DIFF_PYTHON=<venv python> python3 test_libm_models.py
 """
 import math
@@ -106,7 +106,7 @@ class Cpp:
         with open(src, "w") as f:
             f.write(DRIVER)
         cls.exe = os.path.join(cls._dir.name, "m")
-        subprocess.run(["g++", "-O1", "-std=c++17", "-I", os.path.join(REPO, "src", "pes", "translated"), src,
+        subprocess.run(["g++", "-O1", "-std=c++20", "-I", os.path.join(REPO, "src", "pes", "translated"), src,
                         "-o", cls.exe], check=True)
 
     @classmethod
@@ -219,44 +219,25 @@ class AgainstUcrtbase(unittest.TestCase):
         mu.emu_start(fn, 0x20000000, count=100000)
         return mu.reg_read(UC_X86_REG_XMM0) & 0xFFFFFFFF
 
-    def test_special_values_are_bit_identical_and_ordinary_ones_within_one_ulp(self):
+    def test_logf_and_powf_are_bit_identical(self):
         logs, pows = sample()
         rows = [("L", x, 0.0) for x in logs + SPECIAL_LOG] + [("P", x, y) for x, y in pows + SPECIAL_POW]
-        special = {("L", bits(x), 0) for x in SPECIAL_LOG} | {("P", bits(x), bits(y)) for x, y in SPECIAL_POW}
-        diffs = {"L": 0, "P": 0}
-        count = {"L": 0, "P": 0}
         for (op, x, y), g in zip(rows, Cpp.run(rows)):
             u = self.call(LOGF_THUNK_SLOT_VALUE, x) if op == "L" else self.call(POWF_THUNK_SLOT_VALUE, x, y)
-            count[op] += 1
-            # NaN results too are compared by bits (the sign the invalid-operation path gives).
-            if u != g:
-                diffs[op] += 1
-                self.assertNotIn((op, bits(x), bits(y) if op == "P" else 0), special,
-                                 "%s(%r, %r): model %#x, ucrtbase %#x" % (op, x, y, g, u))
-                self.assertLessEqual(ulp_gap(u, g), 1, "%s(%r, %r): model %#x, ucrtbase %#x" % (op, x, y, g, u))
-        print("\nucrtbase vs model: logf %d of %d inputs differ by one ulp, powf %d of %d" %
-              (diffs["L"], count["L"], diffs["P"], count["P"]))
+            self.assertEqual(u, g, "%s(%r, %r): model %#x, ucrtbase %#x" % (op, x, y, g, u))  # no-numbers too, by their bits
 
-    def test_sinf_cosf_acosf_equal_ucrtbase_on_special_values_and_within_one_ulp_elsewhere(self):
+    def test_sinf_cosf_acosf_are_bit_identical(self):
         rnd = random.Random(2)
         specials = [0.0, -0.0, 1.0, -1.0, 0.5, -0.5, INF, -INF, NAN, MIN_DENORMAL, -MIN_DENORMAL, 1.0000001, -1.0000001,
                     2.0, -2.0, 1e-30, 3.4028235e38, flt(bits(math.pi)), flt(bits(math.pi / 2)), flt(0x7FC00001), flt(0xFFC00000)]
         domains = {"S": [rnd.uniform(-10, 10) for _ in range(3000)] + [flt(rnd.getrandbits(32)) for _ in range(1500)],
                    "C": [rnd.uniform(-10, 10) for _ in range(3000)] + [flt(rnd.getrandbits(32)) for _ in range(1500)],
                    "A": [rnd.uniform(-1, 1) for _ in range(4500)] + [flt(rnd.getrandbits(32)) for _ in range(1500)]}
-        report = []
         for op, dom in domains.items():
             args = [flt(bits(x)) for x in dom] + specials
-            diffs = 0
             for x, g in zip(args, Cpp.run([(op, x, 0.0) for x in args])):
                 u = self.call(LIBM1_SLOT_VALUE[op], x)
-                if u != g:
-                    diffs += 1
-                    self.assertNotIn(bits(x), {bits(s) for s in specials},
-                                     "%s(%r): model %#x, ucrtbase %#x" % (LIBM1_OP[op], x, g, u))
-                    self.assertLessEqual(ulp_gap(u, g), 1, "%s(%r): model %#x, ucrtbase %#x" % (LIBM1_OP[op], x, g, u))
-            report.append("%s %d of %d" % (LIBM1_OP[op], diffs, len(args)))
-        print("\nucrtbase vs model, inputs differing by one ulp: " + ", ".join(report))
+                self.assertEqual(u, g, "%s(%r): model %#x, ucrtbase %#x" % (LIBM1_OP[op], x, g, u))
 
 
 if __name__ == "__main__":

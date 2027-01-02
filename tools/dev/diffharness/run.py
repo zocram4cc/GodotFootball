@@ -19,7 +19,10 @@ import json
 import math
 import os
 import struct
+import subprocess
 import sys
+import tempfile
+import types
 
 PAGE = 0x1000
 IMAGE_CHUNK = 1 << 24  # bytes per read when streaming the image (16 MiB)
@@ -148,14 +151,28 @@ def sqrt_f32_bits(b):
     return struct.unpack("<I", struct.pack("<f", math.sqrt(x)))[0]
 
 
-_LIBM = ctypes.CDLL(ctypes.util.find_library("m"))
+def _pes_math():
+    """src/pes/windows_math.hpp, which the translation calls, as a library of C functions, and the system's floorf, exact everywhere."""
+    src = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "..", "src")
+    one, two = ("sinf", "cosf", "tanf", "asinf", "acosf", "atanf", "logf"), ("atan2f", "powf")
+    text = '#include "pes/windows_math.hpp"\n#define E extern "C" __attribute__((visibility("default"))) float\n'
+    text += "".join("E pes_%s(float a) { return pes::windows::%s(a); }\n" % (n, n) for n in one)
+    text += "".join("E pes_%s(float a, float b) { return pes::windows::%s(a, b); }\n" % (n, n) for n in two)
+    with tempfile.TemporaryDirectory() as d:
+        so = os.path.join(d, "math.so")
+        subprocess.run(["g++", "-std=c++20", "-O2", "-ffp-contract=off", "-fPIC", "-shared", "-I", src, "-x", "c++", "-", "-o", so], input=text, text=True, check=True)
+        lib = ctypes.CDLL(so)
+    return types.SimpleNamespace(floorf=ctypes.CDLL(ctypes.util.find_library("m")).floorf, **{n: getattr(lib, "pes_" + n) for n in one + two})
+
+
+_LIBM = _pes_math()
 _LIBM.logf.restype, _LIBM.logf.argtypes = ctypes.c_float, [ctypes.c_float]
 _LIBM.powf.restype, _LIBM.powf.argtypes = ctypes.c_float, [ctypes.c_float, ctypes.c_float]
 _LIBM.floorf.restype, _LIBM.floorf.argtypes = ctypes.c_float, [ctypes.c_float]
 for _n in ("sinf", "cosf", "tanf", "asinf", "atanf", "acosf"):
     getattr(_LIBM, _n).restype, getattr(_LIBM, _n).argtypes = ctypes.c_float, [ctypes.c_float]
 _LIBM.atan2f.restype, _LIBM.atan2f.argtypes = ctypes.c_float, [ctypes.c_float, ctypes.c_float]
-# stubs.json do -> libm function of one float argument (xmm0 -> xmm0)
+# stubs.json do -> C library function of one float argument (xmm0 -> xmm0)
 LIBM_UNARY = {"sinf_xmm0": "sinf", "cosf_xmm0": "cosf", "tanf_xmm0": "tanf", "asinf_xmm0": "asinf",
               "atanf_xmm0": "atanf", "acosf_xmm0": "acosf"}
 
@@ -169,7 +186,7 @@ def _bits(f):
 
 
 def logf_f32_bits(b):
-    """Bits of logf(x) for the float with bits b (the logf_xmm0 hook's model: the host C library, as pes_model_logf)."""
+    """Bits of logf(x) for the float with bits b (the logf_xmm0 hook's model: src/pes/windows_math.hpp, as pes_model_logf)."""
     return _bits(_LIBM.logf(_f32(b)))
 
 
@@ -184,7 +201,7 @@ def floorf_f32_bits(b):
 
 
 def libm_unary_f32_bits(name, b):
-    """Bits of libm function name (LIBM_UNARY) of the float with bits b: the host C library, as pes_model_<name>."""
+    """Bits of libm function name (LIBM_UNARY) of the float with bits b: src/pes/windows_math.hpp, as pes_model_<name>."""
     return _bits(getattr(_LIBM, name)(_f32(b)))
 
 

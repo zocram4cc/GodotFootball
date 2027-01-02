@@ -5,6 +5,7 @@
 #include <cstdint>
 #include <cstring>
 
+#include "../windows_math.hpp"
 #include "pes_state.hpp"
 
 // sqrt_xmm0: xmm0 = sqrtf(xmm0). IEEE-754 sqrt is correctly rounded, so
@@ -12,14 +13,9 @@
 // x86 default NaN (sign set), which the caller's float compare observes.
 static inline float pes_model_sqrtf(float x) { return std::sqrt(x); }
 
-// logf_xmm0 / powf_xmm0: xmm0 = logf(xmm0) / powf(xmm0, xmm1), the host C library. Every special value (zero,
-// negative, NaN, infinity, denormal arguments; exact powers; overflow and underflow) returns the bits the PES-loaded
-// ucrtbase returns (tools/dev/translate/test_libm_models.py, run against the snapshot's ucrtbase code).
-// ponytail: an ordinary argument can differ from ucrtbase by one ulp (test_libm_models.py's fixed sample: 28 of 8,013
-// logf inputs, 10 of 6,551 powf inputs, among them powf results next to the smallest denormal that ucrtbase rounds to
-// 0). The removal is ucrtbase's own double-precision algorithm and tables, read from the user's ucrtbase module.
-static inline float pes_model_logf(float x) { return std::log(x); }
-static inline float pes_model_powf(float x, float y) { return std::pow(x, y); }
+// logf_xmm0 / powf_xmm0: xmm0 = logf(xmm0) / powf(xmm0, xmm1), sinf and the like below: as PES's C library has them, to the last bit.
+static inline float pes_model_logf(float x) { return pes::windows::logf(x); }
+static inline float pes_model_powf(float x, float y) { return pes::windows::powf(x, y); }
 
 // isnan_xmm0: rax = ucrtbase's _isnan(double xmm0): 1 when the magnitude bits exceed the infinity's, else 0 (exact; the
 // export's own integer test). floorf_xmm0: xmm0 = floorf(xmm0), exact in every libm.
@@ -30,19 +26,14 @@ static inline uint64_t pes_model_isnan(double x) {
 }
 static inline float pes_model_floorf(float x) { return std::floor(x); }
 
-// sinf / cosf / tanf / asinf / atan2f (xmm0, xmm1 for atan2f): the host C library, reached through the thunks 0x1415A1792 /
-// 0x1415A178C / 0x1415A17D4 / 0x1415A179E / 0x1415A17A4.
-// ponytail: an ordinary argument can differ from ucrtbase's bits by one ulp: against Microsoft's ucrtbase, over a million arguments
-// each, sinf 1.4%, cosf 1.2%, acosf 2.0%, asinf 6.5%, tanf 0.02%, atanf and atan2f under 0.001%. Wine's ucrtbase, which the captures
-// ran, agrees with Microsoft's on sinf and cosf (under 0.001%) and not on tanf (14%), atanf (4%) and atan2f (16%). The removal is
-// Microsoft's algorithm; every record that reaches a thunk is then proven again. Special values follow C99 Annex F.
-static inline float pes_model_sinf(float x) { return std::sin(x); }
-static inline float pes_model_cosf(float x) { return std::cos(x); }
-static inline float pes_model_tanf(float x) { return std::tan(x); }
-static inline float pes_model_asinf(float x) { return std::asin(x); }
-static inline float pes_model_atanf(float x) { return std::atan(x); }
-static inline float pes_model_acosf(float x) { return std::acos(x); }
-static inline float pes_model_atan2f(float y, float x) { return std::atan2(y, x); }
+// Reached through the thunks 0x1415A1792 / 0x1415A178C / 0x1415A17D4 / 0x1415A179E / 0x1415A17A4.
+static inline float pes_model_sinf(float x) { return pes::windows::sinf(x); }
+static inline float pes_model_cosf(float x) { return pes::windows::cosf(x); }
+static inline float pes_model_tanf(float x) { return pes::windows::tanf(x); }
+static inline float pes_model_asinf(float x) { return pes::windows::asinf(x); }
+static inline float pes_model_atanf(float x) { return pes::windows::atanf(x); }
+static inline float pes_model_acosf(float x) { return pes::windows::acosf(x); }
+static inline float pes_model_atan2f(float y, float x) { return pes::windows::atan2f(y, x); }
 
 // vsprintf_s: ucrtbase's __stdio_common_vsprintf_s, the import model of tools/dev/translate/vsprintf_model.s register for register
 // where the caller can see it: the character count in rax, the output with its NUL, the stack bytes the model's pushes leave

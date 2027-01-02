@@ -4,6 +4,7 @@
 
 #include "ball_flight/pes_memory.hpp"
 #include "pes_math.hpp"
+#include "windows_math.hpp"
 
 namespace pes {
 
@@ -73,8 +74,8 @@ inline Quaternion TurnBetween(const Vec3& from, const Vec3& to) {
   const Vec3 tries[] = {TurnedAboutX(a, kQuarterTurn), TurnedAboutUpright(a, kQuarterTurn), TurnedAboutZ(a, kQuarterTurn)};
   Vec3 across = tries[0];
   for (int nth = 1; nth < 3 && Dot(across, across) * kAlmostAlong <= std::abs(Dot(across, a)); ++nth) across = tries[nth];
-  const Vec3 axis = Unit(across - a * Dot(across, a)) * std::sin(kQuarterTurn_rad);
-  return {axis.x, axis.y, axis.z, std::cos(kQuarterTurn_rad)};
+  const Vec3 axis = Unit(across - a * Dot(across, a)) * windows::sinf(kQuarterTurn_rad);
+  return {axis.x, axis.y, axis.z, windows::cosf(kQuarterTurn_rad)};
 }
 
 }  // namespace pes

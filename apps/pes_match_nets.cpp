@@ -9,6 +9,7 @@
 #include "pes_dispatch.hpp"
 #include "pes_match_memory.hpp"
 #include "pes_state.hpp"
+#include "pes/windows_math.hpp"
 
 // The match posts the ball (0x1404560E0) and five places of each man at a net (0x1404249D0), and clears a net (0x1420B2BD9); the drawing
 // side's receiver (0x1419C4260) hands them to the net's node, slots +0x68 and +0x78. Here they wait until PES's frame is over.
@@ -137,7 +138,7 @@ namespace {
 float Single(const PesState& s, int of) { float x; return std::memcpy(&x, s.xmm[of], sizeof x), x; }
 void Return(PesState& s, float x) { std::memset(s.xmm[0], 0, sizeof s.xmm[0]), std::memcpy(s.xmm[0], &x, sizeof x); }
 void SquareRoot(PesState& s) { Return(s, std::sqrt(Single(s, 0))); }
-void Power(PesState& s) { Return(s, std::pow(Single(s, 0), Single(s, 1))); }
+void Power(PesState& s) { Return(s, pes::windows::powf(Single(s, 0), Single(s, 1))); }
 }  // namespace
 
 PesFn NetMath(uint64_t va) {

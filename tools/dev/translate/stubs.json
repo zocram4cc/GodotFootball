@@ -3598,7 +3598,7 @@
     "arg": "xmm0",
     "ret": "xmm0",
     "enc": "f32",
-    "caveat": "host libm: every special value equals ucrtbase's bits (test_libm_models.py); an ordinary argument can differ by one ulp (measured by that test, see pes_stubs.hpp)"
+    "caveat": "none: PES's C library to the last bit (src/pes/windows_math.hpp)"
    }
   },
   {
@@ -3617,7 +3617,7 @@
     "arg": "xmm0,xmm1",
     "ret": "xmm0",
     "enc": "f32",
-    "caveat": "host libm: every special value equals ucrtbase's bits (test_libm_models.py); an ordinary argument can differ by one ulp (measured by that test, see pes_stubs.hpp)"
+    "caveat": "none: PES's C library to the last bit (src/pes/windows_math.hpp)"
    }
   },
   {
@@ -3671,7 +3671,7 @@
     "arg": "xmm0",
     "ret": "xmm0",
     "enc": "f32",
-    "caveat": "host libm: special values follow C99 Annex F; an ordinary argument can differ from ucrtbase by one ulp (see pes_stubs.hpp)"
+    "caveat": "none: PES's C library to the last bit (src/pes/windows_math.hpp)"
    }
   },
   {
@@ -3688,7 +3688,7 @@
     "arg": "xmm0",
     "ret": "xmm0",
     "enc": "f32",
-    "caveat": "host libm: special values follow C99 Annex F; an ordinary argument can differ from ucrtbase by one ulp (see pes_stubs.hpp)"
+    "caveat": "none: PES's C library to the last bit (src/pes/windows_math.hpp)"
    }
   },
   {
@@ -3705,7 +3705,7 @@
     "arg": "xmm0",
     "ret": "xmm0",
     "enc": "f32",
-    "caveat": "host libm: special values follow C99 Annex F (test_libm_models.py); an ordinary argument can differ from ucrtbase by one ulp (see pes_stubs.hpp)"
+    "caveat": "none: PES's C library to the last bit (src/pes/windows_math.hpp)"
    }
   },
   {
@@ -3722,7 +3722,7 @@
     "arg": "xmm0",
     "ret": "xmm0",
     "enc": "f32",
-    "caveat": "host libm: special values follow C99 Annex F (test_libm_models.py); an ordinary argument can differ from ucrtbase by one ulp (see pes_stubs.hpp)"
+    "caveat": "none: PES's C library to the last bit (src/pes/windows_math.hpp)"
    }
   },
   {
@@ -3739,7 +3739,7 @@
     "arg": "xmm0",
     "ret": "xmm0",
     "enc": "f32",
-    "caveat": "host libm: special values follow C99 Annex F; an ordinary argument can differ from ucrtbase by one ulp (see pes_stubs.hpp)"
+    "caveat": "none: PES's C library to the last bit (src/pes/windows_math.hpp)"
    }
   },
   {
@@ -3756,7 +3756,7 @@
     "arg": "xmm0",
     "ret": "xmm0",
     "enc": "f32",
-    "caveat": "host libm: special values follow C99 Annex F; an ordinary argument can differ from ucrtbase by one ulp (see pes_stubs.hpp)"
+    "caveat": "none: PES's C library to the last bit (src/pes/windows_math.hpp)"
    }
   },
   {
@@ -3773,7 +3773,7 @@
     "arg": "xmm0,xmm1",
     "ret": "xmm0",
     "enc": "f32",
-    "caveat": "host libm: special values follow C99 Annex F; an ordinary argument can differ from ucrtbase by one ulp (see pes_stubs.hpp)"
+    "caveat": "none: PES's C library to the last bit (src/pes/windows_math.hpp)"
    }
   },
   {

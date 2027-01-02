@@ -115,7 +115,7 @@ def run_compiled(text):
     with open(os.path.join(d, "main.cpp"), "w") as f:
         f.write(DRIVER.replace("pes_fn_FN", "pes_fn_%X" % FN))
     exe = os.path.join(d, "t")
-    subprocess.run(["g++", "-std=c++17", "-O1", "-I", LAYER, "-o", exe, os.path.join(d, "fn.cpp"), os.path.join(d, "main.cpp")],
+    subprocess.run(["g++", "-std=c++20", "-O1", "-I", LAYER, "-o", exe, os.path.join(d, "fn.cpp"), os.path.join(d, "main.cpp")],
                    check=True, capture_output=True, text=True)
     return subprocess.run([exe], check=True, capture_output=True, text=True).stdout.split("\n")
 

@@ -4,6 +4,7 @@
 
 #include "ground.hpp"
 #include "numbers.hpp"
+#include "../windows_math.hpp"
 
 namespace pes::ball_flight {
 namespace {
@@ -39,7 +40,7 @@ Quaternion Turned(const Quaternion& q, Vec3 spin, float spin_squared, float dt) 
   const float rate = std::sqrt(spin_squared), half_angle = rate * dt * 0.5f;
   Vec3 axis = spin;
   if (rate != 0.0f) axis = {spin.x / rate, spin.y / rate, spin.z / rate};
-  const float s = std::sin(half_angle), c = std::cos(half_angle);
+  const float s = windows::sinf(half_angle), c = windows::cosf(half_angle);
   const float x = axis.x * s, y = axis.y * s, z = axis.z * s;
   const Quaternion r = {q.z * y - q.y * z + q.x * c + q.w * x,
                         q.x * z - q.z * x + q.y * c + q.w * y,

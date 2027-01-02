@@ -6,8 +6,8 @@ evidence for its model. Each entry's kind and model.op select one behaviour name
 implement:
 
   sqrt_xmm0  return-input: xmm0 = sqrtf(xmm0), IEEE-754 (x86 sqrtss NaN rules)
-  logf_xmm0  libm: xmm0 = logf(xmm0), the host C library (pes_model_logf; see stubs.json caveat for the ucrtbase gap)
-  powf_xmm0  libm: xmm0 = powf(xmm0, xmm1), the host C library (pes_model_powf; same caveat)
+  logf_xmm0  libm: xmm0 = logf(xmm0), PES's C library to the last bit (pes_model_logf)
+  powf_xmm0  libm: xmm0 = powf(xmm0, xmm1), likewise (pes_model_powf)
   noop       engine-noop: no effect on the success path; the call is dropped
   None       run-real kinds: the callee executes its image bytes, no stub
   unmodellable  blocked (see why): the function is not run
