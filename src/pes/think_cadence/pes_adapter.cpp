@@ -135,7 +135,7 @@ void GoOn(PesState& s) {
   const uint64_t event = Call<uint64_t>(s, pes_fn_140A3E940, At<uint64_t>(teams + kTeamsBallEvents), kTurnover);
   const uint32_t age = uint32_t(At<int32_t>(At<uint64_t>(Main() + kMainMatch) + kMatchFrame) - At<int32_t>(event + kKindTick));
   const int pace = At<int32_t>(order + kOrderPaceLevel);
-  const int held = pes::think_cadence::HeldBackPace(pace, age, Call<float>(s, pes_fn_141E532D0));
+  const int held = pes::think_cadence::HeldBackPace(pace, age, [&] { return Call<float>(s, pes_fn_141E532D0); });
   if (held != pace) Call(s, pes_fn_140A85A70, order + kOrderPace, held);
 }
 

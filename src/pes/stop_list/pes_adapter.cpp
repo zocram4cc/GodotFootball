@@ -97,7 +97,7 @@ class Asked : public pes::stop_list::Match {
   uint32_t NearestOpponent() override { return Ask<uint32_t>(pes_fn_140A62850, teams_, man_); }
   Near NearestOfOtherSide() override {
     const pes::touch::Ranking& nearest =
-        At<pes::touch::Ranking>(analysis_ + pes::touch::kAnalysisDistances + (man_ < kPlayers ? man_ * pes::touch::kDistancesBytes : 0));
+        At<pes::touch::Ranking>(analysis_ + pes::touch::kAnalysisDistances + (int32_t(man_) < int32_t(kPlayers) ? int64_t(int32_t(man_)) * int64_t(pes::touch::kDistancesBytes) : 0));
     const auto& first = nearest.men[Side() ^ 1][0];
     return {first.number, first.value};
   }
@@ -186,7 +186,7 @@ class Asked : public pes::stop_list::Match {
   uint32_t SideTarget() override { return Ask<uint32_t>(pes_fn_140A63020, teams_, Side()); }
   Near OpponentAtRank(uint32_t rank) override {
     const pes::touch::Ranking& nearest =
-        At<pes::touch::Ranking>(analysis_ + pes::touch::kAnalysisDistances + (man_ < kPlayers ? man_ * pes::touch::kDistancesBytes : 0));
+        At<pes::touch::Ranking>(analysis_ + pes::touch::kAnalysisDistances + (int32_t(man_) < int32_t(kPlayers) ? int64_t(int32_t(man_)) * int64_t(pes::touch::kDistancesBytes) : 0));
     const uint32_t number = nearest.men[Side() ^ 1][rank].number;
     if (number >= kPlayers) return {number, 0.0f};
     return {number, (&nearest.men[0][0])[nearest.place[number] + (number < pes::stop_list::kTeamSize ? 0 : pes::stop_list::kTeamSize)].value};

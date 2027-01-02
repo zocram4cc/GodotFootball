@@ -3,6 +3,7 @@
 #include <cstdint>
 
 #include "../pes_call.hpp"
+#include "../pes_convert.hpp"
 #include "../pes_replace.hpp"
 
 #define PES_FUNCTIONS(X) X(141E532D0)
@@ -39,7 +40,7 @@ void Frames(PesState& s) {
   if (0.0f >= rate) rate = CallFromPesFrame<float>(s, pes_fn_141E532D0);
   s.gpr[RSP] += kBelow;
   const float frames = (float(length) + float(length)) / speed * (rate / kRate) + kHalf;
-  s.gpr[RAX] = uint32_t(int64_t(frames));
+  s.gpr[RAX] = uint32_t(pes::Cvtt32(frames));
 }
 
 }  // namespace

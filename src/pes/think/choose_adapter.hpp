@@ -35,7 +35,7 @@ class Chooser : public Match {
       : Match(s, At<Turn>(turn_at).teams, SideOf(At<uint32_t>(self + kManPlayer))),
         self_(self), why_(why), turn_at_(turn_at), told_(told), button_(button), record_(record), turn_(At<Turn>(turn_at)),
         n_(At<uint32_t>(self + kManPlayer)), team_(TeamOf(side_)), motion_(AddressOf(MotionOf(n_))), body_(Body(n_)),
-        keeper_(At<uint8_t>(team_ + kTeamPositions + 4 * NumberOf(n_)) == 0) {}
+        keeper_(At<int32_t>(team_ + kTeamPositions + 4 * NumberOf(n_)) == 0) {}
 
   void Note(int why) { At<int32_t>(why_) = why; }
 

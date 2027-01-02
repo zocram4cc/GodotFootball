@@ -60,7 +60,7 @@ int BreathChange(const Breathing& now, float ticks_per_second) {
 }
 
 int EnergyChange(const Load& load, float ticks_per_second, int whole_ticks_per_second) {
-  const int emptied = load.out_of_the_match ? int(ticks_per_second * kEmptiedPerSecond + 0.5f) : 0;
+  const int emptied = load.out_of_the_match ? int(int64_t(ticks_per_second * kEmptiedPerSecond + 0.5f)) : 0;
   const int strain = kOutOfBreath - load.breath_percent / 100 +
                      2 * (load.team_presses + 5 * load.action_37_just_begun + load.action_52 + load.ai_state_17_unset + emptied);
   const int change = kByPace[int(load.pace)] - kStrain * strain - 2 * (load.action_3_on_the_ball + load.ai_state_costs) -

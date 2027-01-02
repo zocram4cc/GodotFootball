@@ -193,7 +193,7 @@ class Man {
   Vec3 InAMoment(uint32_t player) {
     const uint64_t motion = Motion(player);
     const Vec3 &at = At<Vec3>(motion + kMotionPosition), &moves = At<Vec3>(motion + kMotionMovement);
-    const float ticks = float(Ticks(kPes.shoulder.frames_ahead, TicksPerSecond(s_)));
+    const float ticks = float(uint32_t(Ticks(kPes.shoulder.frames_ahead, TicksPerSecond(s_))));  // PES: as not signed
     return {ticks * moves.x + at.x, ticks * moves.y + at.y, ticks * moves.z + at.z};
   }
 

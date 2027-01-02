@@ -91,7 +91,7 @@ class Asked {
     const Vec3& v = ball_.moves;
     m.ball = {.now = ball_.In(0),
               .next = ball_.In(1),
-              .soon = ball_.In(int(ticks_ * kPes.soon_s + 0.5f)),
+              .soon = ball_.In(int(int64_t(ticks_ * kPes.soon_s + 0.5f))),
               .at_a_quarter = ball_.In(ticks_to_touch_ * kPes.feet.ahead_percent / 100),
               .at_touch = ball_.In(ticks_to_touch_),
               .as_the_teams_see_it = At<Vec3>(analysis_ + touch::kAnalysisBall),
