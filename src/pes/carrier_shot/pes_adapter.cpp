@@ -350,7 +350,7 @@ class Thinking {
     if (senses_.shot_is_blocked || turned > n.turned_in_range || BallFromHim() < Square(n.ball_near) || !is_lane_free()) return kNoShot;
     const bool good_enough = IsGoodEnough({.distance = goal_.distance, .angle = goal_.angle, .turned = turned, .distances = {goal_.side_near, goal_.side_far},
                                            .angles = {goal_.front_angle, goal_.side_angle}, .finishing = float(Ability(kFinishing)), .has_shooting_skill = HasShootingSkill()});
-    return good_enough && !(looks_off > may_turn * 0.5f) ? kPlainShot : kNoShot;
+    return good_enough && looks_off <= may_turn * 0.5f ? kPlainShot : kNoShot;
   }
 
   // --- The other shots
