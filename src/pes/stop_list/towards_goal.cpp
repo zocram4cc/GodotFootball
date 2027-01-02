@@ -57,8 +57,8 @@ bool OpponentRunsWithHim(Match& match) {
   if (forward * at.x > other.x * forward) return false;
   if (kAlongBeside_m > std::fabs(at.x - other.x) || std::fabs(at.z - other.z) > kAcrossBeside_m) return false;
   if (aside(match.Course(opponent))) return false;
-  const float mine = Length(match.Velocity(man));
-  const float his = Length(match.Velocity(opponent));
+  const float mine = GroundLength(match.Velocity(man));
+  const float his = GroundLength(match.Velocity(opponent));
   if (mine <= his) return true;
   return std::fabs(mine - his) <= match.PerTick(kAsFast_km_h);
 }

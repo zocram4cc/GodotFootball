@@ -174,6 +174,8 @@ inline bool IsStrike(int kind) { return (kind >= 1 && kind <= 3) || kind == 16; 
 
 // The length of a vector, summed as PES sums it.
 inline float Length(const Vec3& v) { return std::sqrt(v.y * v.y + v.x * v.x + v.z * v.z); }
+// The same over the ground only, for the rules where PES leaves the height out.
+inline float GroundLength(const Vec3& v) { return std::sqrt(v.z * v.z + v.x * v.x); }
 
 // out_wide.cpp
 bool NextToTheBallOutWide(Match& match);
