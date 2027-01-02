@@ -54,9 +54,8 @@ float Outside(PesState& s, uint64_t place, uint64_t him, int8_t way, bool keep_m
   } else if (!(n.far_squared > to_goal_squared) && !keep_middle) {
     // Far out: against straight at the goal line from the place, not from him to the goal
     const float line_x = towards * At<float>(At<uint64_t>(At<uint64_t>(kMain) + 0x2AA8));
-    float straight = 0.0f;
-    if (!(line_x == At<float>(place)))
-      straight = rules::Positive(Bearing(s, line_x, At<float>(place + 8), At<float>(place), At<float>(place + 8), n.full_rad, n.degrees), n.full_deg);
+    const float straight =
+        rules::Positive(Bearing(s, line_x, At<float>(place + 8), At<float>(place), At<float>(place + 8), n.full_rad, n.degrees), n.full_deg);
     off = rules::Between(place_deg, straight, n.half_deg, n.full_deg);
     cone = rules::Closeness(apart, n.close_full_m, n.close_none_m) * n.close_extra_deg + n.far_cone_deg;
   } else {
