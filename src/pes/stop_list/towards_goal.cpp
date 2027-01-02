@@ -92,7 +92,7 @@ bool StraightBeyondTheBall(Match& match) {
     const bool in_the_way = match.OpponentInCone(man, to_place, kCone_deg, reach);
     if (!near && !in_the_way) return false;
   }
-  if (std::fabs(at.x - ball.x) > kAlong_m && match.OpponentInConeFrom(kPlayers, goal, kNearBallCone_deg, kNearBallReach_m, 0.0f)) return true;
+  if (std::fabs(at.x - ball.x) > kAlong_m && match.OpponentsInConeFrom(kPlayers, goal, kNearBallCone_deg, kNearBallReach_m, 0.0f) != 0) return true;
   if (kFarAlong_m > std::fabs(at.x - ball.x)) return false;
   const Near opponent = match.NearestOfOtherSide();
   if (opponent.player >= kPlayers || match.IsMarkedMan()) return false;

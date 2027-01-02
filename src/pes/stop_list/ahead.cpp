@@ -49,11 +49,12 @@ bool OpenForTheSquarePass(Match& match) {
   }
   const float to_him = match.Bearing(ball, at);
   const float reach = std::sqrt(apart2);
-  const bool marker_in_the_lane = match.IsInConeFrom(opponent, kPlayers, to_him, kLaneCone_deg, reach, kLaneFrom_m);
-  if (match.OpponentInConeFrom(kPlayers, to_him, kLaneCone_deg, reach, kLaneFrom_m) && !marker_in_the_lane) return false;
+  // Nobody but his marker may be in the lane, nor beside him.
+  const int marker_in_the_lane = match.IsInConeFrom(opponent, kPlayers, to_him, kLaneCone_deg, reach, kLaneFrom_m);
+  if (match.OpponentsInConeFrom(kPlayers, to_him, kLaneCone_deg, reach, kLaneFrom_m) > marker_in_the_lane) return false;
   const float across = ball.z > at.z ? 0.0f : 180.0f;
-  const bool marker_beside = match.IsInConeFrom(opponent, man, across, kSideCone_deg, kSideReach_m, 0.0f);
-  return !match.OpponentInConeFrom(man, across, kSideCone_deg, kSideReach_m, 0.0f) || marker_beside;
+  const int marker_beside = match.IsInConeFrom(opponent, man, across, kSideCone_deg, kSideReach_m, 0.0f);
+  return match.OpponentsInConeFrom(man, across, kSideCone_deg, kSideReach_m, 0.0f) <= marker_beside;
 }
 
 // Over when: nobody has the ball, his side has a man for it, the ball is past the penalty mark, and where he would be when that man gets to the ball

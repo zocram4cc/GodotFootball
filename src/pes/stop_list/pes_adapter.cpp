@@ -138,8 +138,8 @@ class Asked : public pes::stop_list::Match {
   int OpponentsNearThePlace(float radius_m) override {
     return Ask<uint8_t>(pes_fn_140A4F720, teams_, Slot(kPlaceAt), Side() ^ 1, radius_m, uint8_t{0}, uint16_t{0});
   }
-  bool OpponentInConeFrom(uint32_t point, float bearing, float cone_deg, float reach_m, float inner_m) override {
-    return Ask<bool>(pes_fn_140A4FEA0, teams_, Side() ^ 1, PointOf(point), bearing, cone_deg, reach_m, inner_m, uint8_t{1});
+  int OpponentsInConeFrom(uint32_t point, float bearing, float cone_deg, float reach_m, float inner_m) override {
+    return Ask<uint8_t>(pes_fn_140A4FEA0, teams_, Side() ^ 1, PointOf(point), bearing, cone_deg, reach_m, inner_m, uint8_t{1});
   }
   bool IsInConeFrom(uint32_t player, uint32_t point, float bearing, float cone_deg, float reach_m, float inner_m) override {
     return Ask<bool>(pes_fn_140A53DA0, teams_, player, PointOf(point), bearing, cone_deg, reach_m, inner_m);

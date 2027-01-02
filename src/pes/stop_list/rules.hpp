@@ -78,7 +78,7 @@ class Match {
   virtual int OpponentsNearThePlace(float radius_m) = 0;
   // A cone from a point on the ground, the ball's place (`point` 22) or where a man stands: `bearing`, `cone_deg` wide, `reach_m` long, and from
   // `inner_m` (PES's third distance, INF).
-  virtual bool OpponentInConeFrom(uint32_t point, float bearing, float cone_deg, float reach_m, float inner_m) = 0;  // any of them (0x140A4FEA0)
+  virtual int OpponentsInConeFrom(uint32_t point, float bearing, float cone_deg, float reach_m, float inner_m) = 0;  // how many of them (0x140A4FEA0)
   virtual bool IsInConeFrom(uint32_t player, uint32_t point, float bearing, float cone_deg, float reach_m, float inner_m) = 0;  // 0x140A53DA0
   virtual bool IsMarkedMan() = 0;                              // 0x140695110, OPEN
   virtual float PerTick(float km_h) = 0;                       // 0x1404C8DC0, INF: km/h into metres a tick
