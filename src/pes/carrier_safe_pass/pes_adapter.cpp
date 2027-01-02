@@ -275,9 +275,10 @@ class Feet : Man {
     const Vec3 own_goal{int8_t(int(he_.forward)) == -1 ? HalfLength() : -HalfLength(), 0, 0};
     const float to_goal2 = SquaredTo(senses_.ball, own_goal);
     const uint64_t best_motion = Motion(best), mate_motion = Motion(mate);
+    // PES reads the list of the man's own side here, not the opponents'.
     const auto nearest = [&](uint32_t who) {
       return std::sqrt(At<pes::touch::Ranking>(analysis_ + pes::touch::kAnalysisDistances + who * uint64_t(pes::touch::kDistancesBytes))
-                           .men[Others()][0]
+                           .men[SideOf(Me())][0]
                            .value);
     };
     const float best_room = nearest(best), mate_room = nearest(mate);
