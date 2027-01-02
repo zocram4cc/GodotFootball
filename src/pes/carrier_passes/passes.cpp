@@ -38,10 +38,11 @@ float DifficultyOf(const Passer& he, float distance, float from_his_facing, cons
 
 float RoomLeft(float along, float off, float counts, float difficulty, const Numbers& numbers) {
   const auto& n = numbers.lane;
-  const float way = std::max(along - n.own_width, 0.0f);
-  float reach = std::min(along * n.reach_at_most, way * way * n.reach_grows) * (counts * counts);
+  // Each pair in this order for PES's minss and maxss: which of the two a NaN leaves.
+  const float way = std::max(0.0f, along - n.own_width);
+  float reach = std::min(way * way * n.reach_grows, along * n.reach_at_most) * (counts * counts);
   if (difficulty > 1) reach *= difficulty + 1;
-  return std::max(off - n.own_width, 0.0f) / reach * n.percent;
+  return std::max(0.0f, off - n.own_width) / reach * n.percent;
 }
 
 }  // namespace pes::carrier_passes

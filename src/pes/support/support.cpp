@@ -64,9 +64,10 @@ float OpponentsCost(const Place& p) {
 float HelpersDistance(const Helper& h) {
   if (!h.in_play) return kStopped_m;
   const float distance = WishedDistance(h);
-  if (h.comes_close) return std::max(kLeastClose_m, distance + kClose_m);
-  if (h.wishes.wish_0) return std::max(kLeastWithWish0_m, distance + kWithWish0_m);
-  return std::max(kLeast_m, h.wishes.wish_1 ? distance + kWithWish1_m : distance);
+  // PES's maxss: a NaN distance stays one.
+  if (h.comes_close) return std::max(distance + kClose_m, kLeastClose_m);
+  if (h.wishes.wish_0) return std::max(distance + kWithWish0_m, kLeastWithWish0_m);
+  return std::max(h.wishes.wish_1 ? distance + kWithWish1_m : distance, kLeast_m);
 }
 
 float CostOf(const Place& p) {

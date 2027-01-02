@@ -164,7 +164,7 @@ FirstTime FirstTimeOf(const Kick& kick) {
   const float high = Rise(kick.height, by.height);
   const float awkward = (1 - Sine(along * kQuarterTurn + kQuarterTurn)) * (((1 - fast) * high + fast) * by.height_more + by.height_least);
   const float loss = lacks * by.loss_without_skill + by.loss;
-  const float twice = std::min(fast + fast, 1.0f);
+  const float twice = std::min(1.0f, fast + fast);  // here and below, the order is for PES's minss and maxss: a NaN
   const float direction = (1 - Sine(fast * kQuarterTurn) * loss) * (1 - (twice + twice) * awkward * loss);
   const float elevation = 1 - (lacks * by.elevation_loss_without_skill + by.elevation_loss) * (1 - awkward) * Rise(speed, by.elevation_speed);
   return {direction, elevation * direction};
@@ -176,7 +176,7 @@ float Together(float a, float b, float c, float d) {
   std::sort(std::begin(qualities), std::end(qualities), std::greater<>());
   float all = 1;
   for (const float quality : qualities) {
-    const float higher = std::max(all, quality), lower = std::min(all, quality);
+    const float higher = std::max(quality, all), lower = std::min(quality, all);
     all = (higher * lower + lower) * 0.5f;
   }
   return all;
@@ -207,7 +207,7 @@ float Hampered(const Kick& kick) {
   constexpr int kFeint = 110;
   if (!kick.is_open_play) return 0;
   const bool is_header = kick::IsHeader(kick.part);
-  float hampered = is_header ? std::min(kick.hampered * by.header_more, 1.0f) : kick.hampered;
+  float hampered = is_header ? std::min(1.0f, kick.hampered * by.header_more) : kick.hampered;
   hampered = hampered * hampered;
   if (kick.chosen.kind == kFeint) hampered = hampered * by.fake;
 

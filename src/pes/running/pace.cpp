@@ -66,9 +66,9 @@ float PaceOfSpeed(float speed_kmh, float body, bool may_stroll, const Numbers& n
   for (int i = 0; i < kLast; ++i) {
     const auto &above = knots[i], &below = knots[i + 1];
     if (speed < below.speed_mPerS) continue;
-    const float share = std::min(1.0f, (speed - below.speed_mPerS) / (above.speed_mPerS - below.speed_mPerS));
-    if (may_stroll && i == kLast - 1) return share * above.pace;
-    return std::min((above.pace - below.pace) * share + below.pace, 1.0f);
+    const float share = std::min((speed - below.speed_mPerS) / (above.speed_mPerS - below.speed_mPerS), 1.0f);  // PES's minss: a NaN gives 1
+    const float pace = may_stroll && i == kLast - 1 ? share * above.pace : (above.pace - below.pace) * share + below.pace;
+    return std::clamp(pace, 0.0f, 1.0f);
   }
   return 0;
 }

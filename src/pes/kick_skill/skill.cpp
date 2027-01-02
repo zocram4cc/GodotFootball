@@ -25,7 +25,7 @@ float LostWithWeakFoot(int usage, bool with_the_instep) {
 
 float SkillFor(float points) {
   const auto& piece = points < n.curve.good.from_points ? n.curve.poor : points < n.curve.best.from_points ? n.curve.good : n.curve.best;
-  return std::max(0.0f, On(piece, points));
+  return std::max(On(piece, points), 0.0f);  // PES's maxss: NaN points give 0
 }
 
 float SkillOf(const Kick& kick) {
