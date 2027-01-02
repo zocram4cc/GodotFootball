@@ -62,7 +62,7 @@ void Clear(PesState& s) {
       if (!is_looked_at(him)) continue;
       const uint64_t motion = CallFromPesFrame<uint64_t>(s, pes_fn_140A48A10, Main(), uint32_t(him));
       const Vec3 &at = At<Vec3>(motion + kMotionAt), &v = At<Vec3>(motion + kMotionVelocity);
-      const float t = float(ticks);
+      const float t = float(uint32_t(ticks));  // PES converts the count as not signed
       ahead = {t * v.x + at.x, t * v.y + at.y, t * v.z + at.z};
       if (!(squared(ahead) > n.near_squared) && way::IsInTheSector(the_way, to(stack + kAhead), n)) clear = false;
     }

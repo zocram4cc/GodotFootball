@@ -24,8 +24,8 @@ inline float Wrapped(float degrees) {
 }
 
 inline float Ramp(float value, float full_below, float none_above) {
-  if (!(full_below < value)) return 1;
-  return value < none_above ? (value - none_above) / (full_below - none_above) : 0;
+  if (full_below >= value) return 1;
+  return value >= none_above ? 0 : (value - none_above) / (full_below - none_above);
 }
 
 // How far from the line an aim point may be to turn the other way round, squared.

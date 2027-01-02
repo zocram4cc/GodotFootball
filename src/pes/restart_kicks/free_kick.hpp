@@ -71,7 +71,7 @@ void WaitForAMate(Man& he) {
   const bool called = he.IsCalled();
   const float look = called ? kNumbers.free_look_called_s : kNumbers.free_look_s, patience = kNumbers.free_patience_s;
   const uint32_t code = he.BallCode();
-  if (Whole(he.TicksPerSecondF() * look + kNumbers.half) <= he.Waited()) return;
+  if (Whole(he.TicksPerSecondF() * look + kNumbers.half) >= he.Waited()) return;
   if (code > 22 || !((kNumbers.ball_codes >> code) & 1)) return;
   he.ListTheMates();
   for (int k = 0; k < kNumbers.kTeamSize; ++k) {
@@ -85,7 +85,7 @@ void WaitForAMate(Man& he) {
     return;
   }
   const float all = look + patience;
-  const bool in_time = Whole(he.TicksPerSecondF() * all + kNumbers.half) > he.Waited();
+  const bool in_time = Whole(he.TicksPerSecondF() * all + kNumbers.half) < he.Waited();
   if (!in_time && !called) return;
   if (he.IsTheTwoManMatch() && he.SecondTaker() <= kNumbers.kNoMan)
     he.AnswerPass(he.SecondTaker(), kFeet);

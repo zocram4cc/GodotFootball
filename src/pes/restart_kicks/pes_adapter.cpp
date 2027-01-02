@@ -237,7 +237,7 @@ class GoalKickTaker : public Taker {
   uint32_t FirstChoice() { return Ask<uint32_t>(pes_fn_142132660, t_at_, 0); }
   uint32_t SecondChoice() { return Ask<uint32_t>(pes_fn_142135230, thought_, t_at_); }
   bool IsTheMatchAtOne() const { return At<int32_t>(match_ + kMatchAtOne) == 1; }
-  bool IsUnhurried() const { return !(kNumbers.unhurried_below <= At<float>(AddressOf(*t_.senses) + 0x18)); }
+  bool IsUnhurried() const { return kNumbers.unhurried_below > At<float>(AddressOf(*t_.senses) + 0x18); }
   void AnswerLongTo(uint32_t man) {
     Start(kPassTo);
     answer_.receiver = int(man);
