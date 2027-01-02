@@ -81,7 +81,7 @@ Situation SituationOf(PesState& s, const PlanThought& t) {
           .team_flag = At<uint8_t>(TeamOf(s, t) + kTeamFlag) != 0};
 }
 
-bool IsOnTheRight(float z, float forward) { return (z >= 0) == (forward >= 0); }  // INF: left or right, seen by himself
+bool IsOnTheRight(float z, float forward) { return !(0 > z) == (forward >= 0); }  // INF: left or right, seen by himself. A NaN z as PES takes it
 
 // --- When each plan may start: (the plan, his thought) -> yes or no
 
@@ -133,7 +133,7 @@ void StartCross(PesState& s) {
   if (!at.team_flag && CrossChance(he) < Draw(t.senses->moment, kPes.cross.seed)) return Answer(s, false);
   const float beside = std::abs(At<Vec3>(Call<uint64_t>(s, pes_fn_140A48A10, Main(), t.he->player) + kMotionPosition).z);
   Answer(s, !TooEarlyToCross(he, at, {.attack_runs = At<uint8_t>(TeamOf(s, t) + kTeamAttackRuns) != 0,
-                                      .wide_of_the_box = beside >= FieldAt(kFieldBoxHalfWidth),
+                                      .wide_of_the_box = !(FieldAt(kFieldBoxHalfWidth) > beside),
                                       .clocks = {t.team->clock_b, t.team->clock_a},
                                       .limits = {frames(kPes.cross.early_within_s[0]), frames(kPes.cross.early_within_s[1])},
                                       .may_all_the_same = t.senses->may_cross_early != 0}));
@@ -164,7 +164,7 @@ bool IsMateAcross(PesState& s, const PlanThought& t, uint32_t mate) {
   constexpr uint64_t kSnapshotBytes = 0x80, kSnapshotZ = 0x20;
   alignas(16) uint8_t snapshot[kSnapshotBytes];
   Call(s, pes_fn_14063C560, AddressOf(snapshot), t.teams, mate);
-  return (At<float>(AddressOf(snapshot) + kSnapshotZ) >= 0) != (t.senses->ball.z >= 0);
+  return !(0 > At<float>(AddressOf(snapshot) + kSnapshotZ)) != !(0 > t.senses->ball.z);
 }
 bool IsTooFarUp(const PlanThought& t) { return t.he->up_the_pitch > FieldAt(kFieldBoxLine) - kPes.side_change.before_the_box; }
 bool IsBallWide(const PlanThought& t) { return std::abs(t.senses->ball.z) > FieldAt(kFieldHalfWidth) / kPes.side_change.wide_part; }
@@ -208,7 +208,7 @@ void CanShootFirstTime(PesState& s) {
   float rolls_to;
   Call(s, pes_fn_14046F230, Call<uint64_t>(s, pes_fn_140A57450, real_ball, AddressOf(way), 0), AddressOf(rolls_to));
   const Vec3& he = At<Vec3>(Call<uint64_t>(s, pes_fn_140A48A10, Main(), t.he->player) + kMotionPosition);
-  Answer(s, pes::AngleBetween(Bearing(s, passed_from, he), rolls_to) <= n.pass_off_him);
+  Answer(s, !(pes::AngleBetween(Bearing(s, passed_from, he), rolls_to) > n.pass_off_him));
 }
 
 // --- When it is over
@@ -233,7 +233,7 @@ void EndCross(PesState& s) {
   const float length = zone.length + kPes.cross.wider_when_kept, width = std::abs(FieldAt(kFieldHalfWidth) - FieldAt(kFieldBoxHalfWidth));
   // Longer towards his own goal, and as wide as the wing.
   const float x = zone.x - std::abs(length - zone.length) * t.he->forward * 0.5f;
-  const float z = (zone.z >= 0 ? 1.0f : -1.0f) * std::abs(width - zone.width) * 0.5f + zone.z;
+  const float z = (0 > zone.z ? -1.0f : 1.0f) * std::abs(width - zone.width) * 0.5f + zone.z;
   const Vec3& ball = t.senses->ball;
   const bool inside = ball.x > x - length * 0.5f && length * 0.5f + x > ball.x && ball.z > z - width * 0.5f && width * 0.5f + z > ball.z;
   Answer(s, !inside || t.senses->shot_is_blocked);
