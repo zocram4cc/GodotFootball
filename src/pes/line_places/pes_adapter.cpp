@@ -98,7 +98,11 @@ class Placing {
     const float back_line = lines.line[kDefenders].rear;
 
     const float defenders_are = direction_ * DefendersAre();
-    if (shape_.InPlay() && !IsRunning(kRetreatBlock) && !IsRunning(kLineDown)) {
+    // PES asks these two of the match's team, "line up" below of the team it works on
+    const auto running_in_match = [&](int concept_number) {
+      return At<uint8_t>(Call<uint64_t>(s_, pes_fn_140A48A30, Main(), shape_.side) + kTeamConcepts + concept_number) != 0;
+    };
+    if (shape_.InPlay() && !running_in_match(kRetreatBlock) && !running_in_match(kLineDown)) {
       Vec3 ball_goes_to;
       Call(s_, pes_fn_14063FDC0, AddressOf(ball_goes_to), shape_.teams);
       places::StayWithTheMen(lines, defenders_are, direction_ * ball_goes_to.x, shape_.by_hand != 0);
