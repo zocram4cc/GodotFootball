@@ -16,7 +16,7 @@ inline constexpr int kTooManyInTheWay = 2, kTooManyOnHim = 2;  // opponents
 inline float ReachOfTheCone(float to_the_place_m, const Cone& cone = kCone) {
   const float part = to_the_place_m / cone.reach_part;
   if (part > cone.longest_m) return cone.longest_m;
-  return part > cone.shortest_m ? part : cone.shortest_m;
+  return cone.shortest_m > part ? cone.shortest_m : part;  // a NaN stays one, as in PES
 }
 
 // His plan for this think. A human's man makes none.
