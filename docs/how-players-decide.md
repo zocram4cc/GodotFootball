@@ -290,7 +290,7 @@ Who plays a stoppage and where the ball goes is the judge's ([restart](../src/pe
 | penalty | shoots after 1 s |
 | throw-in | to the chosen man after 1.5 s, else the nearest free mate; gives up waiting after 3 s (2 s if called) |
 | corner | short 50 times in 100 for a side that builds up short, else 10; otherwise a cross after 3.5 s |
-| free kick | after 3 s: shoots within range (farther with one skill), else crosses from out wide, else passes |
+| free kick | after 3 s: shoots within range (farther with one skill), else crosses from out wide, else passes. If none of that finds a man he does nothing until 4 s have passed (2 s if called on), then plays the first mate he can reach, for 2 s more only an open one; after that, or at once if called on, he gives it to the second man of a two-man kick or hits it away |
 
 **The wall** stands 9.15 m from the ball, six men in front of the box near the middle, fewer the farther and the wider, none from 40 m. The men come from
 the end of the line-up (number 11 first).
