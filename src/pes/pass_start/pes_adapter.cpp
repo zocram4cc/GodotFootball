@@ -25,7 +25,7 @@ constexpr uint64_t kMotionFacing = 0x554, kMotionAt = 0x55C, kMotionVelocity = 0
 
 class Man {
  public:
-  Man(PesState& s, uint64_t teams, uint32_t from, uint32_t to) : s_(s), teams_(teams), from_(from), to_(to) {}
+  Man(PesState& s, uint64_t teams, uint32_t from, uint32_t to) : s_(s), entry_(s.gpr[RSP]), teams_(teams), from_(from), to_(to) {}
 
   void Look() {
     motion_ = CallFromPesFrame<uint64_t>(s_, pes_fn_140A48A10, Main(), from_);
@@ -34,8 +34,9 @@ class Man {
   }
   bool HasTheBall() { return from_ == CallFromPesFrame<uint32_t>(s_, pes_fn_140A627E0, teams_, 0); }
   bool IsTheBallAheadOfHim() {
-    int32_t word = 255;
-    return CallFromPesFrame<bool>(s_, pes_fn_140A53F90, teams_, AddressOf(word));
+    const uint64_t word = entry_ + 0x30;  // PES uses the slot of `wait`, which this way does not need
+    s_.wr(word, 255, 4);
+    return CallFromPesFrame<bool>(s_, pes_fn_140A53F90, teams_, word);
   }
   bool IsNext() const { return from_ == At<uint32_t>(team_ + kTeamNext); }
   bool TeamFlag() const { return At<uint8_t>(team_ + kTeamFlag) != 0; }
@@ -70,7 +71,7 @@ class Man {
   uint64_t Analysis() const { return At<uint64_t>(teams_ + kTeamsAnalysis); }
 
   PesState& s_;
-  const uint64_t teams_;
+  const uint64_t entry_, teams_;
   const uint32_t from_, to_;
   uint64_t motion_ = 0, action_ = 0, team_ = 0;
 };

@@ -21,12 +21,12 @@ MADE_UP_AT(14050FF50, 14050B490) {
   c.Call(judge);
 }
 // As 0x14051E970 asks: the third argument is the object at main +0x2AD0, whose byte at +0xC319 picks the way.
-// GUESS: the table (0x140A3E8A0's answer there) is the two teams' blocks, one after the other.
-MADE_UP_AT(14051E5B0, 142110C90) {
+// The table is what 0x140A3E8A0 answers there: +0x750D0 of the teams' object at +0xE0.
+MADE_UP_AT(14051E5B0, 140928FC0) {
   const uint64_t side = c.Room(8), asked = At<uint64_t>(c.Main() + 0x2AD0);
   c.Poke(side, int32_t(c.Int(0, 1)));
   c.Poke(asked + 0xC319, uint8_t(c.Chance(0.2)));
-  c.Call(side, c.Team(0), asked);
+  c.Call(side, At<uint64_t>(TeamsOfTheThink(c) + 0xE0) + 0x750D0, asked);
 }
 MADE_UP_AT(1405204D0, 142110C90) { c.Call(c.Room(8), c.Int(0, 1)); }
 // GUESS: what is to be taken is an object with its side at +8, nobody excluded (+0x20) and the table the bench has at +0x368.
@@ -44,11 +44,11 @@ MADE_UP_AT(1405B94F0, 140928FC0) {
   const int64_t from = c.Int(0, 21), to = c.Chance(0.1) ? from : c.Int(0, 21);
   c.Call(c.Room(8), start, to, from, c.Float(0, 2), c.Float(0, 2), c.Int(0, 1), teams);
 }
-// As 0x1405BC1F0 asks with its own first argument; the settings are read at three places only.
+// As 0x1405BC1F0 asks with its own third argument; the settings are read at three places only.
 MADE_UP_AT(1405BB1E0, 1405BC1F0) {
   const uint64_t settings = c.Room(0x50);
   for (const uint64_t at : {0x14, 0x34, 0x4C}) c.Poke(settings + at, c.Float(0, 60));
-  c.Call(c.Arg(1), settings);
+  c.Call(c.Arg(3), settings);
 }
 // As 0x140600A80 passes its own arguments on: (the think, its byte, its fourth, fifth and sixth).
 MADE_UP_AT(140600440, 140600A80) {
