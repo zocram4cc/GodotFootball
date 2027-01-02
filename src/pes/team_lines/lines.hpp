@@ -91,6 +91,7 @@ struct Moment {
   bool restart_running;   // INF, +0x11D4 is not 0
   bool restart_step_two;  // INF, it is 2
   bool short_goal_kick, short_free_kick;
+  bool long_goal_kick;      // the kind is 0; PES asks this and short (1) separately
   bool goal_kick_was_last;  // nobody has touched the ball since a goal kick
   FreeKick free_kick;                        // while one is taken
   std::optional<float> rearmost_outfielder;   // of the team without the ball, at a throw-in

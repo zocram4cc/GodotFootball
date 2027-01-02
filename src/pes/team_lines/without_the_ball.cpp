@@ -203,7 +203,7 @@ class WithoutTheBall {
     if (now_.restart != Restart::kFreeKick || now_.restart_step_two || now_.short_free_kick) return 0;
     return Fall(now_.spot, {kFreeKickFull_m, kFreeKickNone_m});
   }
-  bool AgainstLongGoalKick() const { return now_.restart == Restart::kGoalKick && !now_.short_goal_kick; }
+  bool AgainstLongGoalKick() const { return now_.restart == Restart::kGoalKick && now_.long_goal_kick; }
 
   float RearDrops() const {
     const float wide = Rise(now_.ball.from_middle, {kWideNone_m, kWideFull_m}) * kWideRearDrops;
