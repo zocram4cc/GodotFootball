@@ -447,7 +447,7 @@ void AfterTheEvent(PesState& s) {
       CallFromPesFrame<uint32_t>(s, pes_fn_140A62960, teams, side) == uint32_t(man))
     ability = 99.0f;
   const float other = float(uint8_t(CallFromPesFrame<uint64_t>(s, pes_fn_140A58550, info)));
-  answer(At<float>(team + kTeamChances + 4 * in_team) < place::ChanceAfterTheEvent(ability, other));
+  answer(!(At<float>(team + kTeamChances + 4 * in_team) >= place::ChanceAfterTheEvent(ability, other)));  // no number: yes, as PES
 }
 
 // (the slots, a man or 11 and up for nobody in particular, the slot, the sheets): al

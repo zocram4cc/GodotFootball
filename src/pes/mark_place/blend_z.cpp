@@ -108,8 +108,7 @@ bool FreeToStepAcross(Across& a) {
 // Metres across toward his man that he may go: 2, more for the man singled out, when he is told to, or when there is danger far from our line.
 float RoomAcross(Across& a, float upfield, float near_ball, float line, float ball_depth, bool danger, float& wide) {
   float room = n.across_least;
-  if ((uint32_t(a.k) < uint32_t(kTeamSize) && IsPlayer(a.man) ? At<uint32_t>(a.team + kTeamMarks + 4 * a.k) : kNoMan) ==
-      At<uint32_t>(a.team + kTeamSpecial))
+  if (At<uint32_t>(a.team + kTeamMarks + 4 * a.k) == At<uint32_t>(a.team + kTeamSpecial))  // place 0 for one who is no player, as PES
     room = n.across_special;
   float near_line = Fall(ball_depth, a.f * line + n.line_near, a.f * line + n.line_far);
   if (a.Told(kInstructionMarkTight, kNoMan)) {

@@ -11,7 +11,7 @@ namespace pes::feint_first_way {
 template <class Man>
 bool OnAComingBall(Man& he) {
   he.LookAtTheBallsWay();
-  if (!(kNumbers.low_ball <= he.BallHeight())) {
+  if (kNumbers.low_ball > he.BallHeight()) {  // a height that is no number skips this, as PES
     if (std::sqrt(he.SpeedZ() * he.SpeedZ() + he.SpeedX() * he.SpeedX()) * kNumbers.rising_share > he.SpeedY()) return false;
   }
   if (!he.WereTheLastTwoEventsHis()) return false;

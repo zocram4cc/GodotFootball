@@ -7,10 +7,10 @@ namespace {
 
 float Sign(float value) { return 0.0f > value ? -1.0f : 1.0f; }
 
-// 0 up to `from`, 1 from `to` on, linear between.
+// 0 up to `from`, 1 from `to` on, linear between; no number stays none, as in PES.
 float Share(float value, float from, float to, float span) {
-  if (!(from < value)) return 0.0f;
-  if (!(value < to)) return 1.0f;
+  if (from >= value) return 0.0f;
+  if (value >= to) return 1.0f;
   return (value - from) / span;
 }
 
@@ -31,12 +31,12 @@ float ReachSquared(Room& room, const RoomNumbers& numbers) {
   if (room.SideAnswersKind0() || !room.TeamByteB6E0()) {
     const float along = room.Forward() * room.Spot().x, end = room.PitchEnd();
     float by_depth = 0.0f;
-    if (!(0.0f < along)) by_depth = 1.0f;
-    else if (along < end) by_depth = (along - end) / (0.0f - end);
+    if (0.0f >= along) by_depth = 1.0f;
+    else if (!(along >= end)) by_depth = (along - end) / (0.0f - end);
     const float inner = room.PitchLine14() + numbers.wide_margin_m, outer = room.PitchLine1C() + numbers.wide_margin_m;
     const float wide = std::fabs(room.Spot().z);
     float by_width = 0.0f;
-    if (inner < wide) by_width = wide < outer ? (wide - inner) / (outer - inner) : 1.0f;
+    if (!(inner >= wide)) by_width = !(wide >= outer) ? (wide - inner) / (outer - inner) : 1.0f;
     depth = by_width > by_depth ? by_width : by_depth;
   }
   const float reach = depth * numbers.reach_depth_m + numbers.reach_m;

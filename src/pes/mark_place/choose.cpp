@@ -236,7 +236,7 @@ void LessRoomForTheLastMan(Marker& m, float line, float& room) {
   const uint32_t last = nth_deepest(kDeepest);
   if (!IsPlayer(last)) return;
   const Vec3 place = At<Vec3>(m.pes.Body(last) + kMotionPosition);
-  if (last != m.man || m.dir * line < m.dir * place.x) return;
+  if (last != m.man || !(m.dir * line >= m.dir * place.x)) return;  // PES leaves at a place that is no number
   const uint32_t next = nth_deepest(kSecondDeepest);
   if (!IsPlayer(next)) return;
   const float gap = std::fabs(line - At<Vec3>(m.pes.Body(next) + kMotionPosition).x);

@@ -19,12 +19,12 @@ bool PassWouldBeCutOut(Match& match) {
   const float heading = Wrapped(match.BearingOfAim(passer));
   match.StepAhead(passer, heading, kNumbers.cut_ahead_m);
   const float speed = match.Speed(passer);
-  if (!(match.PerTick(kNumbers.cut_least_speed_kmh) <= speed)) return false;
+  if (match.PerTick(kNumbers.cut_least_speed_kmh) > speed) return false;  // no number goes on, as PES
 
   const float slow = match.PerTickOf(kNumbers.cut_reach_from_kmh);
   const float fast = match.PerTickOf(kNumbers.cut_reach_to_kmh) * kNumbers.cut_reach_to_share;
   float share = 0.0f;
-  if (!(slow >= speed)) share = speed < fast ? (speed - slow) / (fast - slow) : 1.0f;
+  if (!(slow >= speed)) share = !(speed >= fast) ? (speed - slow) / (fast - slow) : 1.0f;
   const float reach = share * kNumbers.cut_reach_more_m + kNumbers.cut_reach_least_m;
 
   const uint8_t points = match.PathPoints(man);
@@ -41,7 +41,7 @@ bool PassWouldBeCutOut(Match& match) {
     float dx = him.x - to.x, dz = him.z - to.z;
     const float left2 = dz * dz + dx * dx;
     dx = back.x - to.x, dz = back.z - to.z;
-    if (!(dz * dz + dx * dx <= left2)) {  // he is on this leg: the meeting point must not be behind him
+    if (dz * dz + dx * dx > left2) {  // he is on this leg: the meeting point must not be behind him
       const float mx = meet.x - back.x, mz = meet.z - back.z, hx = him.x - back.x, hz = him.z - back.z;
       if (hz * hz + hx * hx > mz * mz + mx * mx) continue;
     }

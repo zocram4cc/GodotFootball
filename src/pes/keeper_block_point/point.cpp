@@ -13,7 +13,7 @@
 #define PES_FUNCTIONS(X)                                                                                                                  \
   X(140A48A30) X(140A48A10) X(140A489F0) X(14124DAD0) X(141E532D0) X(141E532E0) X(140A6CF70) X(140A90FD0) X(140A6C6D0) X(140A92D40)       \
   X(14043A0A0) X(140A627E0) X(140A48910) X(140A6E340) X(140A92C80) X(140A92950) X(140A8F7C0) X(140A90C20) X(140477130) X(140A6D400)       \
-  X(140481B00) X(140470EB0) X(140A57450) X(14046F230) X(140439EF0) X(1406B3C50) X(140581B70) X(1406B4580)
+  X(140481B00) X(140470EB0) X(140A57450) X(14046F230) X(140439EF0) X(1406B3C50) X(140581B70) X(1406B4580) X(140A3E190)
 #define DECLARE(va) void pes_fn_##va(PesState& s);
 PES_FUNCTIONS(DECLARE)
 #undef DECLARE
@@ -30,6 +30,7 @@ constexpr uint64_t kAskerMan = 0x04, kAskerTeams = 0x38, kAskerMotions = 0x40;
 constexpr uint64_t kCardHasFrame = 0x1329, kCardFrame = 0x132C;  // of his card (0x140A489F0), not of the asker: PES holds both in one register in turn
 constexpr uint64_t kTeamForward = 0x254;
 constexpr uint64_t kBallManOfAnalysis = 0x2483C, kListOfAnalysis = 0x24840, kListBytes = 0x58;  // of the analysis (OPEN)
+constexpr uint64_t kTeamsEvents = 0xE0;
 constexpr uint64_t kFieldHalfLength = 0x00, kFieldGoalHalfWidth = 0x08, kFieldBarHeight = 0x0C;
 constexpr uint64_t kMotionFacingAt = 0x554, kMotionVelocity = 0x574, kMotionFramesIn = 0x1A, kMotionContactFrame = 0x1C;
 constexpr uint64_t kGiftsBlock = 0x16, kGiftsHeight = 0x31;  // abilities of the man in the match
@@ -287,7 +288,7 @@ bool Find(PesState& s, int32_t& frames, uint64_t asker, Vec3& point, uint8_t& to
   const bool shot = IsPlayer(carrier) && At<int8_t>(a.Motion(carrier) + 1) == kShoots4;
   const float reach = jump > point.y && !shot ? n.reach_high : n.reach;
 
-  if (!off_line && from_ball > n.near_least && !(cone < run_off) && from_ball > reach && n.facing_most > facing_off) {
+  if (!off_line && from_ball > n.near_least && cone >= run_off && from_ball > reach && n.facing_most > facing_off) {
     to_the_ball = 1;
     point = me;
     float length = std::max(n.length_least, std::min(n.length_most, from_ball * skill));
@@ -310,6 +311,9 @@ bool Find(PesState& s, int32_t& frames, uint64_t asker, Vec3& point, uint8_t& to
         a.Aim(point, to_ball, length);
       }
     }
+    // PES asks who has the ball again, and for the last event when nobody does; it reads neither.
+    if (!IsPlayer(pes::CallFromPesFrame<uint32_t>(s, pes_fn_140A627E0, a.teams, 0)))
+      pes::CallFromPesFrame<uint64_t>(s, pes_fn_140A3E190, At<uint64_t>(a.teams + kTeamsEvents), 0);
   } else {
     point.y = from_ball / n.low_divisor;
     if (ball.y > n.ball_off_ground) point.y = ball.y;
@@ -319,11 +323,11 @@ bool Find(PesState& s, int32_t& frames, uint64_t asker, Vec3& point, uint8_t& to
     if (n.on_the_spot > off_spot) {
       point.x = me.x;
       point.z = me.z;
-      a.Move(point, Wrap360(to_ball), std::min(n.spot_most, from_ball * n.spot_share));
+      a.Move(point, Wrap360(to_ball), std::min(from_ball * n.spot_share, n.spot_most));  // in this order a NaN stays, as PES
     } else if (!(turn > n.turn_most) && !(off_spot > n.off_spot_most)) {
       point.x = me.x;
       point.z = me.z;
-      a.Aim(point, to_ball, std::min(n.spot_most, from_ball));
+      a.Aim(point, to_ball, std::min(from_ball, n.spot_most));
     }
     to_a_spot = 1;
   }

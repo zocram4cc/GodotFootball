@@ -14,7 +14,7 @@ bool ManOnTheBallTurnsBack(Match& match) {
   if (!match.IsBeyondOffsideLine(kNumbers.back_offside_m)) return false;
   const int age = match.RunAge();
   if (uint32_t(age) < uint32_t(int64_t(match.FpsAsFloat() * kNumbers.back_age_s + 0.5f))) return false;
-  const float away = match.Position(man).z <= match.Position(carrier).z ? 0.0f : 180.0f;
+  const float away = !(match.Position(man).z > match.Position(carrier).z) ? 0.0f : 180.0f;  // 0 also for no number, as PES
   const float course = match.Course(carrier);
   const float kick = match.KickBearing(carrier);
   const float body = match.Facing(carrier);

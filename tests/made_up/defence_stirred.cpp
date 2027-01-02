@@ -127,7 +127,6 @@ STIRRED(140A77000)
 STIRRED(14210E200)
 STIRRED(14211C610)
 STIRRED(14212C0F0)
-STIRRED(14212C2C0)
 STIRRED(14212CB30)
 STIRRED(142135EE0)
 STIRRED(142136330)
@@ -135,3 +134,16 @@ STIRRED(142136F00)
 STIRRED(142137180)
 STIRRED(142137460)
 STIRRED(142138FF0)
+
+// The feint's first way, half the time with the ball coming to him and low, or at a height that is no number.
+void pes_fn_140A57800(PesState& s);
+MADE_UP_AT(14212C2C0, 14212C2C0) {
+  Stir(c);
+  const uint64_t senses = At<uint64_t>(c.Arg(3) + 0x20);
+  const uint64_t ball = pes::CallFromPesFrame<uint64_t>(c.s, pes_fn_140A57800, At<uint64_t>(c.Main() + 0x40));
+  if (c.Chance(0.5)) {
+    c.Poke(senses + 0x6C, uint8_t(1));
+    c.Poke(ball + 4, c.Chance(0.5) ? __builtin_nanf("") : c.Float(0, 0.5f));
+  }
+  c.CallAsGiven();
+}

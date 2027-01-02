@@ -11,6 +11,8 @@ void pes_fn_140A3E880(PesState& s);
 void pes_fn_140A48910(PesState& s);
 void pes_fn_14063BD70(PesState& s);
 void pes_fn_140A489D0(PesState& s);
+void pes_fn_140A3AF90(PesState& s);
+void pes_fn_141B59E20(PesState& s);
 
 using pes::made_up::Case;
 using pes::At;
@@ -471,6 +473,125 @@ MADE_UP_AT(14060CB50, 14060CB50) {
   c.Poke(spot, At<float>(body + 0x55C) + c.Float(-1.0f, 1.0f)), c.Poke(spot + 4, 0.0f);
   c.Poke(spot + 8, At<float>(body + 0x564) + c.Float(-1.0f, 1.0f));
   c.Call(run, ctx, man, spot);
+}
+
+// (the teams, a man): the rules that turn by which of two stands further across, and the cut-out's tests of his speed, with no number among the places
+// and the velocities: PES's comparisons send it one way.
+void NoNumberCase(Case& c) {
+  for (int man = 0; man < 22; ++man) {
+    const uint64_t body = c.Motion(man);
+    if (!body) continue;
+    if (c.Chance(0.1)) c.Poke(body + 0x564, kNan);
+    if (c.Chance(0.1)) c.Poke(body + 0x574, kNan);
+  }
+  c.CallAsGiven();
+}
+MADE_UP_AT(140694D10, 140694D10) { NoNumberCase(c); }
+MADE_UP_AT(14068E300, 14068E300) { NoNumberCase(c); }
+MADE_UP_AT(14068DE30, 14068DE30) { NoNumberCase(c); }
+MADE_UP_AT(1405A1CC0, 1405A1CC0) { NoNumberCase(c); }
+MADE_UP_AT(140617CA0, 140617CA0) { NoNumberCase(c); }  // which post: the gap between the two best is no number
+
+// (match AI, passer, area): how good an area is to play into, with men who are nowhere along the pitch: they are in no area.
+MADE_UP_AT(14059A790, 14059A790) {
+  for (int man = 0; man < 22; ++man)
+    if (const uint64_t body = c.Motion(man); body && c.Chance(0.2)) c.Poke(body + 0x55C, kNan);
+  c.CallAsGiven();
+}
+
+// (out, the match's AI, man): the point on the line with his motion no number, and every lane asked of him.
+MADE_UP_AT(14059B180, 14059B180) {
+  const uint32_t man = uint32_t(c.Arg(3));
+  if (man > 21) return;
+  const uint64_t team = c.Team(int(man / 11));
+  if (!team) return;
+  c.Poke(team + 0xA2A0 + 4 * (man % 11), int32_t{30});
+  c.Poke(team + 0x290 + 0x40 * (man % 11), int32_t(c.Int(0, 5)));
+  c.Poke(team + 0x2A4 + 0x40 * (man % 11), c.One<float>({1.0f, -1.0f}));
+  NoNumberCase(c);
+}
+
+// (the teams, a man, a place, the mask): who runs for it, with the place or the ball no number across or along.
+MADE_UP_AT(1405AB380, 1405AB380) {
+  const uint64_t place = c.Arg(3), analysis = At<uint64_t>(c.Arg(1) + 0x18);
+  if (c.Chance(0.5)) c.Poke(place + 8, kNan);
+  if (c.Chance(0.3)) c.Poke(analysis + 0x2482C, kNan);
+  c.CallAsGiven();
+}
+
+// (state, command, record, input): the speed asked for is no number, so the point is not moved onto a man already there.
+MADE_UP_AT(1405BA100, 1405BA100) {
+  if (c.Chance(0.5)) c.Poke(c.Arg(4) + 0x24, kNan);
+  c.CallAsGiven();
+}
+
+// (the teams, a man): under the order to the line, with his place no number.
+MADE_UP_AT(14068F600, 14068F600) {
+  const uint32_t man = uint32_t(c.Arg(2));
+  if (man < 22 && c.Chance(0.5)) {
+    c.Poke(c.Team(man >= 11) + 0x28C + (man % 11) * 0x40, int32_t(10));
+    c.Poke(c.Motion(int(man)) + 0x55C, kNan);
+  }
+  c.CallAsGiven();
+}
+// (the teams, a man): the ball no number along the pitch, so the pass's length is none.
+MADE_UP_AT(140692580, 140692580) {
+  if (c.Chance(0.5)) c.Poke(At<uint64_t>(c.Arg(1) + 0x18) + 0x2482C, kNan);
+  c.CallAsGiven();
+}
+
+// (the teams, a man): of the kind asked for and with its word, his place and his distance to the ball no number.
+MADE_UP_AT(1405948D0, 1405948D0) {
+  const uint32_t man = uint32_t(c.Arg(2));
+  if (man < 22 && c.Chance(0.7)) {
+    const int side = man >= 11;
+    const uint64_t record = Where(c, pes_fn_140A489D0, c.Main(), side);
+    const uint64_t sheet = Where(c, pes_fn_141B59E20, Where(c, pes_fn_140A3AF90, record, man));
+    c.Poke(sheet + 0xE8, int32_t(0x3CC));
+    c.Poke(c.Team(side) + 0x8828 + 8 * (man % 11), int32_t(2));
+    c.Poke(c.Motion(int(man)) + 0x55C, kNan);
+    if (c.Chance(0.5)) c.Poke(c.Motion(int(man)) + 0x564, kNan);
+    const uint64_t analysis = At<uint64_t>(c.Arg(1) + 0x18);
+    const uint64_t at = At<uint8_t>(analysis + 0x247BE + man) + 11 * side;
+    if (c.Chance(0.5)) c.Poke(analysis + 0x24710 + 8 * at, kNan);
+  }
+  c.CallAsGiven();
+}
+
+// (the AI, his path, a man, the spot): places across and speeds that are no number.
+MADE_UP_AT(140593E30, 140593E30) {
+  for (int man = 0; man < 22; ++man) {
+    if (c.Chance(0.05)) c.Poke(c.Motion(man) + 0x564, kNan);
+    if (c.Chance(0.05)) c.Poke(c.Motion(man) + 0x574, kNan);
+  }
+  if (c.Chance(0.2)) c.Poke(At<uint64_t>(c.Arg(1) + 0x18) + 0x2482C + 8, kNan);
+  c.CallAsGiven();
+}
+
+// (the AI, a man, a spot, a mate): his or the mate's place no number.
+MADE_UP_AT(1405A2850, 1405A2850) {
+  const uint32_t man = uint32_t(c.Arg(2)), mate = uint32_t(c.Arg(4));
+  if (man < 22 && c.Chance(0.2)) c.Poke(c.Motion(int(man)) + 0x55C, kNan);
+  if (mate < 22 && c.Chance(0.2)) c.Poke(c.Motion(int(mate)) + 0x564, kNan);
+  c.CallAsGiven();
+}
+
+// (the AI, a man, a spot, watch the passer): the spot no number along or across, so how near a mate may be is none.
+MADE_UP_AT(1405A3080, 1405A3080) {
+  const uint64_t spot = c.Arg(3);
+  if (c.Chance(0.2)) c.Poke(spot, kNan);
+  if (c.Chance(0.2)) c.Poke(spot + 8, kNan);
+  c.CallAsGiven();
+}
+
+// (the teams, a man, his team's record or 0): the number his chance is held against is none: PES answers yes.
+MADE_UP_AT(140A54220, 140A54220) {
+  const uint32_t man = uint32_t(c.Arg(2));
+  if (man > 21) return;
+  const uint64_t team = c.Team(int(man / 11));
+  if (!team) return;
+  c.Poke(team + 0x224 + 4 * (man % 11), kNan);
+  c.CallAsGiven();
 }
 
 // (the teams, the man): he has no coach's word and the coach's zone is any: PES answers no whoever runs at his depth.

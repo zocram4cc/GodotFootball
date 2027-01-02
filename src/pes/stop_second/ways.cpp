@@ -12,7 +12,7 @@ bool TheyGoDifferentWays(Match& match) {
   const Vec3 him = match.Position(man);
   const Vec3 place = match.Place();
   const float to_place = TurnedBearing(match, him, place);
-  const float his_side = him.z <= place.z ? 0.0f : 180.0f;  // across the pitch, the way his place lies
+  const float his_side = !(him.z > place.z) ? 0.0f : 180.0f;  // across the pitch, the way his place lies
   if (Apart(his_side, to_place) > kNumbers.ways_most_off_side_deg) return false;
   if (!match.IsPast(match.Position(carrier).x, match.Position(man).x, match.ForwardByte(), kNumbers.ways_past_m)) return false;
   if (!match.IsBeyondOffsideLine(kNumbers.ways_offside_m)) return false;

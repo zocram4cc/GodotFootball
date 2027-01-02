@@ -35,7 +35,7 @@ bool IsHeThere(PesState& s, uint64_t teams, uint32_t man) {
   if (!IsInFrontOfGoal(At<int8_t>(team + pes::touch::kTeamForward), at.x, at.z, At<float>(field + kFieldBoxLine),
                        At<float>(field + kFieldGoalAreaHalfWidth)))
     return false;
-  return CallFromPesFrame<float>(s, pes_fn_1404C8E60, At<uint64_t>(teams + pes::touch::kTeamsAnalysis), man) <= n.ball_squared;
+  return !(CallFromPesFrame<float>(s, pes_fn_1404C8E60, At<uint64_t>(teams + pes::touch::kTeamsAnalysis), man) > n.ball_squared);
 }
 
 void Asked(PesState& s) {
