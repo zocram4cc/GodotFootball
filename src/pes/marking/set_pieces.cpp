@@ -118,12 +118,13 @@ void MarkAtSetPiece(PesState& s, Marking& marking, const Side& side, uint8_t cou
   int carrier_at = -1;
   for (uint8_t i = 0; i < count; ++i) {
     const int32_t number = marking.to_mark[i];
-    if (uint32_t(number) >= uint32_t(kTeamSize) || !(marking.set_piece_men >> number & 1)) continue;
+    if (!(marking.set_piece_men >> (number & 31) & 1)) continue;  // 255: bit 31, never set
     const uint32_t his = uint32_t(opponents() * kTeamSize + number);
     if (his == carrier) {
       carrier_at = i;
       continue;
     }
+    if (number >= int32_t(kTeamSize)) continue;  // signed, and only after the carrier, as PES
     int marker;
     if (const uint32_t before = marking.marker_before[number]; before != 255) {
       marker = int(before % kTeamSize);
