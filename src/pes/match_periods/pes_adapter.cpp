@@ -168,7 +168,7 @@ class LookForTheEnd {
     const StoppageRecord& next = At<StoppageRecord>(At<uint64_t>(judge_ + kJudgeNext));
     const uint32_t holder = Call<uint32_t>(s_, pes_fn_140A627E0, teams_, 0);
     const uint64_t team = Team(holder < kPlayers ? SideOf(holder) : LastTouched().side);
-    const float home = At<float>(analysis_ + kFirstAtBall[0]), away = At<float>(analysis_ + kFirstAtBall[1]), first = away <= home ? away : home;
+    const float home = At<float>(analysis_ + kFirstAtBall[0]), away = At<float>(analysis_ + kFirstAtBall[1]), first = !(away > home) ? away : home;
     const Spot& moves = At<Spot>(ball_ + kBallMoves);
     return {.frames_per_second = WholeFramesPerSecond(s_),
             .half_length = At<float>(field + kHalfLength),
