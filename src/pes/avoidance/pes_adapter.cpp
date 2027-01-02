@@ -135,7 +135,7 @@ class KeepingClear {
     const uint32_t carrier = Carrier();
     int ahead = 0;
     for (uint32_t mate = side_ * kTeamSize; mate < uint32_t(side_ + 1) * kTeamSize; ++mate)
-      ahead += mate != carrier && (At<Vec3>(Motion(mate) + kMotionPosition).x - ball) * way >= 0;
+      ahead += mate != carrier && !(0 > (At<Vec3>(Motion(mate) + kMotionPosition).x - ball) * way);  // PES: a NaN counts as ahead
     return ahead < kPes.mates_ahead;
   }
 
@@ -269,8 +269,9 @@ class KeepingClear {
     const uint64_t moves_at = Call<uint64_t>(s_, pes_fn_140A6C990, motion, AddressOf(moves), kSlowest_mPerS / TicksPerSecond());
     o.movement = At<Vec3>(moves_at);
     const float squared = o.movement.z * o.movement.z + o.movement.x * o.movement.x;
-    o.stands = squared < kPes.nothing || posture == kPostureStands || posture == kPosture_5;
-    if (squared < kPes.nothing) return;
+    const bool hardly_moves = !(squared >= kPes.nothing);  // PES: a movement that is no number too
+    o.stands = hardly_moves || posture == kPostureStands || posture == kPosture_5;
+    if (hardly_moves) return;
     o.speed = std::sqrt(squared);
     o.runs_on = TicksPerSecond() * kPes.moves_on_s * o.speed;
   }
