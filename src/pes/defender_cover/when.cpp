@@ -74,7 +74,7 @@ int Covering::LineToCover(const Cover& cover, int line_before) {
 
   const float ball = forward_ * BallToMeet().x;
   // The back line's cover comes from the midfield while the ball has not passed it.
-  if (line == kBackLine && !(ball < forward_ * ShapeFront() && ball < forward_ * ShapeMiddle())) line = kMidfield;
+  if (line == kBackLine && (ball >= forward_ * ShapeFront() || ball >= forward_ * ShapeMiddle())) line = kMidfield;
 
   if (line == kMidfield) {
     // The midfielder farthest along the list: with him upfield of the ball the back line has to do it.
