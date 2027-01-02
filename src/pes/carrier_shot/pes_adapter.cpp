@@ -256,7 +256,7 @@ class Thinking {
     if (IsHeader()) return kNoShot;
     const Pressed& pressed = PressureOnTheCarrier(view_);
     const float to_aim = Bearing(Position(), aim_);
-    const bool has_time = pressed.room >= 2 || HasTime(pressed, to_aim);
+    const bool has_time = uint32_t(pressed.room) >= 2 || HasTime(pressed, to_aim);  // unsigned, as PES
     const float keeper = KeeperFromAimSquared();
     if (goal_.IsClose()) {
       memory_.could_get_nearer = 1;
