@@ -158,7 +158,7 @@ void Renew(He& he, Watch& watch, const Numbers& n = kPes) {
   watch.wide_deep = 0;
   watch.wide_near_area = 0;
   if (who.direction * he.BallNow().x > 0) {
-    if (!(watch.target.x * who.direction <= he.BoxLine() - n.line_short_m) && !(std::abs(watch.target.z) <= he.AreaHalfWidth()))
+    if (watch.target.x * who.direction > he.BoxLine() - n.line_short_m && std::abs(watch.target.z) > he.AreaHalfWidth())
       watch.wide_deep = 1;
     const float along = watch.target.x * who.direction;
     if (he.BoxLine() > along && along > he.HalfLength() * n.area_near_share && std::abs(watch.target.z) > he.AreaHalfWidth() + n.wide_of_area_m)
