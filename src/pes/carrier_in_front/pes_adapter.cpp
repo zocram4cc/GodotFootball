@@ -65,8 +65,8 @@ class InFront : Man {
   bool IsGood(int nth, float turn) {
     const PassTo& pass = passes_.to_feet[nth];
     if (passes_.into_space[nth].difficulty > n_.difficulty) return false;
-    if (pass.distance >= n_.any_way && pass.from_his_facing >= turn) return false;
-    if (pass.distance <= n_.farther_than || pass.distance >= n_.nearer_than) return false;
+    if (!(pass.distance < n_.any_way) && pass.from_his_facing >= turn) return false;
+    if (!(pass.distance > n_.farther_than) || !(pass.distance < n_.nearer_than)) return false;
     if (pass.openness < n_.openness || (pass.openness == n_.openness && pass.distance >= n_.open_enough_within)) return false;
     const Goal seen = GoalSeenBy(Mate(nth), TicksIn(n_.ahead_s));
     return seen.IsInFront() && seen.distance < n_.goal_within && PressureOn(view_, nth).room != 0;
