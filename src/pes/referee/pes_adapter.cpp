@@ -238,10 +238,11 @@ bool MildEnough(PesState& s, const Judge& judge, bool already_waved_on) {
   if (!HasAChance(s, judge.Teams(), SideOf(foul.victim), asks == Asks::kClearChance, already_waved_on)) return false;
   if (severity == Severity::kYellow) {
     LateCard& card = At<LateCard>(judge.at + kJudgeLateCard);
+    // Field by field: PES leaves the bytes between them as they are.
+    card.waits = 1, card.fouler = foul.fouler, card.victim = foul.victim;
+    card.foulers_pad = foul.foulers_pad, card.victims_pad = foul.victims_pad, card.frame = foul.frame;
     const uint64_t kept = Call<uint64_t>(s, pes_fn_140A81B70, pes::KeptMoments(judge.at), foul.moment);
-    card = {.waits = 1, .fouler = foul.fouler, .victim = foul.victim, .foulers_pad = foul.foulers_pad, .victims_pad = foul.victims_pad,
-            .moment = kept ? Call<uint32_t>(s, pes_fn_140A81B30, pes::KeptMoments(judge.at), kept) : pes::KeepThisMoment(s, judge.at, pes_fn_140A81B30),
-            .frame = foul.frame};
+    card.moment = kept ? Call<uint32_t>(s, pes_fn_140A81B30, pes::KeptMoments(judge.at), kept) : pes::KeepThisMoment(s, judge.at, pes_fn_140A81B30);
     if (!kept) foul.moment = card.moment;
   }
   return true;
@@ -305,7 +306,7 @@ bool HeadsForGoal(PesState& s, int side) {
   const float towards = AttacksTowards(s, side);
   for (const auto& sample : At<pes::ball_flight::BallTrack>(Ball()).sample) {
     const auto& [x, y, z] = sample.position;
-    if (towards * x <= At<float>(field + kFieldHalfLength)) continue;
+    if (!(towards * x > At<float>(field + kFieldHalfLength))) continue;
     return std::abs(z) < At<float>(field + kFieldHalfGoal) && y < At<float>(field + kFieldGoalHeight);
   }
   return false;
@@ -384,18 +385,18 @@ struct Tick {
       return;
     }
     const auto attacked_by = [&](int side) {
-      return !(AttacksTowards(s, side) * At<float>(Ball() + kBallCrossedAt) <= At<float>(At<uint64_t>(Main() + kMainField) + kFieldHalfLength));
+      return AttacksTowards(s, side) * At<float>(Ball() + kBallCrossedAt) > At<float>(At<uint64_t>(Main() + kMainField) + kFieldHalfLength);
     };
     if (!advantage && !is_pending) return CallFromPesFrame(s, pes_fn_14050E110, judge.at, int(!attacked_by(0)));
-    const bool offside = !advantage && pending.Kind() == FoulKind::kOffside;  // asked now: the whistle clears the advantage
-    const Foul& foul = advantage ? waved_on : pending;
+    const bool was_waved_on = advantage != 0;  // kept: the whistle clears the advantage
+    const Foul& foul = was_waved_on ? waved_on : pending;
     const int side = !foul.Side();
     if (attacked_by(side)) {
       CallFromPesFrame(s, pes_fn_14050E110, judge.at, side);
       return Forget();
     }
     Whistle(foul);
-    if (offside) CallFromPesFrame(s, pes_fn_14050B2D0, judge.at);
+    if (!was_waved_on && pending.Kind() == FoulKind::kOffside) CallFromPesFrame(s, pes_fn_14050B2D0, judge.at);
   }
 
   void Out(void (*restart)(PesState&)) {
@@ -422,8 +423,9 @@ struct Tick {
     }
     if (advantage) return Advantage(ticks_per_second, just_waved_on);
     if (!is_pending) return;
+    const bool waits = Waits(s, judge, pending);  // PES asks at every tick, also while the whistle is held
     if (hold) --hold;
-    if (hold || Waits(s, judge, pending)) return;
+    if (hold || waits) return;
     Whistle(pending);
     if (!IsPlayer(At<int32_t>(judge.at + kJudgeUnknownA0))) At<uint8_t>(record + kRecordWhistled) = 1;
   }

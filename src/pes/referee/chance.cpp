@@ -22,14 +22,15 @@ constexpr int kDefendersWhenClear = 6, kSurplusWhenClear = 2;  // and one more e
 }  // namespace
 
 bool CountsAsAttacker(Point he, Point ball, float forward, bool is_on_the_ball) {
-  return forward * ball.x - (is_on_the_ball ? kManOnTheBallBehind_m : kAttackerBehind_m) <= he.x * forward && std::abs(he.z - ball.z) <= kAttackerBeside_m;
+  // PES asks each time for what leaves him out: a NaN stays in.
+  return !(forward * ball.x - (is_on_the_ball ? kManOnTheBallBehind_m : kAttackerBehind_m) > he.x * forward) && !(std::abs(he.z - ball.z) > kAttackerBeside_m);
 }
 
 bool CountsAsDefender(Point he, Point ball, float forward) {
   const float beside = std::abs(he.z - ball.z);
   if (forward * ball.x - kDefenderBehind_m > he.x * forward) return false;
   if (forward * ball.x > he.x * forward && beside > kDefenderBesideWhenBehind_m) return false;
-  return beside <= kDefenderBeside_m;
+  return !(beside > kDefenderBeside_m);
 }
 
 bool StandsInTheWay(float direction_of_the_defender, float direction_of_the_goal) {
