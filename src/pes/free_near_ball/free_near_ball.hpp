@@ -24,12 +24,12 @@ bool IsHeFreeNearTheBall(He& he, const Numbers& n, int run) {
   he.LookUpHim();
   const Vec3 me = he.Place(), there = he.TeamsPlace();
   const float across = me.z - there.z, along = me.x - there.x;
-  if (n.wide <= std::fabs(me.z)) {
+  if (!(n.wide > std::fabs(me.z))) {  // PES's sides for a number that is not one, here and below
     if (across * across + along * along > n.wing_reach_squared) return false;
     return IsHeClearThere(he, n);
   }
   if (std::fabs(across) > n.central_across) return false;
-  if (std::fabs(along) <= n.central_along) return IsHeClearThere(he, n);
+  if (!(std::fabs(along) > n.central_along)) return IsHeClearThere(he, n);
   return he.PlaceIsFartherUp(me.x, there.x) && IsHeClearThere(he, n);
 }
 
