@@ -11,9 +11,12 @@ Called by [carrier_restart_kick](../carrier_restart_kick/README.md) when the tak
 | corner (`corner.hpp`) | `0x142135EE0` | short 50 in 100 (side that builds up short) or 10, by the tick of the corner; else crosses after 3.5 s |
 | free kick (`free_kick.hpp`) | `0x142136330` | after 3 s: shoots within range (farther with skill 8), else crosses from out wide, else passes short or long |
 
+A free kick for which none of that finds a man waits: nothing more until 4 s have gone (2 s if he is called on); then he plays the first mate he can reach,
+for the next 2 s only one the analysis rates as open; after that, or at once if called on, he gives it to the second man of a two-man free kick or hits it away.
+
 PES oddities kept: a goal kick with no mate on the pitch still goes on to look; a kick-off pass with nobody to take it has no receiver written.
 
-The choosers they ask (who the pass goes to) are still translated.
+Of the choosers they ask (who the pass goes to), `0x142134FE0` and `0x142135430` are still PES's.
 
 ## Proof
 

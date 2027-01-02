@@ -33,7 +33,7 @@ While the advantage lasts the same is asked every tick, with one defender more a
 still decides, a man who stands offside does not count.
 
 The whole tick of the judge (`0x14050B490`) is here: an advantage lasts 4 seconds, twice as fast while the fouled side has the ball, a second less for
-each pass; it is called back when the other side has the ball or wins the race to it; the whistle waits for a shot; a goal beats the foul.
+each pass; it is called back when the other side has the ball or wins the race to it; after a direct foul or a tight offside the whistle also waits while something may still come of the attack (the last event still settling, then the ball heading for goal, a shot, or the man on the ball about to shoot); a goal beats the foul.
 
 Proof: `pes_match_check` runs PES's function and ours one after the other ([developing](../../../docs/developing.md)): 0 of 3,024 calls differ in play,
 with an advantage waved on. A development harness (not in the repository) put random situations into a running match's memory: 0 of 67,500 differ,
