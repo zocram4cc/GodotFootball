@@ -75,7 +75,7 @@ class Space : Man {
     if (Call<float>(s_, pes_fn_1404C8EA0, analysis_, he_.player, mate) < n.beside_squared && RunsApart(Me(), mate) < n.same_way) return false;
     const float along = std::abs(senses_.ball.x - his.x), across = std::abs(senses_.ball.z - his.z);
     if (along > n.along || across + along > n.along_and_across || pass.difficulty > n.difficulty) return false;
-    if (distance >= n.far || pass.openness < n.wide_open) {
+    if (!(distance < n.far) || pass.openness < n.wide_open) {
       const float turn = senses_.has_the_ball && distance < n.far ? n.turn_with_the_ball : n.turn;
       const float bearing = Call<float>(s_, pes_fn_140439EF0, AddressOf(mine), AddressOf(pass.to));
       if (std::abs(Signed(Wrapped(bearing) - senses_.facing)) >= turn) return false;
@@ -116,7 +116,7 @@ class Space : Man {
   // Close to the goal, or behind the line of the defence.
   bool IsWhereItHurts(uint32_t mate) {
     const Vec3 goal = {int8_t(Way()) == 1 ? FieldAt(kFieldHalfLength) : -FieldAt(kFieldHalfLength), 0, 0};
-    return SquaredTo(passes_.into_space[mate % kTeamSize].to, goal) <= n_.close_to_goal * n_.close_to_goal || IsBehindTheDefence(mate);
+    return !(SquaredTo(passes_.into_space[mate % kTeamSize].to, goal) > n_.close_to_goal * n_.close_to_goal) || IsBehindTheDefence(mate);
   }
 
   bool IsWorthIt(uint32_t mate) {
@@ -144,7 +144,7 @@ class Space : Man {
     if (turned < n.runs_at_goal && (kmh > n.runs || (place_is_near && kmh > n.runs_near))) return true;
     if (IsFree(mate, then, Call<float>(s_, pes_fn_140439F90, analysis_, Way(), mate), to_goal, n.lane_angle, n.lane_width, ahead)) return true;
     // Farther from the middle than the ball, wide of the goal area and not in the box yet.
-    return !At<uint8_t>(view_ + kViewUnknown_31C0) && std::abs(senses_.ball.z) <= std::abs(to.z) && !(kmh > 0 && turned > n.runs_across) &&
+    return !At<uint8_t>(view_ + kViewUnknown_31C0) && !(std::abs(senses_.ball.z) > std::abs(to.z)) && !(kmh > 0 && turned > n.runs_across) &&
            he_.forward * to.x < FieldAt(kFieldBoxLine) && std::abs(to.z) > FieldAt(kFieldGoalAreaHalfWidth) &&
            IsFree(mate, then, attack_, n.lane, n.lane_angle, n.lane_width, ahead);
   }
@@ -163,7 +163,8 @@ class Space : Man {
     if (goal_.depth > 1 && !(he_.forward * senses_.ball.x > FieldAt(kFieldBoxLine) - n.from_box_line)) return false;
     if (At<uint8_t>(view_ + kViewUnknown_31C0)) return true;
     const Goal seen = GoalSeenBy(mate, TicksIn(n.ahead_s));
-    return seen.sector > goal_.sector || (seen.sector == goal_.sector && seen.distance - goal_.distance > 0);
+    const float farther = seen.distance - goal_.distance;  // the angle counts only if this is a NaN
+    return seen.sector > goal_.sector || (seen.sector == goal_.sector && (farther > 0 || (!(6 > farther) && seen.angle > goal_.angle)));
   }
 
   bool NobodyWhereItStarts(const PassTo& pass) {
@@ -202,7 +203,7 @@ class Space : Man {
       return true;
     const float mate_across = std::abs(senses_.ball.z - his.z), across = std::abs(senses_.ball.z - at.z);
     const auto facing = [&](uint32_t player) { return At<float>(Motion(player) + kMotionFacing); };
-    if (across <= mate_across + n.outside && std::abs(Signed(facing(opponent) - facing(mate))) < n.turned && RunsApart(mate, opponent) < n.runs_apart) return true;
+    if (!(across > mate_across + n.outside) && std::abs(Signed(facing(opponent) - facing(mate))) < n.turned && RunsApart(mate, opponent) < n.runs_apart) return true;
     // His nearest man is this mate: he must not be ahead of him.
     constexpr uint64_t kDistances = 0x22E4C, kOfAMan = 200, kOfASide = 0x58;  // for every man all others, nearest first
     if (At<uint32_t>(analysis_ + kDistances + kOfAMan * opponent + kOfASide * uint64_t(he_.side)) != mate) return false;
