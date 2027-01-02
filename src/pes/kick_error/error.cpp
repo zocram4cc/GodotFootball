@@ -120,7 +120,8 @@ Failure FailureOf(const Kick& kick, Dice& dice) {
   Failure failure;
   if (kick.users_errors_are_off) return failure;
   const float hampered = Clamped(Hampered(kick), 0, 1), placing = PlacingOf(kick);
-  failure.control = std::min(placing, 1 - hampered * n.sure);
+  const float sure = 1 - hampered * n.sure;
+  failure.control = placing < sure ? placing : sure;
 
   const float too_fast = TooFast(kick, hampered, placing), twisted = Twisted(kick), backwards = Backwards(kick);
   Miskick miskick = Miskick::kNone;
