@@ -2,12 +2,15 @@
 
 #include <cstdint>
 #include <functional>
+#include <memory>
 #include <optional>
+#include <shared_mutex>
 #include <string>
 #include <unordered_map>
 #include <vector>
 
 #include "pes/cpk.hpp"
+#include "pes/stadium_pack.hpp"
 
 namespace pes {
 
@@ -34,6 +37,10 @@ class PesVfs {
   std::optional<FileView> View(const std::string& path, std::string* error) const;  // CpkArchive::View
   // Original-case paths of every file whose folded path starts with the folded prefix.
   std::vector<std::string> List(const std::string& prefix) const;
+  // A stadium pack in front of the install's files of its slot, in place of the one laid before; null: none. What the pack lacks is still the
+  // install's, but for what PES adds to its own scene by time of day and weather, when the pack has a scene of its own. Threads may be reading.
+  bool LayStadium(const StadiumPack* pack, std::string* error);
+  int OldStadium() const { return old_stadium_; }  // the laid one's number in its own game, if it is of PES 2015 to 2017; else 0
   const std::string& MountReport() const { return report_; }
   const std::string& Root() const { return root_; }
   // The gameplay mod GameplayLoader.lua has selected for this mount ("No Mod" = none).
@@ -42,10 +49,10 @@ class PesVfs {
   static std::string Fold(const std::string& path);
 
  private:
-  static constexpr int32_t LOOSE = -1;
+  static constexpr int32_t LOOSE = -1, PACK_FILE = -2;
   struct Source {
-    int32_t archive;  // index into archives_, or LOOSE
-    uint32_t entry;   // entry index in that archive, or index into loose_
+    int32_t archive;  // index into archives_, or LOOSE, or PACK_FILE
+    uint32_t entry;   // entry index in that archive, or index into loose_ or pack_files_
   };
   void Add(const std::string& path, Source source);
   void MountCpk(const std::string& file, const std::string& label);
@@ -62,6 +69,7 @@ class PesVfs {
   bool MountGameplayLoader(const std::string& source, const std::string& label, const VfsOptions& options, std::string* error);
   void MountNetblock(const std::string& source, const std::string& label);
   const std::string& OriginalPath(const Source& s) const;
+  std::optional<std::vector<uint8_t>> ReadNow(const std::string& path, std::string* error) const;  // under laying_
 
   std::string root_, report_, gameplayMod_ = "No Mod";
   std::vector<CpkArchive> archives_;
@@ -69,6 +77,11 @@ class PesVfs {
   std::vector<std::string> looseRoots_;
   std::vector<uint32_t> looseRootOf_;
   std::unordered_map<std::string, Source> index_;
+  std::vector<StadiumPackFile> pack_files_;  // of the laid stadium's folder
+  std::vector<std::pair<std::string, std::optional<Source>>> covered_;  // what the laid stadium stands in front of, newest last
+  std::unique_ptr<std::shared_mutex> laying_ = std::make_unique<std::shared_mutex>();
+  int old_stadium_ = 0;
+  size_t archives_below_ = 0;  // how many there are without the laid stadium's
 };
 
 }  // namespace pes

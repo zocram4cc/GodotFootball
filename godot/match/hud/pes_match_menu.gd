@@ -101,13 +101,15 @@ var _beside := ColorRect.new()    # black beside the stage, in a window of anoth
 
 ## program: what `pes_match STATE IMAGE --menu` prints.
 var _file: PesSystemFile
+var _library: PesLibrary
 
-func setup(library: PesLibrary, program: String, file: PesSystemFile, kept: Dictionary) -> Error:
+func setup(library: PesLibrary, program: String, file: PesSystemFile, kept: Dictionary, packs: Array = []) -> Error:
 	_file = file
+	_library = library
 	var err := _open_films(library)
 	if err != OK:
 		return err
-	_choice.setup(_lists, program, kept)
+	_choice.setup(_lists, program, kept, packs)
 	if _choice.leagues.is_empty():
 		return ERR_DOES_NOT_EXIST
 	err = _menu.add_film("background", FOLDER % "system/systemBgAnime", "systemBgAnime")
@@ -517,6 +519,11 @@ func _fill_stadium() -> void:
 	var stadium: int = _choice.stadium()
 	_menu.set_texture("stadium", "loaderTex", null)
 	_menu.set_picture("stadium", "loaderTex", STADIUM_HOME if row["options"][row["at"]].has("home") else STADIUM_RANDOM if stadium == Choice.NO_STADIUM else STADIUM_PICTURE % stadium)
+	var pack: Dictionary = row["options"][row["at"]].get("pack", {})
+	if not pack.is_empty():
+		var picture := _library.stadium_pack_picture(pack)
+		if picture:
+			_menu.set_texture("stadium", "loaderTex", picture)
 	var at: int = _choice.weather_picture()
 	for i in WEATHERS.size():
 		var state := "_over" if i == at else "" if _choice.may_be(i) else "_inactive"

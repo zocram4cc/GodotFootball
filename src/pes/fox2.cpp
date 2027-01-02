@@ -3,10 +3,13 @@
 // stadium/pitch/goal/cornerflag/light .fox2 files, not the FoxKit summary).
 #include "pes/fox2.hpp"
 
+#include <algorithm>
+#include <cstdlib>
 #include <cstring>
 #include <unordered_map>
 
 #include "pes/strcode.hpp"
+#include "pes/xml_tags.hpp"
 
 namespace pes {
 namespace {
@@ -90,6 +93,70 @@ std::string HashName(uint64_t hash) {
   return s;
 }
 
+constexpr std::string_view kTypeNames[] = {"int8",   "uint8", "int16",  "uint16", "int32",     "uint32",  "int64",   "uint64",  "float", "double",  "bool",         "String",
+                                           "Path",   "EntityPtr", "Vector3", "Vector4", "Quat", "Matrix3", "Matrix4", "Color", "FilePtr", "EntityHandle", "EntityLink"};
+constexpr std::string_view kContainerNames[] = {"StaticArray", "DynamicArray", "StringMap", "List"};
+
+std::string PlainText(std::string_view text) {
+  constexpr std::pair<std::string_view, char> kMarks[] = {{"&lt;", '<'}, {"&gt;", '>'}, {"&quot;", '"'}, {"&apos;", '\''}, {"&amp;", '&'}};
+  std::string out;
+  for (size_t at = 0; at < text.size();) {
+    const auto mark = std::find_if(std::begin(kMarks), std::end(kMarks), [&](const auto& m) { return text.substr(at).starts_with(m.first); });
+    out.push_back(mark == std::end(kMarks) ? text[at] : mark->second);
+    at += mark == std::end(kMarks) ? 1 : mark->first.size();
+  }
+  return out;
+}
+
+Fox2Value ValueOfXml(uint8_t type, std::string_view tag, const std::string& text) {
+  const auto part = [&](const char* name) { return std::strtof(XmlAttribute(tag, name).c_str(), nullptr); };
+  Fox2Value v;
+  switch (type) {
+    case FOX2_BOOL: v.b = text == "true" || text == "1", v.u = v.b; break;
+    case FOX2_STRING:
+    case FOX2_PATH:
+    case FOX2_FILE_PTR: v.s = text; break;
+    case FOX2_ENTITY_PTR:
+    case FOX2_ENTITY_HANDLE:
+    case FOX2_ENTITY_LINK: v.u = std::strtoull(text.c_str(), nullptr, 0); break;
+    case FOX2_WIDE_VEC3: v.v3 = {part("x"), part("y"), part("z")}; break;
+    case FOX2_VEC4: v.v4 = {part("x"), part("y"), part("z"), part("w")}; break;
+    case FOX2_QUAT: v.q = {part("x"), part("y"), part("z"), part("w")}; break;
+    case FOX2_COLOR: v.v4 = {part("r"), part("g"), part("b"), part("a")}; break;
+    case 8:
+    case 9: v.d = std::strtod(text.c_str(), nullptr); break;
+    default:
+      v.i = std::strtoll(text.c_str(), nullptr, 0);
+      v.u = text.starts_with('-') ? uint64_t(v.i) : std::strtoull(text.c_str(), nullptr, 0);
+      v.d = double(v.i);
+  }
+  return v;
+}
+
+// What FoxTool writes of a .fox2 (the stadium packs hold them so): the same entities as text.
+std::optional<Fox2File> ParseFox2Xml(std::string_view xml, std::string* error) {
+  Fox2File file;
+  Fox2Property* property = nullptr;
+  XmlTags(xml, [&](std::string_view tag, size_t past) {
+    if (tag.starts_with("entity ")) {
+      file.entities.push_back({std::strtoull(XmlAttribute(tag, "addr").c_str(), nullptr, 0), XmlAttribute(tag, "class"), {}});
+      property = nullptr;
+    } else if (tag.starts_with("property ") && !file.entities.empty()) {
+      const auto place = [](auto& names, const std::string& name) { return uint8_t(std::find(std::begin(names), std::end(names), name) - std::begin(names)); };
+      auto& props = file.entities.back().props;
+      props.push_back({PlainText(XmlAttribute(tag, "name")), place(kTypeNames, XmlAttribute(tag, "type")), place(kContainerNames, XmlAttribute(tag, "container")), {}, {}});
+      property = &props.back();
+    } else if (property && (tag == "value" || tag.starts_with("value ") || tag == "value/")) {
+      const bool is_empty = tag.ends_with('/');
+      property->values.push_back(ValueOfXml(property->type, tag, is_empty ? std::string() : PlainText(xml.substr(past, xml.find('<', past) - past))));
+      if (property->container == FOX2_STRING_MAP) property->keys.push_back(PlainText(XmlAttribute(tag, "key")));
+    }
+  });
+  if (!file.entities.empty()) return file;
+  *error = "a fox2 as text without entities";
+  return std::nullopt;
+}
+
 }  // namespace
 
 const Fox2Property* Fox2Entity::Find(std::string_view name) const {
@@ -105,6 +172,8 @@ const Fox2Entity* Fox2File::ByAddress(uint64_t address) const {
 }
 
 std::optional<Fox2File> ParseFox2(std::span<const uint8_t> blob, std::string* error) {
+  const std::string_view text(reinterpret_cast<const char*>(blob.data()), blob.size());
+  if (text.starts_with("<?xml") || text.starts_with("\xEF\xBB\xBF<?xml")) return ParseFox2Xml(text, error);
   auto fail = [&](const char* reason) -> std::optional<Fox2File> {
     *error = reason;
     return std::nullopt;

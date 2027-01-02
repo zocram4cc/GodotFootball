@@ -141,6 +141,7 @@ std::optional<std::vector<AudienceRow>> ParseAudienceArea(std::span<const uint8_
   int block = 0;
   for (int slot = 0; slot < kAudienceSides * kAudienceTiers && r.ok; ++slot) {
     const uint32_t at = r.At<uint32_t>(kSlotsOffset + 4 * slot);
+    if (at == 0) continue;  // nobody sits here
     const int subBlocks = r.At<uint16_t>(at + 2);
     for (int i = 0; i < subBlocks && r.ok; ++i, ++block) {
       const uint32_t sub = r.At<uint32_t>(at + 4 + 4 * i);

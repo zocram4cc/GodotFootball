@@ -71,6 +71,44 @@ uint8_t Channel(uint32_t pixel, uint32_t mask) {
   return uint8_t((uint64_t((pixel & mask) >> shift) * 255 + top / 2) / top);
 }
 
+constexpr int kAlphaBytes = 8, kSteps = 8;  // of a DXT5 block: its alpha half, the values an alpha index chooses from
+
+// A DXT5 picture that keeps its red where alpha belongs ("RXGB"), as 8-bit BGRA without alpha.
+std::vector<uint8_t> DecodeRxgb(const uint8_t* blocks, size_t width, size_t height) {
+  std::vector<uint8_t> out(width * height * 4);
+  for (size_t top = 0; top < height; top += BLOCK)
+    for (size_t left = 0; left < width; left += BLOCK, blocks += BC3.blockBytes) {
+      uint64_t alpha;
+      uint16_t ends[2];
+      uint32_t colours;
+      std::memcpy(&alpha, blocks, sizeof alpha);
+      std::memcpy(ends, blocks + kAlphaBytes, sizeof ends);
+      std::memcpy(&colours, blocks + kAlphaBytes + sizeof ends, sizeof colours);
+      const int a = blocks[0], b = blocks[1];
+      const int between = a > b ? kSteps - 1 : kSteps - 3;  // the shorter scale leaves room for 0 and 255
+      uint8_t red[kSteps] = {uint8_t(a), uint8_t(b)};
+      for (int i = 2; i < kSteps; ++i) red[i] = i <= between ? uint8_t(((between + 1 - i) * a + (i - 1) * b) / between) : i == kSteps - 1 ? 255 : 0;
+      uint8_t green[BLOCK], blue[BLOCK];
+      for (int i = 0; i < 2; ++i) {
+        const int g = ends[i] >> 5 & 0x3F, bl = ends[i] & 0x1F;
+        green[i] = uint8_t(g << 2 | g >> 4), blue[i] = uint8_t(bl << 3 | bl >> 2);
+      }
+      for (int i = 2; i < BLOCK; ++i) {
+        green[i] = uint8_t(((4 - i) * green[0] + (i - 1) * green[1]) / 3);
+        blue[i] = uint8_t(((4 - i) * blue[0] + (i - 1) * blue[1]) / 3);
+      }
+      for (size_t y = 0; y < BLOCK; ++y)
+        for (size_t x = 0; x < BLOCK; ++x) {
+          if (top + y >= height || left + x >= width) continue;
+          const size_t nth = y * BLOCK + x;
+          const uint32_t colour = colours >> (2 * nth) & 3;
+          uint8_t* p = &out[((top + y) * width + left + x) * 4];
+          p[0] = blue[colour], p[1] = green[colour], p[2] = red[alpha >> (16 + 3 * nth) & 7], p[3] = 255;
+        }
+    }
+  return out;
+}
+
 }  // namespace
 
 bool IsDds(std::span<const uint8_t> blob) { return blob.size() >= HEADER && std::memcmp(blob.data(), "DDS ", 4) == 0; }
@@ -97,7 +135,7 @@ std::optional<FtexImage> ParseDds(std::span<const uint8_t> blob, std::string* er
   size_t at = HEADER;
   const uint32_t kind = word(PF_FLAGS), bits = word(BIT_COUNT);
   std::optional<Format> format;
-  bool swapRb = false, noAlpha = false;
+  bool swapRb = false, noAlpha = false, is_rxgb = false;
   uint32_t mask[4] = {};  // red, green, blue, alpha of a plain layout, converted pixel by pixel
   if (kind & HAS_FOURCC && word(FOURCC) == FourCc("DX10")) {
     if (blob.size() < HEADER + DX10_HEADER) return fail("truncated DX10 header");
@@ -108,7 +146,8 @@ std::optional<FtexImage> ParseDds(std::span<const uint8_t> blob, std::string* er
     out.layers = int(std::max(layers, 1u));
     at += DX10_HEADER;
   } else if (kind & HAS_FOURCC) {
-    format = FromFourCc(word(FOURCC));
+    is_rxgb = word(FOURCC) == FourCc("RXGB");
+    format = is_rxgb ? BC3 : FromFourCc(word(FOURCC));
   } else if (kind & (HAS_RGB | LUMINANCE | ALPHA_ONLY) && (bits == 8 || bits == 16 || bits == 24 || bits == 32)) {
     for (int k = 0; k < 4; ++k) mask[k] = word(MASKS + 4 * k);
     if (kind & LUMINANCE) mask[1] = mask[2] = mask[0];
@@ -116,7 +155,7 @@ std::optional<FtexImage> ParseDds(std::span<const uint8_t> blob, std::string* er
     format = Format{PF_RGBA8, 0, int(bits / 8)};
   }
   if (!format) return fail("unhandled pixel format");
-  out.pixelFormat = format->ftex;
+  out.pixelFormat = is_rxgb ? PF_RGBA8 : format->ftex;
 
   const int fullChain = std::bit_width(std::max(width, height));
   out.mipCount = word(FLAGS) & HAS_MIP_COUNT ? std::clamp(int(std::min<uint32_t>(word(MIP_COUNT), 32)), 1, fullChain) : 1;
@@ -134,6 +173,10 @@ std::optional<FtexImage> ParseDds(std::span<const uint8_t> blob, std::string* er
       }
       const uint8_t* src = blob.data() + at;
       at += bytes;
+      if (is_rxgb) {
+        out.mips.push_back(DecodeRxgb(src, w, h));
+        continue;
+      }
       if (out.pixelFormat != PF_RGBA8) {
         out.mips.emplace_back(src, src + bytes);
         continue;

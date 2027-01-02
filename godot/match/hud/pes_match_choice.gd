@@ -63,12 +63,14 @@ var settings: Array[Dictionary] = []
 var surroundings: Array[Dictionary] = []
 var men_of := {}  # by team: captain, men
 var _lists: Object
+var _packs: Array = []
 var _rains := {}  # stadium: [may rain, may snow]
 
 ## lists: PesMatchLists. program: what `pes_match STATE IMAGE --menu` prints of the teams, the stadiums and the settings PES was left with.
-## kept: what system.conf says, which counts over PES's.
-func setup(lists: Object, program: String, kept: Dictionary = {}) -> void:
+## kept: what system.conf says, which counts over PES's. packs: PesLibrary.stadium_packs.
+func setup(lists: Object, program: String, kept: Dictionary = {}, packs: Array = []) -> void:
 	_lists = lists
+	_packs = packs
 	var had := {}
 	for line in program.split("\n", false):
 		var part := line.split("\t")
@@ -158,7 +160,7 @@ func order() -> String:
 	_settle_weather(chosen)
 	var words := PackedStringArray(["match", str(team[0]), str(team[1])])
 	for name: String in chosen:
-		words.append_array([name, str(chosen[name])])
+		words.append_array([name, str(chosen[name]).uri_encode()])  # a pack's name has spaces
 	return " ".join(words)
 
 ## The settings a game plan made before the match has to take too, as the match program's options: the men's conditions, and freehand.
@@ -281,6 +283,14 @@ func _add_surroundings(had: Dictionary) -> void:
 	var labels := _texts(STADIUM_LABELS, 5)
 	labels[WEATHER] = "%s/%s" % [_lists.text(TEXT_SEASON), _lists.text(TEXT_WEATHER)]
 	var stadiums: Array = _lists.stadiums().map(func(s: Dictionary) -> Dictionary: return {"text": s["name"], "set": {"stadium": s["number"]}})
+	if not _packs.is_empty():  # the name tells a pack from PES's stadium of the same number, which has none
+		had["stadium-pack"] = had.get("stadium-pack", "")
+		for option in stadiums:
+			option["set"]["stadium-pack"] = ""
+		for pack: Dictionary in _packs:
+			stadiums.append({"text": pack["name"], "set": {"stadium": pack["slot"], "stadium-pack": pack["name"]}, "pack": pack})
+			if had["stadium-pack"] == pack["name"]:
+				had["stadium"] = pack["slot"]
 	stadiums.append({"text": _lists.text(TEXT_RANDOM)})
 	for options: Array in [stadiums, _with_random(TIMES, 2, "night"), [], _with_random(GRASSES, 3, "grass"), _with_random(PITCHES, 3, "pitch")]:
 		surroundings.append(_row(labels[surroundings.size()], "", options, had))
@@ -302,7 +312,7 @@ func _offer_home_ground() -> void:
 		options.pop_back()
 	var own: int = teams[team[0]]["stadium"]
 	if _rains.has(own):
-		options.append({"text": _lists.text(TEXT_HOME_GROUND), "home": true, "set": {"stadium": own}})
+		options.append({"text": _lists.text(TEXT_HOME_GROUND), "home": true, "set": {"stadium": own} if _packs.is_empty() else {"stadium": own, "stadium-pack": ""}})
 	pick(row, row["at"] if row["at"] < options.size() else 0)
 
 # The seasons and weathers the chosen stadium has (0x140AB9160); a random stadium has them all but snow.

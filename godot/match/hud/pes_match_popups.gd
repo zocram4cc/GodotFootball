@@ -21,6 +21,7 @@ var _unknown := {}
 var _frame := -1
 # PES's "Toggle Display" (0x1420EBB47 turns a byte of its own for button 28, which the pads' short table lacks): the replay bar stands or not.
 var replay_bar_hidden := false
+var stadium_name := ""  # of a stadium pack that is played in; PES's card knows only the stadium it stands in for
 
 ## sources: pairs of the containers a movie and its place are looked for in, the first that has both.
 func setup(hud: PesHud, of: PesMatch, sources: Array) -> void:
@@ -80,4 +81,6 @@ func _show(movie: String, screen: Dictionary) -> void:
 			var text: String = field["text"]
 			if field["name"] == "text_save":  # the replay bar's "X Save Replay  <times>": nothing is saved here, so only the times stand
 				text = text.substr(text.find("  ") + 2)
+			elif field["name"] == "stadiumName" and not stadium_name.is_empty():
+				text = stadium_name
 			_hud.set_text(movie, field["name"], text, field["align"], field["scale"], field["font"], field["in"], field["colour"])

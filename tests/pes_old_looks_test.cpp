@@ -58,6 +58,24 @@ TEST(Dds, PlainPixelsComeOutBlueFirstWhateverTheFileOrder) {
   EXPECT_EQ(b->mips[0], (std::vector<uint8_t>{0, 0, 200, 255}));
 }
 
+TEST(Dds, TakesRedOutOfTheAlphaOfAnRxgbPicture) {
+  Dds dds(4, 4, 1);
+  dds.FourCc("RXGB");
+  // Red from 200 down to 60 in eight steps; green full and blue none, or the other way round. Pixel 0: first of both; 1: second of both; 2: the
+  // third red, a third of the way from the first colour; the rest as pixel 0.
+  dds.Data({200, 60, 0x88, 0, 0, 0, 0, 0, 0xE0, 0x07, 0x1F, 0x00, 0x24, 0, 0, 0});
+  std::string error;
+  const auto image = pes::ParseDds(dds.bytes, &error);
+  ASSERT_TRUE(image.has_value()) << error;
+  EXPECT_EQ(image->pixelFormat, pes::PF_RGBA8);
+  ASSERT_EQ(image->mips[0].size(), 64u);
+  const auto pixel = [&](size_t i) { return std::vector<int>(&image->mips[0][i * 4], &image->mips[0][i * 4] + 4); };
+  EXPECT_EQ(pixel(0), (std::vector<int>{0, 255, 200, 255}));
+  EXPECT_EQ(pixel(1), (std::vector<int>{255, 0, 60, 255}));
+  EXPECT_EQ(pixel(2), (std::vector<int>{85, 170, 180, 255}));
+  EXPECT_EQ(pixel(15), (std::vector<int>{0, 255, 200, 255}));
+}
+
 TEST(Dds, ReadsTheNewerHeaderForBc7) {
   Dds dds(4, 4, 1);
   dds.FourCc("DX10");

@@ -23,6 +23,8 @@
 
 #include "gdext/pes_mesh.hpp"
 #include "gdext/pes_texture.hpp"
+#include "pes/inflate.hpp"
+#include "pes/old_stadium.hpp"
 #include "pes/audience.hpp"
 #include "pes/fmdl.hpp"
 #include "pes/fpk.hpp"
@@ -271,13 +273,15 @@ Node3D* PesAudienceBuilder::build(const Ref<PesLibrary>& library, int stadium_id
   char path[128];
   std::snprintf(path, sizeof path, "Asset/model/bg/st%03d/audi/#Win/audiarea_st%03d.fpk", stadium_id, stadium_id);
 
-  const auto areaPack = vfs.Read(path, &err);
+  const int old = vfs.OldStadium();
+  const auto areaPack = vfs.Read(old ? pes::OldAudienceArea(old) : path, &err);
   const auto modelPack = vfs.Read(kModelPack, &err);
   if (!areaPack || !modelPack) return nullptr;
-  const auto areaFpk = pes::FpkArchive::Parse(*areaPack, &err);
+  const auto areaFpk = old ? std::optional<pes::FpkArchive>(std::in_place) : pes::FpkArchive::Parse(*areaPack, &err);
   const auto modelFpk = pes::FpkArchive::Parse(*modelPack, &err);
   if (!areaFpk || !modelFpk) return nullptr;
   std::optional<std::vector<pes::AudienceRow>> rows;
+  if (const auto area = old ? pes::UnwrapWesys(*areaPack, "audiarea", &err) : std::nullopt) rows = pes::ParseAudienceArea(*area, &err);
   for (const auto& e : areaFpk->entries)
     if (e.path.ends_with("audiarea.bin"))
       rows = pes::ParseAudienceArea(std::span(*areaPack).subspan(e.offset, e.size), &err);

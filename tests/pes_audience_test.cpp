@@ -49,6 +49,14 @@ Blob Area(int full) {
   return f;
 }
 
+TEST(PesAudience, AnEmptyStandHasNoRows) {
+  std::string err;
+  const std::vector<uint8_t> nobody(64);  // as the old games' stadiums without a crowd have it: every place in the table is 0
+  const auto rows = pes::ParseAudienceArea(nobody, &err);
+  ASSERT_TRUE(rows) << err;
+  EXPECT_TRUE(rows->empty());
+}
+
 TEST(PesAudience, RowsCarryTheSideOfTheirSlot) {
   std::string err;
   const auto rows = pes::ParseAudienceArea(Area(2).b, &err);

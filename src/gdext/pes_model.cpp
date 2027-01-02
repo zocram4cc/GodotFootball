@@ -29,6 +29,8 @@
 #include "pes/fpk.hpp"
 #include "pes/pack_rules.hpp"
 #include "pes/skl.hpp"
+#include "pes/old_model/old_model.hpp"
+#include "pes/old_stadium.hpp"
 #include "pes/stadium.hpp"
 #include "pes/stadium_light.hpp"
 
@@ -105,6 +107,11 @@ const char* SurfaceShader(std::string_view technique, bool two_sided) {
   return two_sided ? "res://shaders/pes_blin_two_sided.gdshader" : BLIN_SHADER;
 }
 
+// The materials of an old stadium that carry their light in pictures (pes_old_stand.gdshaderinc), by their .mtl's shader.
+constexpr const char *OLD_STAND_SHADER = "res://shaders/pes_old_stand.gdshader", *OLD_STAND_BLEND_SHADER = "res://shaders/pes_old_stand_blend.gdshader";
+bool IsOldGround(const pes::FmdlMaterial& fm) { return fm.shader.starts_with("Field") || fm.shader.starts_with("Turf"); }
+bool IsOldStand(const pes::FmdlMaterial& fm) { return fm.shader.starts_with("LightMap") || IsOldGround(fm); }
+
 const char* ShaderFor(const std::string& technique) {
   if (technique == PITCH_TECHNIQUE) return PITCH_SHADER;
   if (technique == BILL_TECHNIQUE) return "res://shaders/pes_bill.gdshader";
@@ -147,7 +154,7 @@ class StaticBuild {
   explicit StaticBuild(const pes::PesVfs& vfs) : vfs_(vfs), resolver_(vfs, NO_FACE) {}
 
   Ref<ShaderMaterial> Material(const pes::Fmdl& m, const pes::FmdlMaterial& fm) {
-    const char* shaderPath = ShaderFor(fm.technique);
+    const char* shaderPath = IsOldStand(fm) ? OLD_STAND_SHADER : ShaderFor(fm.technique);
     if (!shaderPath) {
       UtilityFunctions::push_warning("PES technique without a shader, drawn as Blin: ", ToGd(fm.technique));
       shaderPath = BLIN_SHADER;
@@ -160,7 +167,10 @@ class StaticBuild {
     mat->set_name(ToGd(fm.name));
     mat->set_shader(ResourceLoader::get_singleton()->load(shaderPath));  // cached by the loader
     for (const auto& [name, v] : fm.params) mat->set_shader_parameter(ToGd(name), Vector4(v.x, v.y, v.z, v.w));
-    SetMaterialPresets(vfs_, mat.ptr(), fm);
+    if (IsOldStand(fm)) {
+      mat->set_shader_parameter("is_ground", IsOldGround(fm));
+      mat->set_shader_parameter("is_floodlit", fm.shader.find("_Night") != std::string::npos);  // in the rain by day as well
+    } else SetMaterialPresets(vfs_, mat.ptr(), fm);
     mat->set_shader_parameter("micro_roughness", Contains(fm.technique, "MicroRoughness"));
     for (const auto& [role, ti] : fm.textures) {
       if (ti < 0 || ti >= int(m.textures.size())) continue;
@@ -259,7 +269,7 @@ class StaticBuild {
   }
 
   const Loaded* Texture(const pes::FmdlTexture& t) {
-    const std::string path = resolver_.Resolve(t);
+    const std::string as_written = t.directory + t.filename, path = as_written.starts_with(pes::kOldStadiumRoot) && vfs_.Exists(as_written) ? as_written : resolver_.Resolve(t);
     if (path.empty()) {
       UtilityFunctions::push_warning("PES texture not found: ", ToGd(t.directory + t.filename));
       return nullptr;
@@ -308,6 +318,13 @@ void LayPaintOnGrass(const std::vector<pes::FmdlMaterial>& of, const std::vector
 
 // What a mesh's own flags change in its material: it gets a copy.
 Ref<ShaderMaterial> ForMesh(const Ref<ShaderMaterial>& mat, const pes::FmdlMaterial& fm, const pes::FmdlMesh& mesh) {
+  if (IsOldStand(fm)) {
+    Ref<ShaderMaterial> own = CopyMaterial(mat);
+    own->set_shader_parameter("two_sided", bool(mesh.alphaFlags & pes::FmdlMesh::TWO_SIDED));
+    own->set_shader_parameter("alpha_tested", mesh.TestsAlpha());
+    if (mesh.alphaFlags & pes::FmdlMesh::BLENDED) own->set_shader(ResourceLoader::get_singleton()->load(OLD_STAND_BLEND_SHADER));
+    return own;
+  }
   if (fm.technique == PITCH_TECHNIQUE) {
     Ref<ShaderMaterial> own = CopyMaterial(mat);
     own->set_shader_parameter("alpha_tested", mesh.TestsAlpha());
@@ -491,6 +508,98 @@ void BindScreens(Node3D* model, const std::vector<pes::ScreenMaterial>& screens,
   }
 }
 
+// Where the sun reaches the grass of an old stadium: its own picture of that, for the shadows of its parts.
+struct OldSun {
+  Vector3 to_sun;            // zero: no sun, and no shadows
+  std::vector<Vector3> lit;  // places on the pitch it shines on
+};
+
+OldSun OldSunOf(const pes::PesVfs& vfs, int number, int weather, bool night) {
+  constexpr float kAcross_m = 210, kDeep_m = 150;  // what the picture covers (field_day_g3's vertex program)
+  constexpr float kLit = 0.5f;
+  OldSun out;
+  const pes::OldStadiumLight light = pes::LoadOldStadiumLight(vfs, number, weather, night);
+  if (light.sun_colour.x + light.sun_colour.y + light.sun_colour.z <= 0) return out;
+  out.to_sun = -Vector3(light.sun_travel.x, light.sun_travel.y, light.sun_travel.z).normalized();
+  std::string err;
+  const std::string path = pes::OldStadiumFolder(number) + "texture/" + pes::ConditionSuffix(night, weather) + "/st_shade.dds";
+  const Ref<Image> shade = vfs.Exists(path) ? LoadPesPixels(vfs, path, &err) : Ref<Image>();
+  if (shade.is_null()) return out;
+  for (float x = -48; x <= 48; x += 16)
+    for (float z = -30; z <= 30; z += 15)
+      if (shade->get_pixel(int((x / kAcross_m + 0.5f) * shade->get_width()), int((z / kDeep_m + 0.5f) * shade->get_height())).a > kLit) out.lit.push_back({x, 0, z});
+  return out;
+}
+
+// Whether a mesh stands between the sun and the grass the old game's sun shines on. In the old game such a one (the painted box round a stadium) throws
+// no shadow: its shadows are a picture.
+bool BlocksTheSun(const pes::FmdlMesh& mesh, const OldSun& sun) {
+  constexpr size_t kOfTen = 2;  // so much of the lit places; a beam's shadow is less
+  size_t blocked = 0;
+  for (const Vector3& from : sun.lit)
+    for (size_t i = 0; i + 2 < mesh.indices.size(); i += 3) {
+      const auto at = [&](size_t k) { const pes::Vec3& p = mesh.pos[mesh.indices[i + k]]; return Vector3(p.x, p.y, p.z); };
+      const Vector3 a = at(0), e1 = at(1) - a, e2 = at(2) - a, p = sun.to_sun.cross(e2), t = from - a, q = t.cross(e1);
+      const real_t det = e1.dot(p);
+      if (std::abs(det) < 1e-9) continue;
+      const real_t u = t.dot(p) / det, v = sun.to_sun.dot(q) / det;
+      if (u < 0 || v < 0 || u + v > 1 || e2.dot(q) / det <= 0) continue;
+      ++blocked;
+      break;
+    }
+  return blocked * 10 > sun.lit.size() * kOfTen;
+}
+
+// A part of an old stadium: its .model with the .mtl its stadium's list names, in the form MeshMembers gives a pack's.
+Node3D* MeshOldPart(StaticBuild& build, const pes::PesVfs& vfs, const pes::PlacedModel& part, const OldSun& sun) {
+  std::string err;
+  const auto model = vfs.Read(part.member, &err), mtl = vfs.Read(part.mtl, &err);
+  auto m = model && mtl ? pes::ParseOldModel(*model, *mtl, {}, &err) : std::nullopt;
+  if (!m) {
+    UtilityFunctions::push_warning("old stadium's part unreadable: ", ToGd(part.member), " (", ToGd(err), ")");
+    return nullptr;
+  }
+  const std::string folder = part.mtl.substr(0, part.mtl.find_last_of('/') + 1);
+  for (pes::FmdlTexture& t : m->textures) {
+    const std::string path = pes::OldPath(t.directory + t.filename, folder);
+    const size_t name = path.find_last_of('/') + 1;
+    t.directory = path.substr(0, name), t.filename = path.substr(name);
+  }
+  std::vector<Ref<ShaderMaterial>> materials;
+  for (pes::FmdlMaterial& fm : m->materials) {
+    const bool is_screen = std::ranges::find(part.screens, fm.name, &pes::ScreenMaterial::material) != part.screens.end();
+    if (is_screen) fm.technique = BILL_TECHNIQUE, fm.textures.clear();
+    materials.push_back(build.Material(*m, fm));
+    if (is_screen) materials.back()->set_shader_parameter("board", BoardOf("tv_"));
+  }
+  if (part.className == pes::kOldPitchClass) {  // the grass's height is 0, whatever the design's
+    constexpr float kLines_m = 0.02f;  // its lines may lie a little higher
+    float top = 0;
+    for (const pes::FmdlMesh& mesh : m->meshes)
+      for (const pes::Vec3& p : mesh.pos) top = std::max(top, p.y);
+    if (top > kLines_m)
+      for (pes::FmdlMesh& mesh : m->meshes)
+        for (pes::Vec3& p : mesh.pos) p.y -= top;
+  }
+  const bool is_sky = part.member.find("/bg/sky/") != std::string::npos;
+  Node3D* group = memnew(Node3D);
+  group->set_name(ToGd(part.member.substr(part.member.find_last_of('/') + 1)));
+  for (const pes::FmdlMesh& mesh : m->meshes) {
+    if (mesh.indices.empty() || mesh.materialIndex < 0 || mesh.materialIndex >= int(materials.size())) continue;
+    Ref<ArrayMesh> am;
+    am.instantiate();
+    am->add_surface_from_arrays(Mesh::PRIMITIVE_TRIANGLES, FmdlSurfaceArrays(mesh));
+    am->surface_set_material(0, ForMesh(materials[mesh.materialIndex], m->materials[mesh.materialIndex], mesh));
+    MeshInstance3D* mi = memnew(MeshInstance3D);
+    mi->set_mesh(am);
+    const bool is_painted = m->materials[mesh.materialIndex].technique == "fox3DFW_ConstantSRGB_NDR";  // a backdrop
+    const bool casts = mesh.CastsShadow() && !is_sky && !is_painted && sun.to_sun != Vector3() && !BlocksTheSun(mesh, sun);
+    mi->set_cast_shadows_setting(casts ? GeometryInstance3D::SHADOW_CASTING_SETTING_DOUBLE_SIDED : GeometryInstance3D::SHADOW_CASTING_SETTING_OFF);
+    group->add_child(mi);
+  }
+  return group;
+}
+
 // The film of a pack of hoardings on every mesh that shows one.
 void PlayFilm(const Ref<PesLibrary>& library, const pes::PlacedModel& model, int weather, bool night, Node3D* placed) {
   PesBoardFilm* film = nullptr;
@@ -603,7 +712,9 @@ Node3D* PesModelBuilder::build_stadium(const Ref<PesLibrary>& library, int stadi
   // through StaticBuild's cache.
   std::unordered_map<std::string, Node3D*> meshed;  // pack member path -> its meshes
   std::vector<Node3D*> packs;  // what those are children of: in no tree, so freed here
-  const auto precomputed = pes::LoadStadiumLight(library->vfs(), stadium_id);
+  const auto precomputed = library->vfs().OldStadium() ? std::nullopt : pes::LoadStadiumLight(library->vfs(), stadium_id);
+  StaticBuild old_build(library->vfs());
+  const OldSun old_sun = library->vfs().OldStadium() ? OldSunOf(library->vfs(), library->vfs().OldStadium(), weather, night) : OldSun();
   LightPlaces light;
   if (precomputed) {
     PackedByteArray normals;
@@ -624,7 +735,11 @@ Node3D* PesModelBuilder::build_stadium(const Ref<PesLibrary>& library, int stadi
     // RE item: docs/re/pes-re-fox2-stadium.md 4.2, pes-re-stadium-camera.md.
     if (m.className == "MobCharacterModel") continue;
     auto it = meshed.find(m.member);
-    if (it == meshed.end()) {
+    if (it == meshed.end() && !m.mtl.empty()) {
+      Node3D* part = MeshOldPart(old_build, library->vfs(), m, old_sun);
+      if (part) packs.push_back(part);
+      it = meshed.emplace(m.member, part).first;
+    } else if (it == meshed.end()) {
       auto pack = library->vfs().Read(m.fpk, &err);
       Node3D* group = nullptr;
       if (pack) {

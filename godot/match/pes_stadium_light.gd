@@ -11,11 +11,13 @@ var _wanted: PackedStringArray  # pes_match's options that say which light
 var _shown := false
 
 ## Takes the light already worked out, if there is one. The stadium need not stand in the tree yet, so a thread may do it.
-func read(stadium: Node3D, stadium_id: int, night: bool, season: int, weather: int) -> void:
+func read(stadium: Node3D, stadium_id: int, night: bool, season: int, weather: int, pack: Dictionary) -> void:
 	_stadium = stadium
 	# ponytail: a stadium pack that changes under the same number keeps its old light; delete the folder then
-	_path = FOLDER.path_join("st%03d_%s_%d_%s.light" % [stadium_id, "night" if night else "day", season, "wet" if weather != 0 else "fine"])
+	_path = FOLDER.path_join("st%03d%s_%s_%d_%s.light" % [stadium_id, "" if pack.is_empty() else "_" + String(pack["path"]).md5_text(), "night" if night else "day", season, "wet" if weather != 0 else "fine"])
 	_wanted = PackedStringArray(["--stadium", str(stadium_id), "--night", str(int(night)), "--weather", str(weather), "--season", str(season)])
+	if not pack.is_empty():
+		_wanted.append_array(["--stadium-pack", pack["path"]])
 	_shown = _show()
 
 ## In the tree: starts pes_match on a light that was missing, and shows it when it is done. `program` is pes_match's file and its first three

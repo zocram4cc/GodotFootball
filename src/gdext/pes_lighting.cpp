@@ -31,6 +31,8 @@
 #include <godot_cpp/classes/world_environment.hpp>
 #include <godot_cpp/variant/utility_functions.hpp>
 
+#include "gdext/pes_texture.hpp"
+#include "pes/old_stadium.hpp"
 #include "pes/lighting.hpp"
 #include "pes/sky_tables.hpp"
 #include "pes/rpd.hpp"
@@ -142,6 +144,44 @@ void PesLighting::prepare(const Ref<PesLibrary>& library, int stadium_id, int we
   if (const auto rig = pes::LoadLightRig(library->vfs(), stadium_id, weather != 0, &err)) SkyTable(stadium_id, weather != 0, rig->atmosphere);
 }
 
+double Luminance(const pes::Vec3& c) { return 0.2126 * c.x + 0.7152 * c.y + 0.0722 * c.z; }
+
+// What a floodlight gives the grass in the middle of the pitch.
+double OnTheSpot(const pes::RigLight& lamp) {
+  const Vector3 from = ToGd(lamp.transform.translation), way = -from.normalized();
+  const Vector3 looks = -Transform3D(SpotBasis(ToGd(lamp.transform.rotation)), from).basis.get_column(2).normalized();
+  const pes::LampCone cone = pes::FitCone(lamp);
+  const double d2 = from.length_squared(), edge = std::cos(Math::deg_to_rad(cone.halfAngle)), along = looks.dot(way);
+  if (d2 <= 0 || along <= edge) return 0;
+  const double falls = 1 / d2 - d2 / std::pow(lamp.outerRange, 4), share = 1 - std::pow((1 - along) / (1 - edge), cone.exponent);
+  return std::max(falls, 0.0) * share * std::max(-way.y, real_t(0)) * Luminance(pes::LampLight(lamp));
+}
+
+// An old stadium's light pictures are in units of their own. They are brought into this game's by the grass: the middle of the pitch is as bright by
+// the old stadium's light as by this game's (`here`). Returns how many times brighter this game's is.
+double SetOldLight(const pes::PesVfs& vfs, int number, int weather, bool night, const pes::OldStadiumLight& light, double here) {
+  constexpr float kFloodlights = 1.947f;  // field_night_g3's
+  constexpr float kPi = std::numbers::pi_v<float>;
+  const float down = std::max(0.0f, -light.sun_travel.y) / kPi;
+  const Vector3 sun = Vector3(light.sun_colour.x, light.sun_colour.y, light.sun_colour.z) * down;
+  const std::string folder = pes::OldStadiumFolder(number) + "texture/" + pes::ConditionSuffix(night, weather) + "/";
+  std::string err;
+  const bool floodlit = sun == Vector3() || (weather != pes::kWeatherFine && vfs.Exists(folder + "st_shade.dds"));
+  double there = floodlit ? kFloodlights : Luminance({sun.x, sun.y, sun.z});
+  const auto middle = [&](const char* name) {
+    const Ref<Image> image = vfs.Exists(folder + name) ? LoadPesPixels(vfs, folder + name, &err) : Ref<Image>();
+    return image.is_valid() ? image->get_pixel(image->get_width() / 2, image->get_height() / 2) : Color(0, 0, 0, 1);
+  };
+  const Color ambient = middle("st_ambient.dds");
+  if (floodlit) there *= std::pow(middle("st_shade.dds").a, 2);
+  there += Luminance({ambient.r * ambient.r, ambient.g * ambient.g, ambient.b * ambient.b});
+  RenderingServer* server = RenderingServer::get_singleton();
+  server->global_shader_parameter_set("pes_old_sun", sun);
+  const double times = there > 0 && here > 0 ? here / there : 1.0;
+  server->global_shader_parameter_set("pes_old_light", times);
+  return times;
+}
+
 // The probes' own baked cubemaps of this time span, for the surfaces that mirror sharply (pes_mirror.gdshaderinc): PES's
 // foremost probe first, the one over all (priority as the rest, a box of 1 m) last. Kept alive by `kept`.
 void SetMirrors(const pes::PesVfs& vfs, int stadium_id, bool rain, const pes::LightRig& rig, const std::string& span,
@@ -219,7 +259,11 @@ bool PesLighting::setup(const Ref<PesLibrary>& library, int stadium_id, int weat
 
   // The sun, off when the span disables it. Its basis −Z is the light direction.
   const pes::Vec3 toSun = pes::KeyLightToDirection(rig->atmosphere, useHour, useMinute);
-  const pes::Vec3 lightDir = {-toSun.x, -toSun.y, -toSun.z};
+  const int old = library->vfs().OldStadium();
+  const pes::OldStadiumLight old_light = old ? pes::LoadOldStadiumLight(library->vfs(), old, weather, time_zone != 0) : pes::OldStadiumLight();
+  const bool old_sun = old_light.sun_colour.x + old_light.sun_colour.y + old_light.sun_colour.z > 0;
+  // An old stadium's light pictures were made with its own sun: the shadows fall as they do there.
+  const pes::Vec3 lightDir = old_sun ? old_light.sun_travel : pes::Vec3{-toSun.x, -toSun.y, -toSun.z};
   const double fade = pes::SunHorizonFade(lightDir);
   const bool sunOn = rig->outdoors && rig->atmosphere.HasSunLight() && s.sunLightMode != pes::LightSettings::SUN_DISABLE && fade > 0;
   const std::optional<pes::AtshTable> atsh = pes::LoadAtsh(library->vfs(), stadium_id, rain, &err);
@@ -329,6 +373,18 @@ bool PesLighting::setup(const Ref<PesLibrary>& library, int stadium_id, int weat
     add_child(probe);
   }
 
+  double old_times = 1;
+  if (old) {
+    double here = sunOn ? Luminance(sunColour) * std::max(0.0f, -lightDir.y) : 0.0;
+    if (atsh) {
+      const auto sky = pes::SkyIrradiance(pes::AtshSkySh(*atsh, rain, useHour, useMinute), rig->atmosphere.daySkyAmbientScale);
+      const auto up = [&](const auto& m) { return float(m[2][2] + m[2][3] + m[3][2] + m[3][3]); };  // straight up: (0, 0, 1, 1)
+      here += Luminance({up(sky[0]), up(sky[1]), up(sky[2])});
+    }
+    for (const pes::RigLight& l : rig->lights)
+      if (l.enable && l.spot && GroupOn(l.groups, span, *rig)) here += OnTheSpot(l);
+    old_times = SetOldLight(library->vfs(), old, weather, time_zone != 0, old_light, here);
+  }
   SetMirrors(library->vfs(), stadium_id, rain, *rig, span.name, &mirrors_);
   // With PES's baked cubes, a scene's metal mirrors those (pes_scene_objects.gd puts it on this layer). Without, Godot's.
   if (!mirrors_.is_empty()) {
@@ -432,9 +488,17 @@ bool PesLighting::setup(const Ref<PesLibrary>& library, int stadium_id, int weat
   if (camera && camera->get_compositor().is_valid()) {
     Dictionary post;
     const double sky = atsh ? pes::SkyMeterLuminance(pes::AtshSkySh(*atsh, rain, useHour, useMinute), rig->atmosphere) : 0.0;
-    post["params"] = PostParams(s.gameExposure, rig->plugin, sky);
-    post["scene_params"] = PostParams(s.demoExposure, rig->plugin, sky);
-    post["initial_ev"] = s.gameExposure.initial;
+    // An old stadium's picture never leaves the exposures its file gives; they are for its light, which was brought into this game's.
+    const auto within = [&](pes::ExposureSettings e) {
+      if (!old || old_light.least_exposure <= 0 || old_light.most_exposure < old_light.least_exposure) return e;
+      e.min = std::log2(old_light.least_exposure / old_times) - e.compensation, e.max = std::log2(old_light.most_exposure / old_times) - e.compensation;
+      e.initial = std::clamp(e.initial, e.min, e.max);
+      return e;
+    };
+    const pes::ExposureSettings in_play = within(s.gameExposure);
+    post["params"] = PostParams(in_play, rig->plugin, sky);
+    post["scene_params"] = PostParams(within(s.demoExposure), rig->plugin, sky);
+    post["initial_ev"] = in_play.initial;
     Array effects = camera->get_compositor()->get("compositor_effects");
     for (int i = 0; i < effects.size(); ++i) {
       Object* effect = effects[i];

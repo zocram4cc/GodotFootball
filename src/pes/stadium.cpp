@@ -13,6 +13,7 @@
 
 #include "pes/fpk.hpp"
 #include "pes/fox2.hpp"
+#include "pes/old_stadium.hpp"
 
 namespace pes {
 namespace {
@@ -53,6 +54,10 @@ const FpkEntry* MemberFor(const FpkArchive& fpk, const Fox2Value& modelFile) {
   member.erase(0, member.find_first_not_of('/'));
   for (const auto& e : fpk.entries)
     if (e.path == member) return &e;
+  // A pack that was taken apart (stadium_pack.hpp) kept its files' names alone.
+  const std::string name = member.substr(member.find_last_of('/') + 1);
+  for (const auto& e : fpk.entries)
+    if (e.path == name) return &e;
   return nullptr;
 }
 
@@ -291,7 +296,12 @@ std::optional<std::vector<PlacedModel>> LoadStadiumScene(const PesVfs& vfs,
   std::vector<PlacedModel> models;
   // The scene is the stadium's own pack and is required.
   const std::string sceneFpkd = SceneFpkdPath(stadiumId);
-  if (!vfs.Exists(sceneFpkd)) {
+  const int old = vfs.OldStadium();  // stands on this stadium's pitch, in place of its scene, ring and screens
+  if (old) {
+    auto parts = LoadOldStadium(vfs, old, weather, night, error);
+    if (!parts) return std::nullopt;
+    models = std::move(*parts);
+  } else if (!vfs.Exists(sceneFpkd)) {
     *error = "scene fpkd not found: " + sceneFpkd;
     return std::nullopt;
   }
@@ -299,17 +309,17 @@ std::optional<std::vector<PlacedModel>> LoadStadiumScene(const PesVfs& vfs,
   // goal_post.fox2 places goal.fmdl twice (identity at -X, and a 180-degree
   // rotation about Y to mirror it for +X) plus its shadow; the nets are the
   // separate common goalnet_{l,r} packs.
-  if (!AddSource(vfs, sceneFpkd, &models, error)) return std::nullopt;
+  if (!old && !AddSource(vfs, sceneFpkd, &models, error)) return std::nullopt;
   // The rest are best-effort: a source PES did not ship for this stadium is
   // skipped, but a corrupt one is still an error.
-  if (!AddSource(vfs, bg + folder + "/#Win/" + folder + "_" + ConditionSuffix(night, weather) + ".fpkd", &models, error))
+  if (!old && !AddSource(vfs, bg + folder + "/#Win/" + folder + "_" + ConditionSuffix(night, weather) + ".fpkd", &models, error))
     return std::nullopt;  // what the time of day and the weather add: lit rooms and signs, glass
   // The ring of electronic advertising and the lights that come with it. ponytail: PES has other packs for some competitions (adkindcondition: _cl, _el,
   // _sc, _acl, _olc, _eu); every match here takes the one of a friendly.
-  if (!AddSource(vfs, bg + "common/ad/#Win/ad_" + folder + "_normal.fpkd", &models, error)) return std::nullopt;
-  if (!AddSource(vfs, bg + folder + "/tv/#Win/tv_" + folder + ".fpkd", &models, error)) return std::nullopt;  // the screens' pictures
-  if (!AddSource(vfs, bg + folder + "/pitch/#Win/pitch_" + folder + ".fpkd", &models,
-                 error))
+  if (!old && !AddSource(vfs, bg + "common/ad/#Win/ad_" + folder + "_normal.fpkd", &models, error)) return std::nullopt;
+  if (!old && !AddSource(vfs, bg + folder + "/tv/#Win/tv_" + folder + ".fpkd", &models, error)) return std::nullopt;  // the screens' pictures
+  const bool has_pitch = std::any_of(models.begin(), models.end(), [](const PlacedModel& m) { return m.className == kOldPitchClass; });
+  if (!has_pitch && !AddSource(vfs, bg + folder + "/pitch/#Win/pitch_" + folder + ".fpkd", &models, error))
     return std::nullopt;
   if (!AddSource(vfs, bg + "common/goal/#Win/goal_post.fpkd", &models, error))
     return std::nullopt;  // goal posts (+ shadow meshes)

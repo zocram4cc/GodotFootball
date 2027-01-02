@@ -62,6 +62,7 @@ constexpr SystemSetting kSettings[] = {
     Number("match", "assistant referee 2", "assistant-2", 1, 35, kDefault, {}, "random", 0),
 
     Number("stadium", "stadium", "stadium", 0, kBig, kDefault, "PES's number of the stadium"),
+    Path("stadium", "pack", "stadium-pack", "a stadium of your own by its name, from the stadium packs under 'paths'; it goes before the number"),
     Choice("stadium", "time", "night", kTimes, kDefault, {}),
     Choice("stadium", "weather", "weather", kWeathers, kDefault, {}),
     Choice("stadium", "season", "season", kSeasons, kDefault, {}),
@@ -151,6 +152,7 @@ constexpr SystemSetting kSettings[] = {
     Path("paths", "pes15", "pes15-root", {}),
     Path("paths", "pes14", "pes14-root", {}),
     Path("paths", "edit folder", "edit", "your EDIT folder, the one that holds teams/"),
+    Path("paths", "stadium packs", "stadium-packs", "a folder of stadium packs, as folders or .cpk files; default: stadiums/ in the EDIT folder"),
 };
 
 // What the file says above a section.

@@ -61,4 +61,29 @@ std::optional<std::span<const uint8_t>> FpkArchive::Fox2Member(std::span<const u
   return std::nullopt;
 }
 
+std::vector<uint8_t> PackFpk(const std::vector<PackedFile>& members) {
+  constexpr size_t kAlign = 16;
+  constexpr uint8_t kHead[] = {'f', 'o', 'x', 'f', 'p', 'k', 0, 'w', 'i', 'n'};
+  const auto align = [](size_t at) { return (at + kAlign - 1) & ~(kAlign - 1); };
+  size_t at = FPK_ENTRIES_OFFSET + members.size() * FPK_ENTRY_BYTES;
+  std::vector<std::pair<size_t, size_t>> places;  // of each name, of each file
+  for (const PackedFile& m : members) places.push_back({at, 0}), at += m.path.size() + 1;
+  for (size_t i = 0; i < members.size(); ++i) places[i].second = at = align(at), at += members[i].bytes.size();
+  std::vector<uint8_t> out(align(at));
+  const auto put = [&](size_t where, size_t value) {
+    const auto word = uint32_t(value);
+    std::memcpy(out.data() + where, &word, sizeof word);
+  };
+  std::memcpy(out.data(), kHead, sizeof kHead);
+  put(FPK_COUNTS_OFFSET, members.size());
+  for (size_t i = 0; i < members.size(); ++i) {
+    const size_t entry = FPK_ENTRIES_OFFSET + i * FPK_ENTRY_BYTES;
+    put(entry, places[i].second), put(entry + 8, members[i].bytes.size());
+    put(entry + FPK_ENTRY_STRING, places[i].first), put(entry + FPK_ENTRY_STRING + 8, members[i].path.size());
+    std::memcpy(out.data() + places[i].first, members[i].path.data(), members[i].path.size());
+    if (!members[i].bytes.empty()) std::memcpy(out.data() + places[i].second, members[i].bytes.data(), members[i].bytes.size());
+  }
+  return out;
+}
+
 }  // namespace pes
