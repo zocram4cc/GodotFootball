@@ -64,7 +64,7 @@ bool MayPlayIt(PesState& s, uint64_t context, uint32_t player, uint64_t spot, ui
   const float his = Squared(later, SpotAt(spot));
   if (kPes.their_clear_squared > his) return false;
   if (Squared(SpotAt(me + kBodyPosition), SpotAt(spot)) > his) return false;
-  return kPes.his_off_way <= off_the_way(him + kBodyPosition);
+  return !(kPes.his_off_way > off_the_way(him + kBodyPosition));  // PES's side for a number that is not one
 }
 
 void PlaysItSquare(PesState& s) {
