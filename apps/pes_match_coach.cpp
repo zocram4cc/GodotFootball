@@ -18,6 +18,7 @@
 #include "pes_match_memory.hpp"
 #include "pes_match_pads.hpp"
 #include "pes_match_process.hpp"
+#include "pes_match_real.hpp"
 #include "pes_match_teams.hpp"
 #include "pes_state.hpp"
 #include "pes/player_skills/give.hpp"
@@ -1089,7 +1090,7 @@ void __wrap_team_tick(PesState& s) {
   const uint32_t side = At<uint32_t>(brain + kBrainSide);
   // PES's own coach changes his men, hurt ones first of all (0x140521000, 0x140523910), also where a pad coaches the side. The setting has to stand
   // in this record: the copy the others read is made from it in every frame of play (0x1404161E0).
-  if (side < 2) Store(s.gpr[R8] + kSheet + kSheetChanges, g_computer_changes[side]);
+  if (side < 2 && !BesideReal()) Store(s.gpr[R8] + kSheet + kSheetChanges, g_computer_changes[side]);
   if (side < 2 && !g_changes[side].empty()) AskForChanges(s, side, s.gpr[R8]);
   // Not into an open game plan, which gives the side its preset back when it closes, nor before an edit that was given first.
   const auto first = side < 2 ? std::find_if(g_edits.begin(), g_edits.end(), [&](const Edit& e) { return e.team == int(side); }) : g_edits.end();

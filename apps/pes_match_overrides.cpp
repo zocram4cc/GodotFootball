@@ -8,6 +8,7 @@
 #include "pes_match_camera.hpp"
 #include "pes_match_addresses.hpp"
 #include "pes_match_process.hpp"
+#include "pes_match_real.hpp"
 #include "pes_match_system.hpp"
 #include "pes_match_teams.hpp"
 #include "../src/pes/pes_call.hpp"
@@ -67,7 +68,10 @@ void pes_fn_141489930(PesState& s) {}
 // it, the crowd's cheer 250 ms after a goal among them.
 constexpr uint64_t kClockTicksPerS = 10'000'000, kClockFramesPerS = 60;
 uint64_t ClockTicks(int frame) { return uint64_t(frame) * kClockTicksPerS / kClockFramesPerS; }
-void pes_fn_141B34A30(PesState& s) { s.gpr[RAX] = ClockTicks(g_frame_number); }
+void pes_fn_141B34A30(PesState& s) {
+  const uint64_t real = BesideReal() ? RealClock(g_frame_number) : 0;
+  s.gpr[RAX] = real ? real : ClockTicks(g_frame_number);
+}
 // The match's random numbers start from the clock's milliseconds in these calls, so in PES no two matches are the same: the match's own (0x140441FC0,
 // 0x1404357E0, 0x140504100, 0x14051E400), every player's (0x1406EB670; his kicks scatter by it) and the program's (0x1415870F0). Here the seed is added
 // to the time of the match's frames: the computer's clock or the one asked for, and one more for each further match of a run (NextSeed).
@@ -75,7 +79,7 @@ void pes_fn_141B34A30(PesState& s) { s.gpr[RAX] = ClockTicks(g_frame_number); }
 constexpr uint64_t kSeedReturns[] = {0x14043581A, 0x1404422A7, 0x140504311, 0x14051E501, 0x1406EBAC9, 0x14158713C};
 void pes_generated_141B34AD0(PesState& s);
 void pes_fn_141B34AD0(PesState& s) {
-  if (std::ranges::find(kSeedReturns, At<uint64_t>(s.gpr[RSP])) == std::end(kSeedReturns)) return pes_generated_141B34AD0(s);
+  if (BesideReal() || std::ranges::find(kSeedReturns, At<uint64_t>(s.gpr[RSP])) == std::end(kSeedReturns)) return pes_generated_141B34AD0(s);
   static int first = 0, ahead = 0;  // the frame of the first match's first such call, and how many frames later than that this match's came
   if (std::exchange(g_match_is_new, false)) {
     if (!first) first = g_frame_number;
@@ -132,6 +136,7 @@ void __real_side_level(PesState& s) __asm__("__real__Z16pes_fn_140A424E0R8PesSta
 void __wrap_side_level(PesState& s) __asm__("__wrap__Z16pes_fn_140A424E0R8PesState");
 }
 void __wrap_side_level(PesState& s) {
+  if (BesideReal()) return __real_side_level(s);
   constexpr uint32_t kOneLevel = 100;
   s.gpr[RDX] = MatchLevel() * kOneLevel;
   __real_side_level(s);
@@ -148,7 +153,7 @@ void pes_fn_140A48A30(PesState& s);  // (the match, side) -> the team
 void __wrap_condition(PesState& s) {
   constexpr uint32_t kLegend = 6, kSuperStarTimes100 = 500;
   constexpr uint64_t kTeamLevel = 0xA294;
-  if (MatchLevel() != kLegend) return __real_condition(s);
+  if (BesideReal() || MatchLevel() != kLegend) return __real_condition(s);
   uint64_t gpr[std::size(s.gpr)];
   std::copy(std::begin(s.gpr), std::end(s.gpr), gpr);
   uint32_t* level[2];

@@ -7,6 +7,7 @@
 #include "pes_match_addresses.hpp"
 #include "pes_match_answers.hpp"
 #include "pes_match_coach.hpp"
+#include "pes_match_real.hpp"
 
 namespace {
 
@@ -75,7 +76,7 @@ void WithFades(const std::function<void()>& frame) {
 }
 
 void RunFrame(const Call& frame) {
-  WithFades([&] { Run(frame); });
+  WithFades([&] { BesideReal() ? RunFrameBesideReal(frame) : Run(frame); });
 }
 
 // From the kick-off's state to the last one before a match is taken down (0x15): there its owner takes kLeaveMatch.

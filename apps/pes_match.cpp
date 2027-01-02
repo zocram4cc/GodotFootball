@@ -67,6 +67,7 @@
 #include "pes_match_pads.hpp"
 #include "pes_match_popups.hpp"
 #include "pes_match_process.hpp"
+#include "pes_match_real.hpp"
 #include "pes_match_record.hpp"
 #ifdef PES_READS
 #include "pes_match_reads.hpp"
@@ -453,7 +454,7 @@ int PlayFrames(const Options& options, const StartScript& script, Orders& orders
     }
     RunFrame(frame);
     frame = whole_frame;
-    StepNets(g_cpu, kDrawStep_s);
+    if (!BesideReal()) StepNets(g_cpu, kDrawStep_s);  // PES's go on a thread of their own: a state from between two frames may hold one half done
     StepSounds();
     PressContinue();
     PlayReplay();
@@ -489,6 +490,8 @@ int main(int argc, char** argv) {
   if (options.check_only) return 0;
   os::OnTrouble(OnTrouble);
   LoadState(options.state_dir, options.image);
+  if (BesideReal()) {
+  }
 #ifdef PES_READS
   GuardState();
 #endif
