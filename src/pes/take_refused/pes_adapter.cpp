@@ -46,7 +46,7 @@ class Take {
   }
   bool BallInPlayAt(int tick) {
     const uint64_t at = Ask<uint64_t>(pes_fn_140A6CF70, ball_, uint32_t(tick));
-    return std::fabs(At<float>(at)) <= At<float>(field_);
+    return !(std::fabs(At<float>(at)) > At<float>(field_));
   }
   bool PeriodIs(uint32_t period) const { return At<uint32_t>(At<uint64_t>(Players() + kPlayersMatch) + kStatePeriod) == period; }
   bool BallStateIs(uint32_t state) {

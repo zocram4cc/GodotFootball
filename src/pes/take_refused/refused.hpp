@@ -29,7 +29,7 @@ bool IsRefused(World& he, const Asked& a, const Numbers& n = {}) {
   if (he.PeriodIs(n.dead_period)) return false;
   if (he.BallStateIs(n.dead_ball_state)) return false;
   he.LooksAtHisClip();
-  if (!(a.since <= float(uint64_t(he.Rate() * n.far_seconds)))) {
+  if (a.since > float(uint64_t(he.Rate() * n.far_seconds))) {  // every compare here takes PES's side for a value that is not a number
     if (a.tick > Short(he.Rate() >> 1)) return true;
   }
   if (a.tick > Short(he.Rate() * 2u)) return true;
@@ -42,7 +42,7 @@ bool IsRefused(World& he, const Asked& a, const Numbers& n = {}) {
     if (a.pressed != 0 || a.airborne != a.pressed) {
       if (a.tick >= Tenths(he.Rate(), 8)) return true;
       if (a.tick < Short(he.Rate() >> 2)) return true;
-      if (a.pressed != 0 && !(n.ground_m <= he.PlaceHeight()) && a.tick < Short(he.Rate() >> 1)) return true;
+      if (a.pressed != 0 && n.ground_m > he.PlaceHeight() && a.tick < Short(he.Rate() >> 1)) return true;
     }
     reach = n.reach_56;
   } else if (a.kind == n.kind_57) {
@@ -54,7 +54,7 @@ bool IsRefused(World& he, const Asked& a, const Numbers& n = {}) {
     if (a.tick > Tenths(rate, 8)) return true;
     if (a.tick > Tenths(he.Rate(), 7) && (a.tick & 1)) return true;
     reach = n.reach_other;
-    if (a.kind == n.kind_58) reach = std::fabs(he.HisX()) <= std::fabs(he.PlaceX()) + n.wider_than_m ? n.reach_58 : n.reach_58_wide;
+    if (a.kind == n.kind_58) reach = std::fabs(he.HisX()) > std::fabs(he.PlaceX()) + n.wider_than_m ? n.reach_58_wide : n.reach_58;
   }
 
   const auto farther_than = [&](float m) { return std::fabs(he.HisX() - he.PlaceX()) > m || std::fabs(he.HisZ() - he.PlaceZ()) > m; };
@@ -100,7 +100,7 @@ bool IsRefused(World& he, const Asked& a, const Numbers& n = {}) {
     if (a.tick <= Short((he.Rate() * 3u) >> 2)) return false;
     return a.tick % 4 != 0;
   }
-  if (n.fast_kmh <= speed) return false;
+  if (!(n.fast_kmh > speed)) return false;
   bool watch_near = he.PlaceHeight() > n.head_high_m;
   if (!watch_near) watch_near = a.tick < Tenths(he.Rate(), 3) || a.tick > Short(he.Rate());
   if (watch_near && farther_than(n.near_m) && (a.tick & 1)) return true;
