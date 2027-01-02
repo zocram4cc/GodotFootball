@@ -489,6 +489,16 @@ MADE_UP_AT(14068E300, 14068E300) { NoNumberCase(c); }
 MADE_UP_AT(14068DE30, 14068DE30) { NoNumberCase(c); }
 MADE_UP_AT(1405A1CC0, 1405A1CC0) { NoNumberCase(c); }
 
+// (the teams, a man, his team's record or 0): the number his chance is held against is none: PES answers yes.
+MADE_UP_AT(140A54220, 140A54220) {
+  const uint32_t man = uint32_t(c.Arg(2));
+  if (man > 21) return;
+  const uint64_t team = c.Team(int(man / 11));
+  if (!team) return;
+  c.Poke(team + 0x224 + 4 * (man % 11), kNan);
+  c.CallAsGiven();
+}
+
 // (the teams, the man): he has no coach's word and the coach's zone is any: PES answers no whoever runs at his depth.
 MADE_UP_AT(14068BD90, 14068BD90) {
   const uint32_t man = uint32_t(c.Arg(2));
