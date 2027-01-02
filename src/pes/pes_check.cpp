@@ -13,7 +13,9 @@
 #include <vector>
 
 #include <execinfo.h>
+#include <sys/mman.h>
 #include <sys/wait.h>
+#include <ucontext.h>
 #include <unistd.h>
 
 extern "C" const char __executable_start;
@@ -39,6 +41,7 @@ struct Tally {
   uint64_t calls = 0, differ = 0, by_itself = 0;
   uint64_t unset = 0;  // calls that differ only in what PES itself leaves unset (are_unset_by_pes)
   int reported = 0;
+  bool traced = false;  // who wrote the first differing byte has been told
 };
 std::map<std::string, Tally> g_tally;
 using Stores = std::vector<std::pair<uint64_t, uint8_t>>;  // (address, byte) of every store of one side, in its order
@@ -166,6 +169,47 @@ std::string WhereItLies(uint64_t at, const uint64_t* gpr, std::initializer_list<
   std::memcpy(&around, reinterpret_cast<const void*>(at & ~uint64_t{7}), sizeof around);
   std::snprintf(text, sizeof text, ", ours there %#018llx", static_cast<unsigned long long>(around));
   return out + text;
+}
+
+// Who in PES writes a byte: its page is shut against writing while PES's side runs once more; at a write of the byte the program's own calls are told (for
+// addr2line), every other write of the page is let through one instruction at a time.
+uint64_t g_watched = 0;
+struct sigaction g_segv_before, g_trap_before;
+void Shut(bool shut) { mprotect(reinterpret_cast<void*>(g_watched & ~uint64_t{4095}), 4096, shut ? PROT_READ : PROT_READ | PROT_WRITE); }
+void OnWrite(int, siginfo_t* info, void* context) {
+  const auto at = reinterpret_cast<uint64_t>(info->si_addr);
+  if ((at ^ g_watched) >> 12) {  // a fault of another kind: it comes again, to the handler there was
+    sigaction(SIGSEGV, &g_segv_before, nullptr);
+    return;
+  }
+  if (g_watched - at < 16) {
+    void* frames[12];
+    const int depth = backtrace(frames, 12);
+    std::fputs("check: written at", stderr);
+    for (int i = 0; i < depth; ++i) std::fprintf(stderr, " %#lx", static_cast<unsigned long>(static_cast<const char*>(frames[i]) - &__executable_start));
+    std::fputs("\n", stderr);
+  }
+  Shut(false);
+  static_cast<ucontext_t*>(context)->uc_mcontext.gregs[REG_EFL] |= 0x100;  // trap after the write
+}
+void OnWritten(int, siginfo_t*, void* context) {
+  Shut(true);
+  static_cast<ucontext_t*>(context)->uc_mcontext.gregs[REG_EFL] &= ~0x100;
+}
+void Watch(uint64_t at) {
+  g_watched = at;
+  struct sigaction on{};
+  on.sa_flags = SA_SIGINFO;
+  on.sa_sigaction = OnWrite;
+  sigaction(SIGSEGV, &on, &g_segv_before);
+  on.sa_sigaction = OnWritten;
+  sigaction(SIGTRAP, &on, &g_trap_before);
+  Shut(true);
+}
+void EndWatch() {
+  Shut(false);
+  sigaction(SIGSEGV, &g_segv_before, nullptr);
+  sigaction(SIGTRAP, &g_trap_before, nullptr);
 }
 
 std::vector<std::vector<uint8_t>> Copy(std::initializer_list<Written> written) {
@@ -400,7 +444,7 @@ void CheckReplaced(PesState& s, const char* name, void (*theirs)(PesState&), voi
   // Some of PES's functions hand on bytes they never set: what an earlier call left on the stack. Ours leaves other things there. To tell those from mistakes,
   // PES's side runs again on a stack full of a pattern, laid anew at every call it makes: a byte that comes out differently then was never set. Two patterns,
   // for what lay there in the first run may by chance be one of them. The bytes that came out the same each time are told in place of the others.
-  const auto are_unset_by_pes = [&] {
+  const auto are_unset_by_pes = [&](uint64_t watch) {  // watch: only tell who writes that byte
     if (!is_only_bytes || !their_heap.blocks.empty() || !their_heap.older.empty() || !our_heap.blocks.empty() || !our_heap.older.empty()) return false;
     constexpr uint64_t kBelow = 1 << 16;  // as far as the pattern goes
     const Registers ours_after = RegistersOf(s);
@@ -436,7 +480,9 @@ void CheckReplaced(PesState& s, const char* name, void (*theirs)(PesState&), voi
       std::memcpy(s.xmm, before.xmm, sizeof before.xmm);
       Stores again;
       g_in_theirs = true, g_soil = pattern;
+      if (watch) Watch(watch);
       const HeapUse heap_again = watched(theirs, again);
+      if (watch) EndWatch();
       g_in_theirs = false, g_soil = 0;
       all = heap_again.blocks.empty() && heap_again.older.empty();
       // What a run wrote elsewhere, on the strength of another unset byte, would stay: then it is no matter of bytes alone.
@@ -444,7 +490,7 @@ void CheckReplaced(PesState& s, const char* name, void (*theirs)(PesState&), voi
         if (!on_a_stack(at) && !named(at) && !std::binary_search(strays.begin(), strays.end(), Stray{at, 0, 0}, by_address)) all = false;
       for (size_t i = 0; i < unset.size() && i < first.size(); ++i)
         if (Byte(differing_bytes[i]) != first[i]) unset[i] = true;
-      if (std::find(unset.begin(), unset.end(), false) == unset.end()) break;
+      if (watch || std::find(unset.begin(), unset.end(), false) == unset.end()) break;
     }
     n = 0;
     for (const Written& w : written) std::memcpy(reinterpret_cast<void*>(w.at), our_memory_after[n++].data(), w.bytes);
@@ -452,6 +498,7 @@ void CheckReplaced(PesState& s, const char* name, void (*theirs)(PesState&), voi
     std::memcpy(below_rsp, our_stack.data(), kBelow);
     std::memcpy(s.gpr, ours_after.gpr, sizeof ours_after.gpr);
     std::memcpy(s.xmm, ours_after.xmm, sizeof ours_after.xmm);
+    if (watch) return false;
     if (all && std::find(unset.begin(), unset.end(), false) == unset.end()) return true;
     if (all) {  // tell the bytes PES does set
       differences.clear();
@@ -461,7 +508,12 @@ void CheckReplaced(PesState& s, const char* name, void (*theirs)(PesState&), voi
     return false;
   };
   bool differs = !differences.empty();
-  if (differs && are_unset_by_pes()) differs = false, ++tally.unset;
+  if (differs && are_unset_by_pes(0)) differs = false, ++tally.unset;
+  if (differs && !tally.traced && !differing_bytes.empty()) {
+    tally.traced = true;
+    std::fprintf(stderr, "check %s, call %llu: who writes %#llx:\n", name, static_cast<unsigned long long>(tally.calls), static_cast<unsigned long long>(differing_bytes[0]));
+    are_unset_by_pes(differing_bytes[0]);
+  }
   for (const Difference& d : differences)
     if (differs && tally.reported++ < kReportsEach)
       std::fprintf(stderr, "check %s, call %llu: %s %#llx: PES %#llx, ours %#llx%s\n", name, static_cast<unsigned long long>(tally.calls), d.what,
