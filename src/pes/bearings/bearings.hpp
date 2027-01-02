@@ -20,6 +20,8 @@ float Bearing(float from_along, float from_across, float to_along, float to_acro
 float TurnBetween(float from, float to);
 // How far apart two bearings are, 0 to 180. Only the one named `other` is brought into 0 to 360 first.
 float Apart(float other, float bearing);
+// The same the other way round, as PES has it twice: which of two NaNs comes out differs.
+float ApartFrom(float bearing, float other);
 
 // The step of `length` on `bearing` along x; the part across is that of bearing + 90. By PES's sines, to six decimals.
 float StepAlong(float bearing, float length);
