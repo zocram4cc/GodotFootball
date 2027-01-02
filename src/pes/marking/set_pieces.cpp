@@ -100,7 +100,7 @@ void MarkAtSetPiece(PesState& s, Marking& marking, const Side& side, uint8_t cou
       if (!on_pitch(man) || (given >> k & 1) || marking.available[k] == 0 || (without_history && marking.marks_before[k] != 255) ||
           marking.marks[k] != 255)
         continue;
-      const Ranking& near = At<Ranking>(At<uint64_t>(teams + kTeamsAnalysis) + kAnalysisNearest + kNearestBytes * uint64_t(man));
+      const Ranking& near = At<Ranking>(At<uint64_t>(teams + kTeamsAnalysis) + kAnalysisNearest + kNearestBytes * uint64_t(int64_t(int32_t(man))));
       float value = near.of[his >= uint32_t(kTeamSize)][near.rank[his]].value;
       if (At<uint32_t>(shape + kShapeManOut) == man) value += n.man_out;
       if (markers.rank[man] < n.best_held_back) value += n.held_back;

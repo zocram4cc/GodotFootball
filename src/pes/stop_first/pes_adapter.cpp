@@ -145,7 +145,8 @@ class Memory : public pes::stop_first::Match {
     return Ask<int32_t>(pes_fn_140456EA0, Slot(kSideAt));
   }
   uint32_t NearestToHim(int side, int at) override {
-    const uint64_t row = man_ < pes::stop_first::kPlayers ? man_ : 0;
+    // Signed, as PES: a negative man reads before the first list.
+    const uint64_t row = int32_t(man_) < int32_t(pes::stop_first::kPlayers) ? uint64_t(int64_t(int32_t(man_))) : 0;
     return At<pes::touch::Ranking>(analysis_ + pes::touch::kAnalysisDistances + row * pes::touch::kDistancesBytes).men[side][at].number;
   }
   float BearingOf(uint32_t from, uint32_t to) override { return Ask<float>(pes_fn_140439FE0, analysis_, from, to); }

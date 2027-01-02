@@ -161,7 +161,10 @@ class Asked {
             .kick_is_done = doing.KickIsDone(),
             .to_contact = int(doing.contact_frame) - int(doing.frame),
             .order = motion.order,
-            .squared_from_him = At<touch::Ranking>(analysis_ + touch::kAnalysisDistances + touch::kDistancesBytes * uint64_t(he_.player)).Of(player)};
+            // A man from 22 on (signed) has man 0's list, as PES.
+            .squared_from_him = At<touch::Ranking>(analysis_ + touch::kAnalysisDistances +
+                                                   (int32_t(he_.player) < 22 ? touch::kDistancesBytes * uint64_t(int64_t(int32_t(he_.player))) : 0))
+                                    .Of(player)};
   }
 
   Event EventOf(int how_far_back) {

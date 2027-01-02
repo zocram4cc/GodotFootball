@@ -188,7 +188,8 @@ class Man {
   }
   uint32_t NearestOpponent() const {
     constexpr uint64_t kNearestTo = 0x22E4C, kEachMan = 200, kEachSide = 0x58;  // each man's list of both sides by distance
-    return At<uint32_t>(At<uint64_t>(he_.Teams() + kTeamsAnalysis) + kNearestTo + he_.Number() * kEachMan + (he_.Side() == 0 ? kEachSide : 0));
+    const uint64_t list = he_.Number() < 22 ? he_.Number() * kEachMan : 0;  // from 22 on man 0's, as PES
+    return At<uint32_t>(At<uint64_t>(he_.Teams() + kTeamsAnalysis) + kNearestTo + list + (he_.Side() == 0 ? kEachSide : 0));
   }
   Vec3 InAMoment(uint32_t player) {
     const uint64_t motion = Motion(player);
