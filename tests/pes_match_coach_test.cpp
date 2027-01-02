@@ -43,6 +43,7 @@ void pes_fn_140A3EFA0(PesState& s) {
 }
 
 // PES's functions that only freehand's formations ask for, when the game plan is given back: the match program's own runs cover them.
+bool BesideReal() { return false; }
 void pes_fn_141FC1590(PesState&) {}
 void pes_fn_140A3B000(PesState&) {}
 void pes_fn_14051B3F0(PesState&) {}

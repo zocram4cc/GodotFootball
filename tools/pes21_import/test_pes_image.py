@@ -12,12 +12,12 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import pes_image  # noqa: E402
 
 PE, OPTIONAL_BYTES, HEADERS, IN_MEMORY = 0x80, 0xF0, 0x400, 0x4000
-# (RVA, bytes in memory, place in the file, bytes in the file): the first is shorter in memory than in the file, the second longer.
-SECTIONS = ((0x1000, 0x100, 0x400, 0x200), (0x2000, 0x300, 0x600, 0x200))
+# (RVA, bytes in memory, place in the file, bytes in the file): of the first the file holds more than its one page, of the second less than its room.
+SECTIONS = ((0x1000, 0x100, 0x400, 0x1200), (0x2000, 0x300, 0x1600, 0x200))
 
 
 def exe():
-    b = bytearray(0x800)
+    b = bytearray(0x1800)
     b[:2] = b"MZ"
     struct.pack_into("<I", b, 0x3C, PE)
     b[PE:PE + 4] = b"PE\0\0"
@@ -33,7 +33,7 @@ def exe():
 def in_memory():
     b = bytearray(IN_MEMORY)
     b[:HEADERS] = exe()[:HEADERS]
-    b[0x1000:0x1100] = b"\x11" * 0x100
+    b[0x1000:0x2000] = b"\x11" * 0x1000
     b[0x2000:0x2200] = b"\x22" * 0x200
     return bytes(b)
 

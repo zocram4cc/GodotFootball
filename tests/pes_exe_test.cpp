@@ -64,11 +64,11 @@ TEST(PeImage, LaysTheExeOutAsInMemory) {
   auto exe = OneSectionPe(0x140000000);
   Put<uint32_t>(exe, 0x80 + 24 + 56, 0x2000);       // SizeOfImage
   Put<uint32_t>(exe, 0x80 + 24 + 60, 0x200);        // SizeOfHeaders
-  Put<uint32_t>(exe, 0x80 + 24 + 0xF0 + 8, 0x100);  // the section: shorter in memory than in the file
+  Put<uint32_t>(exe, 0x80 + 24 + 0xF0 + 8, 0x100);  // the section ends before the file's part of its page does
   std::fill(exe.begin() + 0x400, exe.end(), uint8_t{0x5A});
   std::vector<uint8_t> in_memory(0x2000, 0);
   std::copy_n(exe.begin(), 0x200, in_memory.begin());
-  std::fill_n(in_memory.begin() + 0x1000, 0x100, uint8_t{0x5A});
+  std::fill_n(in_memory.begin() + 0x1000, 0x200, uint8_t{0x5A});
 
   const auto folder = std::filesystem::temp_directory_path() / ("pes_exe_test_" + std::to_string(::testing::UnitTest::GetInstance()->random_seed()));
   std::filesystem::create_directories(folder);
