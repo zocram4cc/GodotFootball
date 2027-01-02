@@ -272,7 +272,7 @@ MADE_UP(140A78BB0) {
   c.Call(entries, entries + 8 * front, entries + 8 * (front + back), int64_t(front), int64_t(back), room);
 }
 // GUESS: the arguments are read off the caller's call site or assumed; made-up memory stands in for what lies on its stack.
-MADE_UP_AT(140923E90, 14092D580) { c.Call(uint64_t(0), c.Int(0, 1), c.Room(0x40, 0)); }
+MADE_UP_AT(140923E90, 14092D580) { c.Call(uint64_t(0), c.Int(0, 21), c.Room(0x600, 0)); }  // the counts are at +0x560
 // GUESS: the arguments are read off the caller's call site or assumed; made-up memory stands in for what lies on its stack.
 // The keeper's hands get what 0x1421139A0 reads at +0x38 of the man it thinks for (142112A50's second argument).
 MADE_UP_AT(140586A10, 142112A50) { c.Call(At<uint64_t>(c.Arg(2) + 0x38), At<uint32_t>(c.Arg(2) + 4), c.Int(0, 120), uint64_t(0), c.Room(8, 0)); }
