@@ -14,7 +14,7 @@ settings as `saves` (copied to `KONAMI` before every match, so that each starts 
 1. `sudo -E python3 batch.py matches LIST` starts PES anew for every line of LIST (`NAME LEVEL MINUTES EXTRA HOME AWAY`), goes through the menus with a
    keyboard only PES sees, and records from kick-off to the end: one side is played by the computer, the other by a coach's computer.
 2. `python3 segs.py NAME` cuts the recording at the states the recorder kept on the way and plays each piece with ours. `seg/NAME/result.txt` says where
-   ours first parted, if it did; `parts.py`, `look.py` and `cause.py` say in what, `porigin.sh` who of ours wrote a word.
+   ours first parted, if it did, and `python3 resum.py NAME` sums it up; `parts.py`, `look.py` and `cause.py` say in what, `porigin.sh` who of ours wrote a word.
 
 ## What makes a step
 
@@ -36,9 +36,21 @@ Three things of the PC's clock are written down and given to ours instead of its
 
 - `info+0x177C`: a menu of PES's lies open over the match. Its menus are not in our program.
 
+- `+8` of a team's record: how many hold it, a replay among them.
+
+## What is taken from the recording
+
+Our program has no menus and nobody at the pad, and PES asks the clock on threads the recorder does not watch. So three moments come from the recording:
+when the menu of a break is closed, the number a replay's choices start from, and when a replay has read its pictures. And while the recorder holds the
+match PES's main loop goes on and empties the queue of files to load, which in play gives out three a round; ours empties it at once beside a recording.
+
 ## What still differs
 
-A goal's replay begins when the motions it shows are loaded, a few at a time; how many steps that takes depends on what the game still has in memory. Ours
-ends such a replay one step later than the original, and is a step apart until the next kept state, 30 steps after the match goes on.
+- Where PES was not done loading after eight seconds the recorder goes on, and the scene that waited starts a step apart. It is the same again from the next
+  kept state on. `NAME.log` names these steps.
+- The ball's clock (`+0x292C`) at a kick-off, rarely: match control sets it to 0 and the ball adds a step, two jobs PES runs side by side. In ours the
+  first is always first, as in most of PES's.
+- After a break, rarely, one step: the key that closes the menu falls into one step or the next.
+- A state kept while another thread of PES's was making room in memory cannot be gone on from: `join.py NAME` compares such a piece from the state before it.
 
 Ours leaves out what it does otherwise on purpose: Legend's condition for both sides, the level beside a coach, substitutions for a coached side.

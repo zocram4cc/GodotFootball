@@ -17,7 +17,7 @@ def one(i):
     a=starts[i]; b=starts[i+1] if i+1<len(starts) else total; w='%s/w%s_%06d'%(d,tag,a); cmp='%s/%s%06d.cmp'%(d,tag,a)
     if a==0: st='states/'+name
     else: subprocess.check_call(['python3','restore.py',name,str(a+1),w]); st=w
-    env=dict(PATH='/usr/bin:/bin',HOME=os.environ['HOME'],PES_REAL_FROM=str(a),PES_REAL_CLOCK='%s/rec/%s.zst.clock'%(H,name))
+    env=dict(PATH='/usr/bin:/bin',HOME=os.environ['HOME'],PES_REAL_FROM=str(a),PES_REAL_CLOCK='%s/rec/%s.zst.clock'%(H,name),PES_REAL_REPLAY='%s/rec/%s.zst.replay'%(H,name))
     z=subprocess.Popen(['zstd','-dcf','%s/%06d.zst'%(d,a)],stdout=subprocess.PIPE,stderr=subprocess.DEVNULL)
     env['PES_REAL']='/proc/self/fd/%d'%z.stdout.fileno()
     r=subprocess.run(['nice','-n','8','timeout','900',PROG,st,os.environ['PES21_ROOT']+'/PES2021.exe',os.environ['PES21_ROOT']],stdin=subprocess.DEVNULL,pass_fds=(z.stdout.fileno(),),stdout=subprocess.DEVNULL,stderr=open(cmp,'w'),env=env); z.kill()

@@ -98,7 +98,7 @@ class Settle:
         self.at = '/proc/%d/task/' % pid; before = {t: self.times(t) for t in os.listdir(self.at)}; time.sleep(1); after = {t: self.times(t) for t in before}
         self.loads = {t: n for t in before if (n := self.bytes(t)) > self.LOADED}
         self.draws = {t for t in before if after[t][0] - before[t][0] > self.WORKS_ns and after[t][1] - before[t][1] < self.SPINS}
-        self.reads = self.late = 0; self.spent = 0.0
+        self.reads = self.late = self.calls = 0; self.late_at = []; self.spent = 0.0
     def held(self, tid):  # the game stands still: who goes on all the same has nothing to do with it
         self.loads.pop(str(tid), 0); self.draws.discard(str(tid)); time.sleep(0.5); seen = dict.fromkeys(self.draws, 0)
         for _ in range(200):
@@ -112,14 +112,14 @@ class Settle:
     def bytes(self, t): return int((self.text(t, '/io').split() or (0, 0))[1])
     def asleep(self, t): return self.text(t, '/stat').rsplit(b')', 1)[-1][1:2] not in (b'R', b'D')
     def __call__(self):
-        t, quiet, need, began = time.monotonic(), 0, self.QUIET, dict(self.loads)
+        self.calls += 1; t, quiet, need, began = time.monotonic(), 0, self.QUIET, dict(self.loads)
         while quiet < need:
             still = all(map(self.asleep, self.draws))
             for thread, before in self.loads.items():
                 now = self.bytes(thread); still &= now - before < 4096 and self.asleep(thread); self.loads[thread] = now
                 if now - began[thread] > self.READ: need = self.HANDED_ON
             quiet = quiet + 1 if still else 0
-            if time.monotonic() - t > (self.LIMIT_s if need > self.QUIET else self.DRAWN_s): self.late += 1; break
+            if time.monotonic() - t > (self.LIMIT_s if need > self.QUIET else self.DRAWN_s): self.late += 1; self.late_at.append(self.calls); break
             time.sleep(0.0003)
         self.reads += need > self.QUIET; self.spent += time.monotonic() - t
 
@@ -174,7 +174,7 @@ def main():
                 S.go(tid, 0 if event or sig == signal.SIGTRAP else sig)
     clock.close(); player.close(); z.stdin.close(); z.wait(); [j.join() for j in later.jobs]
     print('%d frames in %.0f s, %.2f ms each, worst %.1f ms, %.1f MB' % (n, time.monotonic() - began, 1e3 * spent / n, 1e3 * worst, os.path.getsize(out) / 1e6))
-    print('loading in %d steps, waited %.0f s, %d not in time' % (settle.reads, settle.spent, settle.late))
+    print('loading in %d steps, waited %.0f s, %d not in time' % (settle.reads, settle.spent, settle.late)); print('not in time before steps', *(n - 1 for n in settle.late_at))
     u = os.stat(H)
     for d in (state,):
         for p in [d] + [d + '/' + x for x in os.listdir(d)]: os.chown(p, u.st_uid, u.st_gid)

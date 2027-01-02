@@ -12,7 +12,7 @@ def real(a):
     if k=='ball': return w if o<0x4000 else None
     if k=='card': return w if int(i)<22 and o not in GUARD and not 0x1204<=o<0x1218 else None
     if k=='body': return None if int(i)>=22 or o>=0x1100 or (o%16==4 and (0x3c0<=o<0x540 )) or (o%16==0 and 0xa80<=o<0xc00) else w
-    if k in('team','side'): return w if o not in(0xa268,) and o<0xb000 else None
+    if k in('team','side'): return w if o not in(8,0xa268) and o<0xb000 else None  # +8: how many hold the record, a replay among them
     return None
 steps=collections.OrderedDict(); last=0
 for l in open('%s'%CMP,errors='replace'):
