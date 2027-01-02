@@ -167,12 +167,23 @@ float RunShare(Marker& m, const Marking& marking, float rate) {
   }
   if (m.pes.Told(kInstructionMan, m.target)) less = 1;
   less *= per_frame;
-  if (At<int32_t>(m.shape + kShapeLines + 8 * m.k) == 0) less = std::max(rate / n.rate_percent * per_frame, less);
-  const float behind = Ramp(m.dir * marking.back_line_x - m.dir * here.x, 0, n.less_behind);
-  return share - std::max(behind * per_frame, less);
+  if (At<int32_t>(m.shape + kShapeLines + 8 * m.k) == 0) {
+    const float rated = rate / n.rate_percent * per_frame;
+    less = rated > less ? rated : less;  // not std::max: a NaN goes PES's way
+  }
+  const float behind = Ramp(m.dir * marking.back_line_x - m.dir * here.x, 0, n.less_behind) * per_frame;
+  return share - (behind > less ? behind : less);
 }
 
-// At a set piece: a step goal side of him, longer the nearer our box he is; nobody within ten metres of a corner.
+// At their corner nobody stands within ten metres of the spot.
+void KeepOffTheCorner(const Marker& m, Point& p) {
+  if (m.restart != kCorner) return;
+  const float kick_z = At<float>(m.match + kMatchSpot + 8), dx = At<float>(m.match + kMatchSpot) - p.x, dz = kick_z - p.z;
+  const float room = n.corner_room * n.corner_room;
+  if (room > dz * dz + dx * dx) p.z = kick_z - Sign(kick_z) * std::sqrt(room - std::fabs(dx) * std::fabs(dx));
+}
+
+// At a set piece: a step goal side of him, longer the nearer our box he is.
 Point PlaceAtSetPiece(Marker& m) {
   const float spot_side = Sign(At<float>(m.match + kMatchSpot + 8)), his_side = Sign(m.ahead.z);
   float degrees;
@@ -189,7 +200,8 @@ Point PlaceAtSetPiece(Marker& m) {
   if (m.pes.SpeedLevel(m.target) >= n.fast_level) {
     const uint64_t him = m.pes.Player(m.target);
     const float to_aim = m.pes.Bearing(m.ahead.x, m.ahead.z, At<float>(him + kPlayerAim), At<float>(him + kPlayerAim + 8));
-    if (n.making_for_goal > m.pes.Apart(to_aim, At<float>(m.their_team + kTeamHeadingDeg))) step = std::max(step, n.fast_at_goal);
+    if (n.making_for_goal > m.pes.Apart(to_aim, At<float>(m.their_team + kTeamHeadingDeg)))
+      step = step > n.fast_at_goal ? step : n.fast_at_goal;
   }
   Point p;
   p.x = m.pes.Along(degrees, step) + m.ahead.x;
@@ -198,11 +210,7 @@ Point PlaceAtSetPiece(Marker& m) {
   const uint64_t now = At<uint64_t>(Main() + kMainField);
   if (std::fabs(p.x) > At<float>(now + kHalfLength)) p.x = Sign(p.x) * At<float>(now + kHalfLength);
   if (std::fabs(p.z) > At<float>(now + kHalfWidth)) p.z = Sign(p.z) * At<float>(now + kHalfWidth);
-  if (m.restart == kCorner) {
-    const float kick_z = At<float>(m.match + kMatchSpot + 8), dx = At<float>(m.match + kMatchSpot) - p.x, dz = kick_z - p.z;
-    const float room = n.corner_room * n.corner_room;
-    if (room > dz * dz + dx * dx) p.z = kick_z - Sign(kick_z) * std::sqrt(room - std::fabs(dx) * std::fabs(dx));
-  }
+  KeepOffTheCorner(m, p);
   return p;
 }
 
@@ -217,7 +225,7 @@ float HowTightByWhereHeIs(Marker& m, float his_x, uint8_t& attack) {
     const uint32_t timer = At<uint32_t>(m.team + kTeamPressTimer);
     const float full = m.pes.Frames(n.press_full), from = m.pes.Frames(n.press_from), now = float(timer);
     const float pressed = !(from < now) ? 0.0f : !(now < full) ? 1.0f : (now - from) / (full - from);
-    near_goal = std::max(pressed, near_goal);
+    near_goal = pressed > near_goal ? pressed : near_goal;
   }
   attack = At<uint8_t>(m.team + kTeamAttackLevel);
   if (m.pes.SinceTheBallChanged() < uint32_t(m.pes.FramesASecond() * n.just_changed) &&
@@ -236,7 +244,7 @@ void LessRoomForTheLastMan(Marker& m, float line, float& room) {
   const uint32_t last = nth_deepest(kDeepest);
   if (!IsPlayer(last)) return;
   const Vec3 place = At<Vec3>(m.pes.Body(last) + kMotionPosition);
-  if (last != m.man || m.dir * line < m.dir * place.x) return;
+  if (last != m.man || !(m.dir * line >= m.dir * place.x)) return;
   const uint32_t next = nth_deepest(kSecondDeepest);
   if (!IsPlayer(next)) return;
   const float gap = std::fabs(line - At<Vec3>(m.pes.Body(next) + kMotionPosition).x);
@@ -296,7 +304,8 @@ void RoomForAFasterMan(Marker& m, float his_x, float& room) {
     const float to_aim = m.pes.Bearing(m.ahead.x, m.ahead.z, At<float>(him + kPlayerAim), At<float>(him + kPlayerAim + 8));
     if (n.making_for_goal > m.pes.Apart(to_aim, At<float>(m.their_team + kTeamHeadingDeg))) {
       const float box = -At<float>(m.field + kBoxLine);
-      room = std::max(Ramp(his_x, box - n.fast_ramp, box) * n.fast_room_more + n.fast_room_least, room);
+      const float fast = Ramp(his_x, box - n.fast_ramp, box) * n.fast_room_more + n.fast_room_least;
+      room = fast > room ? fast : room;
     }
   }
   const uint8_t mine_speed = At<uint8_t>(m.pes.Gifts(m.man) + kGiftSpeed);
@@ -310,7 +319,7 @@ void RoomForAFasterMan(Marker& m, float his_x, float& room) {
 void RoomAtAFreeKick(Marker& m, float line, float his_x, float& room) {
   if (m.restart != kFreeKick || !(pes::CallFromPesFrame<bool>(m.pes.s, pes_fn_140510B50, m.pes.teams) || m.pes.SetPiece())) return;
   if (n.free_kick_near - At<float>(m.field + kBoxLine) > his_x && n.free_kick_wide > std::fabs(line - m.ahead.x))
-    room = std::min(room, n.free_kick_room);
+    room = room < n.free_kick_room ? room : n.free_kick_room;
   for (int i = 0; i < 2; ++i) {
     const uint32_t taker = At<uint32_t>(m.match + kMatchTaker + 4 * i);
     if (!IsPlayer(taker)) continue;
@@ -386,6 +395,7 @@ Point PlaceAgainstTheBall(Marker& m, uint32_t carrier) {
   p.z = m.pes.Along(to_goal + n.square, room) + m.ahead.z;
   const int his_line = At<int32_t>(m.shape + kShapeLines + 8 * m.k);
   if ((his_line != 0 || m.hold) && !m.danger && !m.own_line && !m.tight) HoldTheLine(m, his_line, his_x, attack, p);
+  KeepOffTheCorner(m, p);
   return p;
 }
 
@@ -449,11 +459,14 @@ void OffOurKeeper(Marker& m, Point& p) {
                                                    AddressOf(at), room);
   p.x = point[0];
   p.z = point[2];
+  if (crossings < 1) return;
   const float dx = inward[0] - p.x, dz = inward[2] - p.z;
-  if (crossings >= 2) {  // the farther crossing, toward midfield
-    p.x = t1 * dx + p.x;
-    p.z = t1 * dz + p.z;
+  Point edge = {t0 * dx + p.x, t0 * dz + p.z};
+  if (crossings >= 2) {  // of two, the one farther toward their goal
+    const Point other = {t1 * dx + p.x, t1 * dz + p.z};
+    if (other.x * m.dir > edge.x * m.dir) edge = other;
   }
+  p = edge;
 }
 
 }  // namespace
