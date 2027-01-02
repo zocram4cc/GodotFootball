@@ -38,10 +38,10 @@ class OneTwo : Man {
     constexpr int kNone = 0, kNotThis = 4, kLast = 6;  // INF: what he makes of the defence before him
     if (plans_.unknown_C4 <= kNone || plans_.unknown_C4 == kNotThis || plans_.unknown_C4 > kLast) return false;
     const uint64_t gifted = Call<uint64_t>(s_, pes_fn_140A489F0, Main(), Me());
-    if (Kmh(Me()) >= n.fast && Call<int>(s_, pes_fn_140A58320, gifted) > n.marks && Off(plans_.course, RunsTo(Me())) > n.turned) return false;
+    if (!(n.fast > Kmh(Me())) && Call<int>(s_, pes_fn_140A58320, gifted) > n.marks && Off(plans_.course, RunsTo(Me())) > n.turned) return false;
     if (!IsSomeoneAhead(at)) return false;
     const float beyond = BeyondTheDefence(at);
-    return beyond < 0 && beyond >= -n.before_the_defence;
+    return !(beyond >= 0) && !(-n.before_the_defence > beyond);  // PES's sides for a NaN
   }
 
   bool CanGiveItBack(uint32_t mate) {
@@ -52,9 +52,11 @@ class OneTwo : Man {
     const bool is_near = pass.distance < n.near && pass.from_his_facing < n.near_turned;
     if (pass.difficulty > (is_near ? n.difficulty_near : n.difficulty)) return false;
     if (!IsBesideHimAtTheFront(mate) && Off(senses_.facing, Bearing(Me(), mate)) > (Kmh(Me()) > n.runs ? n.turned_in_a_run : n.turned)) return false;
-    if (pass.distance < n.nearest || pass.distance > Farthest(pass)) return false;
+    // A NaN distance, or a NaN turn from where he looks, is out.
+    const float reach = Reach(pass);
+    if (!(pass.distance >= (n.nearest < reach ? n.nearest : reach)) || !(std::max(reach, n.nearest) >= pass.distance)) return false;
     if (Off(At<float>(Motion(mate) + kMotionFacing), Bearing(mate, Me())) >= n.back_to_the_ball) return false;
-    return Off(he_.heading, Bearing(Me(), mate)) > n.beside_the_attack && pass.openness >= n.openness;
+    return !(n.beside_the_attack >= Off(he_.heading, Bearing(Me(), mate))) && pass.openness >= n.openness;
   }
 
  private:
@@ -127,10 +129,11 @@ class OneTwo : Man {
     constexpr int kShort = 1;
     return !senses_.has_the_ball && IsAtTheFront() && he_.build_up == kShort && Call<float>(s_, pes_fn_1404C8EA0, analysis_, he_.player, mate) < n_.mate.at_the_front_squared;
   }
-  static float Farthest(const PassTo& pass) {
+  // How far away he may be, before the least it counts as.
+  static float Reach(const PassTo& pass) {
     const auto& n = n_.mate;
     const float turned = pass.from_his_facing, part = turned <= n.from ? 1.0f : turned >= n.to ? 0.0f : (turned - n.to) / -n.fall;
-    return std::max((pass.from_attack < n.forward ? n.farthest_forward : n.farthest) + part * n.adds, n.nearest);
+    return (pass.from_attack < n.forward ? n.farthest_forward : n.farthest) + part * n.adds;
   }
 
   int stage_;
