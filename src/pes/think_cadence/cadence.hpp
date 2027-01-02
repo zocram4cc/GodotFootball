@@ -69,11 +69,11 @@ int KeeperThinksEvery(Man& he, const Numbers& n) {
   const int far = he.TicksASecond() / n.far_times_a_second;
   if (he.BrainForTheBallIsOn() || action == kKeeperAfterCatchMove || he.IsAShootOut()) return kEveryFrame;
   const float x = he.BallAhead().x;
-  if (std::abs(x) < he.HalfLength() / n.his_third) return far;
+  if (!(std::abs(x) >= he.HalfLength() / n.his_third)) return far;
   if ((0 > x ? -1.0f : 1.0f) == he.Forward()) return far;
   if (he.LastBallEventIsAShot()) return kEveryFrame;
   if (n.ball_near > he.FromTheBallAhead()) return kEveryFrame;
-  return float(he.TicksASecond() * n.ball_wait_s) <= he.BallTimeToHim() ? n.ball_a_while_away_every : kEveryFrame;
+  return float(he.TicksASecond() * n.ball_wait_s) > he.BallTimeToHim() ? kEveryFrame : n.ball_a_while_away_every;
 }
 
 // Every how many frames he thinks: 0 not at all, 1 every frame.

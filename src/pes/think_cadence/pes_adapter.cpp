@@ -128,8 +128,8 @@ void GoOn(PesState& s) {
   }
   Call(s, pes_fn_140923A90, order, last);
   if (Call<int>(s, pes_fn_140A75BE0, body) == 0) Call(s, pes_fn_140A85A70, order + kOrderPace, 0);
+  if (!Call<bool>(s, pes_fn_140A54220, turn.teams, n, 0)) return;
   const uint64_t teams = At<uint64_t>(self + kManTeams);
-  if (!Call<bool>(s, pes_fn_140A54220, teams, n, 0)) return;
   constexpr int kTurnover = 12;  // INF: the kind of the last change of the ball's side
   constexpr uint64_t kKindTick = 0x04;
   const uint64_t event = Call<uint64_t>(s, pes_fn_140A3E940, At<uint64_t>(teams + kTeamsBallEvents), kTurnover);
