@@ -37,7 +37,7 @@ class WithTheBall {
 
   Line Midfield(const Lines& lines) const {
     const float highest = lines.forwards.rear - tuning_.gap_midfield_to_forwards;
-    const float lowest = std::max(PercentOfTheWay(-pitch_.box, -pitch_.penalty_spot, kMidfieldDeepestPercent), lines.defenders.front + tuning_.gap_to_midfield);
+    const float lowest = std::max(lines.defenders.front + tuning_.gap_to_midfield, PercentOfTheWay(-pitch_.box, -pitch_.penalty_spot, kMidfieldDeepestPercent));
     const float depth = team_.drawn.midfielders.Depth();
     const float front = now_.Taking(Restart::kThrowIn)
                             ? PartOfTheWay(highest - std::max(highest - lowest - depth, 0.0f), highest, tuning_.midfield_share_throw_in)
@@ -46,13 +46,14 @@ class WithTheBall {
   }
 
  private:
-  float Length() const { return now_.goal_kick_was_last ? std::min(tuning_.length, kGoalKickLength_m) : tuning_.length; }
+  // Here and below each pair stands in this order for PES's compares, minss and maxss: which of the two a NaN leaves.
+  float Length() const { return now_.goal_kick_was_last ? std::min(kGoalKickLength_m, tuning_.length) : tuning_.length; }
 
   float FrontOfForwards() const {
     float front = PartOfTheWay(DeepestFront(), HighestFront(), ShareOfTheWayUp());
     if (now_.Taking(Restart::kThrowIn)) front -= Fall(now_.ball.x, {kThrowInFull_m, pitch_.box - kThrowInFull_m}) * kThrowInDrops_m;
     if (now_.goal_kick_was_last) front = std::min(front, HighestAfterGoalKick());
-    if (now_.restart == Restart::kGoalKick) front = std::min(front, kStoppedGoalKickForwards_m);
+    if (now_.restart == Restart::kGoalKick) front = std::min(kStoppedGoalKickForwards_m, front);
     return front;
   }
 
@@ -64,7 +65,7 @@ class WithTheBall {
 
   float HighestFront() const {
     const float highest = pitch_.box + kFrontPastBox_m;
-    return now_.Taking(Restart::kThrowIn) ? std::min(pitch_.penalty_spot + kThrowInPastSpot_m, std::max(now_.spot, highest)) : highest;
+    return now_.Taking(Restart::kThrowIn) ? std::min(std::max(highest, now_.spot), pitch_.penalty_spot + kThrowInPastSpot_m) : highest;
   }
 
   // With the ball from the own box to the opponents' the forwards go up.
@@ -83,7 +84,7 @@ class WithTheBall {
   }
 
   float HighestAfterGoalKick() const {
-    const float highest = std::max(now_.ball.seen_x, team_.opponents_offside_line);
+    const float highest = std::max(team_.opponents_offside_line, now_.ball.seen_x);
     return highest < kGoalKickCloseLine_m ? kGoalKickForwards_m : highest;
   }
 
@@ -130,7 +131,7 @@ void StandWithTheBall(Lines& lines, DepthKept& kept, const Team& team, const Mom
   reckoning.ForwardsAndBackLine(lines);
   lines.forwards.front = reckoning.BeforeTheirBackLine(lines.forwards.front);
   kept = {.defenders = 1, .midfielders = 1, .forwards = tuning.forwards_depth};
-  lines.forwards.rear = lines.forwards.front - std::max(kLeastDepth_m, team.drawn.forwards.Depth()) * kept.forwards;
+  lines.forwards.rear = lines.forwards.front - std::max(team.drawn.forwards.Depth(), kLeastDepth_m) * kept.forwards;
   lines.defenders.front = team.drawn.defenders.Depth() * kept.defenders + lines.defenders.rear;
   lines.midfielders = reckoning.Midfield(lines);
 }
