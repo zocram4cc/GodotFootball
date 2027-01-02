@@ -1,5 +1,6 @@
 // Made-up cases for the RunsOne functions that no match reaches: runs, their searches and the small things they ask.
 #include <cmath>
+#include <cstdint>
 
 #include "made_up.hpp"
 
@@ -651,4 +652,258 @@ MADE_UP(14063BFD0) {
   const uint64_t out = c.Room(0x28), record = c.Room(24), function = c.Room(0x28, 0);
   c.Poke<uint64_t>(function + 0x20, uint64_t(c.Int(0, 1000)));
   c.Call(out, record, record, function);
+}
+
+// --- Small questions that no match reached, each where the objects it needs are at hand. ---
+
+// (place out, match AI, man, bearing, whether the whole way): where at goal he would put it.
+MADE_UP_AT(14058EEE0, 140970E40) {
+  const uint64_t query = c.Arg(1), main = c.Main();
+  const uint64_t match_ai = pes::At<uint64_t>(query + 0x38);
+  const int64_t man = c.Int(0, 21);
+  const uint64_t out = c.Room(16), bearing = c.Room(8, 0);
+  c.Poke<float>(bearing, c.One<float>({c.Float(0.0f, 360.0f), c.Float(-200.0f, 500.0f), NAN}));
+  const uint64_t pitch = pes::At<uint64_t>(main + 0x2AA8);
+  const float end = pes::At<float>(pitch);
+  Place(c, Body(c, man) + 0x55C, c.One<float>({-1.0f, 1.0f}) * c.Float(end - 30.0f, end), 0.0f, c.One<float>({1.0f, 8.0f, 25.0f}));
+  c.Poke<uint8_t>(Ask(c, pes_fn_14124DAD0, Think(c, man)) + 0x31, uint8_t(c.Int(40, 99)));
+  c.Call(out, match_ai, man, bearing, c.Int(0, 1));
+}
+
+// (unused, who): is he near enough to the middle to touch it in.
+MADE_UP_AT(140591210, 140970E40) {
+  const uint64_t query = c.Arg(1), main = c.Main();
+  const int64_t man = c.Int(0, 21);
+  const uint64_t who = c.Room(8, 0);
+  c.Poke<uint32_t>(who, uint32_t(man));
+  const float wide = pes::At<float>(pes::At<uint64_t>(main + 0x2AA8) + 8);
+  c.Poke<float>(Body(c, man) + 0x564, c.One<float>({c.Float(-30.0f, 30.0f), wide, wide - 1.0f, NAN}));
+  c.Poke<uint8_t>(Ask(c, pes_fn_14124DAD0, Think(c, man)) + 0x31, uint8_t(c.Int(0, 99)));
+  c.Call(query, who);
+}
+
+// (object, record): a value eased towards its target.
+MADE_UP_AT(1405EFBD0, 1405FBCB0) {
+  const uint64_t object = c.Arg(1), record = c.Arg(2);
+  const uint64_t settings = pes::At<uint64_t>(object + 0x28), figures = pes::At<uint64_t>(object + 0xF0);
+  c.Poke<uint8_t>(object + 0x10C, uint8_t(c.Chance(0.15)));
+  c.Poke<uint32_t>(settings + 0x116C, uint32_t(c.One<int64_t>({1, 1, 0, 2})));
+  c.Poke<uint32_t>(settings + 0x11D4, uint32_t(c.Int(0, 1)));
+  c.Poke<float>(record + 0x7B28, c.One<float>({c.Float(-100.0f, 100.0f), 0.0f, NAN}));
+  c.Poke<float>(record + 0x7B14, c.Float(-100.0f, 100.0f));
+  c.Poke<float>(record + 0x7B10, c.Float(-100.0f, 100.0f));
+  c.Poke<float>(figures + 0x30, c.One<float>({0.0f, 0.5f, 5.0f, 200.0f}));
+  c.Poke<float>(figures + 0x26C, c.One<float>({0.0f, 1.0f, 50.0f}));
+  c.Call(object, record);
+}
+
+// (what is asked, kind, flag, third, fifth, sixth): the kinds that ask nothing further.
+MADE_UP(140600A80) {
+  const uint64_t self = c.Room(0x400, 0);
+  c.Call(self, c.One<int64_t>({-1, 0, 7, 8, 100}), c.Int(0, 1), c.Room(16, 0), c.Room(16, 0), c.Room(16, 0));
+}
+
+// (what the goal getters are handed, their orders, the man on the ball).
+MADE_UP_AT(14061EF90, 14061F110) {
+  const uint64_t orders = c.Arg(2), context = c.Arg(3);
+  const int64_t man = c.One<int64_t>({c.Int(0, 21), c.Int(0, 21), 255});
+  const int64_t side = pes::At<int32_t>(context + 0x18);
+  const uint64_t team = Ask(c, pes_fn_140A48A30, c.Main(), side);
+  for (int k = 0; k < 11; ++k) {
+    c.Poke<int32_t>(team + 0x8828 + 8 * k, int32_t(c.One<int64_t>({2, 2, 0, 1})));
+    c.Poke<int32_t>(pes::At<uint64_t>(context + 8) + 0xA2A0 + 4 * k, int32_t(c.One<int64_t>({0, 0, 42})));
+  }
+  if (man <= 21) Busy(c, man);
+  if (man <= 21 && c.Chance(0.4)) c.Poke<uint8_t>(Doing(c, man) + 0x1, uint8_t(0x21));
+  c.Call(context, orders, man);
+}
+
+// (object {match AI, side +0x10}, the man's description {his number in the team, how far forward at +4}, flag).
+MADE_UP_AT(14062D350, 1406315B0) {
+  const uint64_t context = c.Arg(2), main = c.Main();
+  const uint64_t match_ai = pes::At<uint64_t>(context), analysis = pes::At<uint64_t>(match_ai + 0x18);
+  const int64_t side = c.Int(0, 1), row = c.Int(0, 10);
+  const uint64_t object = c.Room(0x20, 0), about = c.Room(0x10, 0), team = Ask(c, pes_fn_140A48A30, main, side);
+  c.Poke<uint64_t>(object, match_ai);
+  c.Poke<int32_t>(object + 0x10, int32_t(side));
+  c.Poke<int32_t>(about, int32_t(row));
+  c.Poke<float>(about + 4, c.One<float>({c.Float(-1.0f, 1.0f), 0.0f, NAN}));
+  c.Poke<float>(analysis + 0x2482C, c.Float(-52.0f, 52.0f));
+  for (int f = 0; f < 3; ++f) c.Poke<float>(analysis + 0x38 + 20 * side + 4 * f, c.Float(-52.0f, 52.0f));
+  for (int k = 0; k < 11; ++k) {
+    c.Poke<int32_t>(team + 0x87D0 + 8 * k, int32_t(c.One<int64_t>({0, 1, 1, 2, 3})));
+    c.Poke<int32_t>(team + 0x4C00 + 4 * k, int32_t(c.Chance(0.6)));
+    if (c.Chance(0.5)) c.Poke<float>(Body(c, side * 11 + k) + 0x55C, c.Float(-52.0f, 52.0f));
+  }
+  c.Call(object, about, c.Int(0, 1));
+}
+
+// (object, second): 0x14062EDC0's figure, scaled.
+MADE_UP_AT(14062FE00, 1406315B0) {
+  const uint64_t object = c.Arg(2), at = c.Room(16, 0);
+  Place(c, at, 0.0f, 0.0f, c.One<float>({5.0f, 30.0f, 55.0f}));
+  c.Call(object, at);
+}
+
+// (who asks {match AI, side}, the question, which of its places, man).
+MADE_UP_AT(140630040, 1406315B0) {
+  const uint64_t marker = c.Arg(2);
+  const uint64_t asked = MarkQuestion(c, marker);
+  c.Call(marker, asked, c.Int(0, 1), c.Int(0, 22));
+}
+
+// (who counts, man, event, tally): one more if nobody of the side is on it.
+MADE_UP_AT(140923CF0, 140602060) {
+  const int64_t man = c.Int(0, 21), side = man >= 11;
+  const uint64_t event = c.Room(16, 0), tally = c.Room(0x600, 0);
+  c.Poke<uint8_t>(event, uint8_t(c.One<int64_t>({0x10, 0x90, 0x11, 0x00, 0xF8, 0xFF})));
+  const uint64_t team = Ask(c, pes_fn_140A48A30, c.Main(), side);
+  const bool somebody = c.Chance(0.4);
+  for (int k = 0; k < 11; ++k) c.Poke<int32_t>(team + 0xA2A0 + 4 * k, int32_t(somebody && c.Chance(0.2) ? 0x2D : 0));
+  c.Call(uint64_t{0}, man, event, tally);
+}
+
+// (order out, the man's question): the ball sent on.
+MADE_UP_AT(1409D8AB0, 140970E40) {
+  const uint64_t query = c.Arg(1);
+  c.Call(c.Room(0x200, 0), query);
+}
+
+// (record): the id behind a made name.
+MADE_UP(140A6A200) {
+  const uint64_t record = c.Room(0x200, 0);
+  c.Poke<int32_t>(record + 0x10, int32_t(c.One<int64_t>({0, 5, 10, 11, -1})));
+  c.Poke<int32_t>(record + 0x14, int32_t(c.Int(0, 3)));
+  c.Poke<int32_t>(record + 0x164, int32_t(c.Int(0, 2)));
+  for (uint64_t at = 0x18; at < 0x104; at += 4) c.Poke<uint32_t>(record + at, uint32_t(c.Int(0, 40)));
+  c.Poke<uint32_t>(record + 0x108, uint32_t(c.Int(0, 40)));
+  c.Call(record);
+}
+
+// (the match's teams, place out, which): where a man stands at a stoppage.
+MADE_UP_AT(140A6A660, 140602060) { c.Call(pes::At<uint64_t>(c.Main() + 0x310), c.Room(16), c.One<int64_t>({0, 1, 5, 10, 11, 12, 21, 22, 23})); }
+
+// (?, context, from, point, man).
+MADE_UP_AT(14211FBF0, 142121920) {
+  const uint64_t context = c.Arg(3);
+  const int64_t man = c.Int(0, 21);
+  const uint64_t point = c.Room(16, 0);
+  const uint64_t body = pes::At<uint64_t>(context + 0x20);
+  Place(c, point, pes::At<float>(body + 0x40), pes::At<float>(body + 0x48), 25.0f);
+  c.Poke<uint32_t>(pes::At<uint64_t>(context + 0x38) + 0xA0, uint32_t(c.One<int64_t>({0, 1, 2, 3})));
+  c.Poke<uint8_t>(body + 0x6C, uint8_t(c.Chance(0.85)));
+  c.Poke<uint32_t>(pes::At<uint64_t>(context + 0x28) + 0xB38, uint32_t(c.Int(0, 0xFFFFFF)));
+  c.Poke<float>(body + 0x38, c.Float(0.0f, 360.0f));
+  c.Call(uint64_t{0}, context, body + 0x40, point, man);
+}
+
+// (the thought, team-mate, second list).
+MADE_UP_AT(142124CC0, 14212A700) {
+  const uint64_t thought = c.Arg(3);
+  const uint64_t man = pes::At<uint64_t>(thought);
+  c.Poke<float>(man + 0x10, c.Float(0.0f, 360.0f));
+  const uint64_t spot = pes::At<uint64_t>(thought + 0x20) + 0x40;
+  Place(c, spot, pes::At<float>(spot), pes::At<float>(spot + 8), 12.0f);
+  c.Call(thought, c.One<int64_t>({c.Int(0, 21), c.Int(0, 21), 22}), c.Int(0, 1));
+}
+
+// --- The sort of records of 24 bytes: by runs of 32, then merged to a buffer and back. ---
+
+namespace {
+
+uint64_t Records(pes::made_up::Case& c, int64_t n) {
+  const uint64_t at = c.Room(24 * (n + 1));
+  for (int64_t i = 0; i < n; ++i) c.Poke<float>(at + 24 * i + 4, float(c.Int(0, 20)));
+  return at;
+}
+
+}  // namespace
+
+// (first, last, count, holder {+0x20: the buffer}, order).
+MADE_UP(14063B1F0) {
+  const int64_t n = c.One<int64_t>({0, 1, 31, 32, 33, 64, 65, 130, c.Int(0, 200)});
+  const uint64_t first = Records(c, n), data = c.Room(24 * 512), buffer = c.Room(32, 0), holder = c.Room(0x40, 0), order = c.Room(16, 0);
+  c.Poke<uint64_t>(buffer, data);
+  c.Poke<uint64_t>(buffer + 8, data);
+  c.Poke<uint64_t>(buffer + 16, data + 24 * 512);
+  c.Poke<uint64_t>(holder + 0x20, buffer);
+  c.Poke<uint64_t>(order, 0x140602040);
+  c.Call(first, first + 24 * n, n, holder, order);
+}
+
+// (out, first, last, function): a walk with a copy, over nothing.
+MADE_UP(14063C0F0) {
+  const uint64_t out = c.Room(0x28), record = c.Room(24), function = c.Room(0x28, 0);
+  c.Poke<uint64_t>(function + 0x20, uint64_t(c.Int(0, 1000)));
+  c.Call(out, record, record, function);
+}
+
+// --- Orders. ---
+
+// (object, on): two parts of it switched on or off; each part's slot is a function that only answers.
+MADE_UP(1406FA9F0) {
+  const uint64_t object = c.Room(0xA10, 0), holder = c.Room(0x120, 0), set = c.Room(0x100, 0);
+  c.Poke<uint64_t>(object + 0xA08, holder);
+  c.Poke<uint64_t>(holder + 0x118, set);
+  for (int which = 3; which <= 4; ++which) {
+    const uint64_t part = c.Room(0x100, 0), slots = c.Room(0x40, 0);
+    c.Poke<uint64_t>(set + 0xB0 + 8 * which, part);
+    c.Poke<uint64_t>(part, slots);
+    c.Poke<uint32_t>(part + 0x94, uint32_t(c.Int(0, 4)));
+    c.Poke<uint64_t>(slots + 0x20, 0x1405082A0);
+    c.Poke<uint64_t>(slots + 0x28, 0x140508280);
+  }
+  c.Call(object, c.Int(0, 1));
+}
+
+// (levels, list out, list of numbers, least): the numbers whose level is high enough.
+MADE_UP(140A781E0) {
+  const uint64_t levels = c.Room(0x8010, 0), to = c.Room(0x120, 0), from = c.Room(0x120, 0), more = c.Room(2 * 128, 0);
+  const int64_t n = c.One<int64_t>({0, 1, 60, 128, 129, c.Int(0, 200)});
+  c.Poke<uint32_t>(from + 0x100, uint32_t(n));
+  if (n > 128) {
+    c.Poke<uint64_t>(from + 0x108, more);
+    c.Poke<uint64_t>(from + 0x110, more + 2 * uint64_t(n - 128));
+  }
+  for (int64_t i = 0; i < n; ++i) {
+    const uint16_t number = uint16_t(c.Int(0, 400));
+    c.Poke<uint16_t>(i < 128 ? from + 2 * i : more + 2 * (i - 128), number);
+    c.Poke<uint8_t>(levels + 0x10 + number, uint8_t(c.One<int64_t>({0xFF, 0, 50, 99, 100, 101})));
+  }
+  c.Call(levels, to, from, c.One<int64_t>({0, 50, 100, 101, 255}));
+}
+
+// (record out, the man's handle, what was asked).
+MADE_UP_AT(14210ECA0, 14210E880) {
+  const uint64_t handle = c.Arg(2);  // a man's real handle: its first word leads to his number
+  const int64_t man = pes::At<uint32_t>(pes::At<uint64_t>(handle));
+  if (man < 0 || man > 21) return;
+  const uint64_t record = c.Room(0x80, 0), asked = c.Room(16);
+  c.Poke<uint32_t>(asked, uint32_t(c.Int(0, 80)));
+  Busy(c, man);
+  c.Call(record, handle, asked);
+}
+
+// The requests, each to the actions object of the man whose question is at hand. (object, a, b, point[, number])
+MADE_UP_AT(1406B4470, 140970E40) {
+  const uint64_t actions = pes::At<uint64_t>(c.Arg(1) + 0x40), man = c.Room(0x40, 0), about = c.Room(0x40, 0), point = c.Room(16);
+  c.Call(actions, man, about, point);
+}
+MADE_UP_AT(1406B44F0, 140970E40) {
+  const uint64_t actions = pes::At<uint64_t>(c.Arg(1) + 0x40), man = c.Room(0x40, 0), about = c.Room(0x40, 0), point = c.Room(16), number = c.Room(8);
+  c.Call(actions, man, about, point, number);
+}
+
+// (to, what {an object whose slots answer an id, a flag and a value}, extra): what is asked of a handler, passed on. The slots are functions of PES's
+// that only answer: a man's point (an address inside the object) and two counts of ticks.
+MADE_UP_AT(1406BA6C0, 140970E40) {
+  const uint64_t to = c.Room(0x400, 0), what = c.Room(0x4000, 0xFF), slots = c.Room(0x40, 0);
+  // The motion tables handed along: an id past their end (the object's bytes are all ones) takes the record at +8, which is empty.
+  const uint64_t tables = c.Room(16, 0), record = c.Room(912, 0);
+  c.Poke<uint64_t>(tables + 8, record);
+  c.Poke<uint64_t>(what, slots);
+  c.Poke<uint64_t>(slots + 0x18, 0x140A76240);
+  c.Poke<uint64_t>(slots + 0x30, 0x1405082A0);
+  c.Poke<uint64_t>(slots + 0x38, 0x140508280);
+  c.Call(to, what, tables);
 }

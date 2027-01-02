@@ -34,4 +34,4 @@ void SwitchParts(PesState& s) {
 
 }  // namespace
 
-PES_REPLACE_ORDERS(1406FA9F0, SwitchParts)
+PES_REPLACE(1406FA9F0, SwitchParts)

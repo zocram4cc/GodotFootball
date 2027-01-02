@@ -37,8 +37,9 @@ to 5 (wide open).
 7. Is the mate freer than the man (for a pass that turns 80° or more), is he open enough (3; the keeper 4; a hemmed in man passing ahead 2), is the way
    free, and for the keeper is no opponent before him.
 
-Of two who pass: near his own goal the more open one, then the one the opponents are farther from; elsewhere the one farther up the pitch. A dribbler
-turned from the attack with an opponent on the ball takes the mate he has to turn less to.
+Of two who pass: near his own goal the more open one; of two equally open the later one when the earlier has more metres to the nearest of the man's own
+side (PES measures to his own side here, not to the opponents), else, when those two distances differ by less than 5 m, the one farther up the pitch.
+Elsewhere the one farther up the pitch. A dribbler turned from the attack with an opponent on the ball takes the mate he has to turn less to.
 
 ## Proof
 

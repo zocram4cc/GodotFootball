@@ -199,4 +199,4 @@ void ShotKindReplaced(PesState& s) {
 
 }  // namespace
 
-PES_REPLACE_ANSWERS(14211FE20, ShotKindReplaced, 4, {s.gpr[RCX] + kShotAsked, 1})
+PES_REPLACE_ANSWERS(14211FE20, ShotKindReplaced, 4, {s.gpr[RCX] + kShotAsked, 1}, {s.gpr[4] + 0x28, 8, true})  // PES uses its fifth argument's place up

@@ -272,7 +272,7 @@ MADE_UP(140A78BB0) {
   c.Call(entries, entries + 8 * front, entries + 8 * (front + back), int64_t(front), int64_t(back), room);
 }
 // GUESS: the arguments are read off the caller's call site or assumed; made-up memory stands in for what lies on its stack.
-MADE_UP_AT(140923E90, 14092D580) { c.Call(uint64_t(0), c.Int(0, 1), c.Room(0x40, 0)); }
+MADE_UP_AT(140923E90, 14092D580) { c.Call(uint64_t(0), c.Int(0, 21), c.Room(0x600, 0)); }  // the counts are at +0x560
 // GUESS: the arguments are read off the caller's call site or assumed; made-up memory stands in for what lies on its stack.
 // The keeper's hands get what 0x1421139A0 reads at +0x38 of the man it thinks for (142112A50's second argument).
 MADE_UP_AT(140586A10, 142112A50) { c.Call(At<uint64_t>(c.Arg(2) + 0x38), At<uint32_t>(c.Arg(2) + 4), c.Int(0, 120), uint64_t(0), c.Room(8, 0)); }
@@ -415,4 +415,24 @@ MADE_UP_AT(140A6BA90, 14044CE80) {
   c.Poke(match + 0x1554, int32_t(c.Int(0, 7)));                                  // the restart
   c.Poke(match + 0x1574, int32_t(c.Int(0, 6)));                                  // the phase
   c.Call();
+}
+
+// ---- A man held by the dead ball: named by his side's analysis a moment ago, with one of the two side tests true or not ----
+void pes_fn_140A3AEE0(PesState& s);
+void pes_fn_140A489A0(PesState& s);
+MADE_UP_AT(1409243F0, 1409243F0) {
+  const uint64_t self = c.Arg(1), match = At<uint64_t>(c.Main() + 0x270), side_object = At<uint64_t>(At<uint64_t>(self + 0x7E0) + 0x18);
+  const uint32_t man = At<uint32_t>(self + 0x18);
+  const int side = man >= 11 && man < 22;
+  c.Poke(match + 0x116C, int32_t(c.One<int>({1, 1, 1, 2, 0})));  // the tests answer only in play (1); 2 is stopped
+  // The naming (the record at +0x24F2C): the tick (+8), the side (+0x14), the man's number in his squad (+0x18).
+  c.Poke(side_object + 0x24F34, int32_t(At<int32_t>(match + 0x1198) - c.Int(0, 400)));
+  c.Poke(side_object + 0x24F40, int32_t(c.Chance(0.9) ? side : side ^ 1));
+  c.Poke(side_object + 0x24F44, pes::CallFromPesFrame<uint32_t>(c.s, pes_fn_140A3AEE0, c.Squad(side), man));
+  c.Poke(side_object + 0x24FE0, int32_t(c.Chance(0.4)));  // 0x140A4C6B0
+  c.Poke(side_object + 0x24FE4, int32_t(c.Chance(0.4)));  // 0x140A4C680
+  const uint64_t clip = pes::CallFromPesFrame<uint64_t>(c.s, pes_fn_140A489A0, c.Main(), man);
+  c.Poke(clip + 0x6C, uint8_t(c.Chance(0.2)));   // a scene runs
+  c.Poke(clip + 0x04, int32_t(c.Int(0, 2)));     // its number
+  c.Call(self);  // not as given: the two lookups above have used the registers
 }

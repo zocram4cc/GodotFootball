@@ -36,6 +36,8 @@ static_assert(kLocalsAt + sizeof(Locals) <= kFrame);
 
 class Asked : public Match {
  public:
+  uint64_t eighth_ = 0;  // where the eighth argument lies
+ public:
   Asked(PesState& s, Locals& l, uint64_t asking, uint64_t detail, uint64_t flag9, uint64_t fifth, uint64_t sixth, uint64_t mind, int side)
       : s_(s), l_(l), asking_(asking), detail_(detail), flag9_(flag9), fifth_(fifth), sixth_(sixth), mind_(mind),
         man_(At<uint32_t>(asking + kAskingMan)), teams_(At<uint64_t>(asking + kAskingTeams)), side_(side) {}
@@ -45,7 +47,10 @@ class Asked : public Match {
   uint16_t Frame(uint32_t player) override { return pes::touch::DoingOf(s_, player).frame; }
   uint16_t ContactFrame(uint32_t player) override { return pes::touch::DoingOf(s_, player).contact_frame; }
   bool IsTimed(int action) override { return Ask<bool>(pes_fn_140A6E450, action); }
-  bool ContactNow() override { return Ask<bool>(pes_fn_140A6E220, AddressOf(pes::touch::DoingOf(s_, man_))); }
+  bool ContactNow() override {
+    At<uint32_t>(eighth_) &= 0xFF;  // PES stores the answer's byte as four into its caller's eighth argument slot
+    return Ask<bool>(pes_fn_140A6E220, AddressOf(pes::touch::DoingOf(s_, man_)));
+  }
   bool IsReceiving(int action) override { return Ask<bool>(pes_fn_140A6E150, action) || Ask<bool>(pes_fn_140A6E5E0, action); }
   bool IsKind320(int action) override { return Ask<bool>(pes_fn_140A6E320, action); }
   bool Check863350() override { return Ask<bool>(pes_fn_141863350, asking_); }
@@ -150,10 +155,13 @@ void Run(PesState& s) {
   s.gpr[RSP] = entry - kFrame;  // 16-aligned, as PES's is; Locals wants that
   Locals& locals = *new (reinterpret_cast<void*>(s.gpr[RSP] + kLocalsAt)) Locals{};
   Asked match(s, locals, asking, detail, flag9, fifth, sixth, mind, side);
+  match.eighth_ = entry + kEighth;
   ChooseTouch(match, pes::At<Choice>(choice), pes::At<Detail>(detail), pes::At<Mind>(mind), locals, side);
+  pes::At<uint8_t>(entry + kEighth) = locals.b;  // PES's own byte lies in that slot
   s.gpr[RSP] = entry;
 }
 
 }  // namespace
 
-PES_REPLACE_ORDERS(1421139A0, Run)
+PES_REPLACE_ORDERS(1421139A0, Run, {s.gpr[RCX], sizeof(Choice)}, {s.gpr[R8], sizeof(Detail)},
+                   {pes::At<uint64_t>(s.gpr[RSP] + kEighth), sizeof(Mind)}, {s.gpr[RSP] + kEighth, 4})

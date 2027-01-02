@@ -66,4 +66,4 @@ void GoalPoint(PesState& s) {
 
 }  // namespace
 
-PES_REPLACE_ANSWERS(14058EEE0, GoalPoint, 8, {s.gpr[1], 12})
+PES_REPLACE_ANSWERS(14058EEE0, GoalPoint, 8, {s.gpr[1], 12}, {s.gpr[RSP] + 0x28, 4})

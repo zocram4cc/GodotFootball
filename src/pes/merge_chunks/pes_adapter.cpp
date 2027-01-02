@@ -97,4 +97,4 @@ void MergeBack(PesState& s) {
 
 PES_REPLACE(140A78480, MergeBack,
             {s.rd(s.gpr[RSP] + 0x28, 8) - ((s.gpr[RDX] - s.gpr[RCX]) + (s.gpr[R9] - s.gpr[R8])), (s.gpr[RDX] - s.gpr[RCX]) + (s.gpr[R9] - s.gpr[R8])})
-PES_REPLACE_ORDERS(14063BC10, MergeChunks)
+PES_REPLACE(14063BC10, MergeChunks, {s.gpr[R8] + 0x20, 8})

@@ -75,6 +75,7 @@ void Turn::Run() {
       if (!match.ContactNow()) past_contact = true;
     }
   }
+  locals.b = past_contact;  // PES keeps it in this byte
   const bool kicking = uint32_t(action - 2) <= 1 || action == 55;
   locals.order = match.Order();
   const bool order_67_to_75 = uint32_t(locals.order - 67) <= 8;

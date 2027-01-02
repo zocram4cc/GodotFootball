@@ -892,7 +892,7 @@ PES_REPLACE(140679D00, TurningTheOtherWay, {s.gpr[R9], 1}, {At<uint64_t>(s.gpr[R
             {At<uint64_t>(s.gpr[RSP] + 0x38), 4})
 PES_REPLACE_ANSWERS(140521BB0, WhichDefenderToGiveUp, 4)
 PES_REPLACE(14063BD70, SortFew, {s.gpr[RCX], s.gpr[RDX] - s.gpr[RCX]})
-PES_REPLACE_ANSWERS(14063B450, MergeRuns, 8, {s.gpr[RCX], 40})
+PES_REPLACE_ANSWERS(14063B450, MergeRuns, 8, {s.gpr[RCX], 40}, {pes::At<uint64_t>(s.gpr[RSP] + 0x30) + 0x20, 8})
 PES_REPLACE(140923B40, CountHowHeWonIt, {s.gpr[R8] + 0x650, 4}, {s.gpr[R8] + 0x65C, 4})
 PES_REPLACE_ANSWERS(14063C360, FindTheFirstAfter, 8)
 PES_REPLACE_ANSWERS(14063A290, SetUpRecord, 8, {s.gpr[RCX], 0x74})

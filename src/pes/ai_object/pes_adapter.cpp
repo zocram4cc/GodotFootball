@@ -114,7 +114,8 @@ void Add(PesState& s) {
 
 }  // namespace
 
-PES_REPLACE_ORDERS(140921170, LetGo, {s.gpr[RCX], 0x28})
+PES_REPLACE_ORDERS(140921170, LetGo, {s.gpr[RCX], 0x28},
+                   {(pes::At<uint64_t>(s.gpr[RCX] + 0x10) ? pes::At<uint64_t>(s.gpr[RCX] + 0x10) : s.gpr[RCX]) + 0x18, 4})
 PES_REPLACE_ANSWERS(140921B20, Reset, 0, {s.gpr[RCX], 0x19E0})
 PES_REPLACE_ORDERS(140922FF0, Block, {s.gpr[RCX], 0x28})
 PES_REPLACE_ORDERS(140923200, Open, {s.gpr[RCX], 0x28})

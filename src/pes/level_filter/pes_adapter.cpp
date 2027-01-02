@@ -54,4 +54,4 @@ void LevelFilter(PesState& s) {
 
 }  // namespace
 
-PES_REPLACE_ORDERS(140A781E0, LevelFilter, {s.gpr[RDX], kCount + 4})
+PES_REPLACE(140A781E0, LevelFilter, {s.gpr[RDX], kCount + 4})

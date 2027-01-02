@@ -44,4 +44,4 @@ void Run(PesState& s) {
 
 }  // namespace
 
-PES_REPLACE_ORDERS(14050C3E0, Run)
+PES_REPLACE_ORDERS(14050C3E0, Run, {s.gpr[RCX] + 0xD0, 16}, {pes::At<uint64_t>(s.gpr[RCX] + 0x3C0) + 0x6C, 16})

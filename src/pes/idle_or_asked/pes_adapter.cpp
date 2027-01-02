@@ -71,4 +71,4 @@ void IdleOrAsked(PesState& s) {
 
 }  // namespace
 
-PES_REPLACE_ORDERS(14210ECA0, IdleOrAsked)
+PES_REPLACE(14210ECA0, IdleOrAsked, {s.gpr[RCX] + 0x4, 4}, {s.gpr[RCX] + 0x24, 0x26})
