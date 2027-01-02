@@ -106,7 +106,7 @@ class Think {
     const uint64_t at = reinterpret_cast<uint64_t>(&mark) + kMarkAt;
     const bool hit = Ask<uint8_t>(pes_fn_140A90C20, stack_ + kOne, stack_ + kHeading, stack_ + kLaneFrom, stack_ + kLaneTo, at,
                                   stack_ + (edge == 0 ? kPointOne : kEntry)) != 0;
-    if (!hit || At<float>(stack_ + kHeading) < 0) return false;
+    if (!hit || !(At<float>(stack_ + kHeading) >= 0)) return false;
     along = At<float>(stack_ + kOne);
     return true;
   }
