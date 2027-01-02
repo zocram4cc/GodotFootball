@@ -85,6 +85,8 @@ void TakeOrderBack(PesState& s) {
   const int64_t number = int32_t(s.gpr[RDX]);
   GiveOrder(s, team, number, 0);
   std::memset(reinterpret_cast<void*>(TargetOf(team, number)), 0, kIsSure + 1);
+  StackRoom room(s, 0x28);
+  room.JumpTo(pes_fn_140A85AA0, TargetOf(team, number) + kDetail, 0);  // PES clears the detail once more
 }
 void SetTarget(PesState& s) { At<Place>(TargetOf(s.gpr[RCX], int32_t(s.gpr[RDX]))) = At<Place>(s.gpr[R8]); }
 void SetFacing(PesState& s) { At<Place>(TargetOf(s.gpr[RCX], int32_t(s.gpr[RDX])) + kFacing) = At<Place>(s.gpr[R8]); }
@@ -241,7 +243,7 @@ void NthNearestTo(PesState& s) {
 void ThirdOfThePitch(PesState& s) {
   constexpr float kFront_m = 22, kBack_m = -28;
   const float along = float(int(int8_t(s.gpr[RDX]))) * At<float>(s.gpr[RCX]);
-  s.gpr[RAX] = kBack_m < along ? uint32_t(along < kFront_m) : 2;
+  s.gpr[RAX] = !(kBack_m >= along) ? uint32_t(!(along >= kFront_m)) : 2;  // a NaN is the middle third
 }
 void BearingOfWay(PesState& s) {
   At<float>(s.gpr[RCX]) = int8_t(s.gpr[RDX]) == -1 ? 270.0f : 90.0f;
