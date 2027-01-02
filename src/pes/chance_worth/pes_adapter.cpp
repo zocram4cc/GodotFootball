@@ -308,7 +308,7 @@ class RunIn {
       if (goal_area_across > across) return false;
       if (kRunIn.central_ball_across_m > std::fabs(Z(mine_) - Z(ball_))) return false;
     }
-    if (!(along <= box + kRunIn.past_box_m)) return false;
+    if (along > box + kRunIn.past_box_m) return false;
     if (!Ask<bool>(pes_fn_140A4C9A0, match_ai_, player_, kRunIn.asked_behind_m) && box - kRunIn.deep_enough_m > way_ * X(mine_)) return false;
     if (Ask<bool>(pes_fn_140A4C9A0, match_ai_, player_, 0.0f)) return false;
     if (std::fabs(X(mine_) - X(ball_)) > kRunIn.ball_along_m) return false;
@@ -333,7 +333,7 @@ class RunIn {
     his_ = Ask<uint64_t>(pes_fn_140A48A10, Main(), marker_);
     if (std::fabs(Z(his_ + kBodyX)) > std::fabs(Z(mine_))) return false;
     if (std::fabs(Z(mine_) - Z(his_ + kBodyX)) > kRunIn.marker_across_m) return false;
-    if (!(X(mine_) * way_ <= X(his_ + kBodyX) * way_) && !(std::fabs(X(mine_) - X(his_ + kBodyX)) <= kRunIn.level_with_marker_m)) return false;
+    if (X(mine_) * way_ > X(his_ + kBodyX) * way_ && std::fabs(X(mine_) - X(his_ + kBodyX)) > kRunIn.level_with_marker_m) return false;
     if (Turn(heading_, At<float>(his_ + kBodyFacing)) > kRunIn.marker_open_deg) return true;
 
     Vec3 moves{};
@@ -356,8 +356,8 @@ class RunIn {
     const float toward_ball = pes::chance_worth::Side(Z(ball_) - Z(mine_));
     const float z0 = toward_ball + Z(his_ + kBodyX);
     float x = way_ * kRunIn.beyond_line_m + line;
-    if (!(std::fabs(my_x - x) <= kRunIn.at_most_ahead_m)) x = way_ * kRunIn.at_most_ahead_m + my_x;
-    if (!(line_ahead <= way_ * x)) x = line;
+    if (std::fabs(my_x - x) > kRunIn.at_most_ahead_m) x = way_ * kRunIn.at_most_ahead_m + my_x;
+    if (line_ahead > way_ * x) x = line;
 
     alignas(16) uint8_t list[kListBytes];
     const uint64_t places = reinterpret_cast<uint64_t>(list);
