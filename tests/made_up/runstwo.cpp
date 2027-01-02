@@ -10,6 +10,7 @@ void pes_fn_140A3E190(PesState& s);
 void pes_fn_140A3E880(PesState& s);
 void pes_fn_140A48910(PesState& s);
 void pes_fn_14063BD70(PesState& s);
+void pes_fn_140A489D0(PesState& s);
 
 using pes::made_up::Case;
 using pes::At;
@@ -257,14 +258,15 @@ MADE_UP_AT(140A7B7A0, 1404621D0) {
   }
   c.Call(record, analysis, events, teams + 0x260, teams + 0x250, match, teams + 0x40, teams + 0x1A0);
 }
-// (an action, b, c, d): may another follow it; as 0x140600A80 asks, the action the match's own.
-MADE_UP_AT(140600620, 140600A80) {
-  const uint64_t action = c.Arg(4), b = c.Arg(3) & 0xFF, third = c.Arg(5), fourth = c.Arg(6);
-  c.Poke(action + 0x77, uint8_t(c.Chance(0.2)));
+// (an action): not held, under way by one of three numbers, of one of eight kinds, then 0x1405FFD60 decides. No match asks 0x140600A80, so the
+// action is made here; kinds 0x1405FFD60 would read the man of are left to it with an action of zeroes.
+MADE_UP(140600620) {
+  const uint64_t action = c.Room(0x400, 0);
+  c.Poke(action + 0x77, uint8_t(c.Chance(0.15)));
   c.Poke(action + 0x2D8, Edge(c, {0.1599999964237213f, 0.0f, 1.0f}));
   c.Poke(action + 0x2DC, Edge(c, {0.5f, 0.0f, 1.0f})), c.Poke(action + 0x2E0, Edge(c, {0.5f, 0.0f, 1.0f}));
-  c.Poke(action + 0x2D0, int32_t(c.Int(5, 30)));
-  c.Call(action, b, third, fourth);
+  c.Poke(action + 0x2D0, int32_t(c.One<int>({0, 6, 8, 10, 11, 12, 13, 16, 17, 18, 19, 23, 24, 25, 26, 27, 29, 40})));
+  c.Call(action, uint64_t{0}, uint64_t{0}, uint64_t{0});
 }
 // ---- PES's stable sort of records of 24 bytes: the comparison is the one its insertion sort (0x14063BD70) is handed. ----
 namespace {
@@ -308,7 +310,8 @@ MADE_UP_AT(14063B450, 14063BD70) {
   const uint64_t a = Records(c, first, have, order, left, true), b = Records(c, first, have, order, right, true);
   const uint64_t room = c.Room(24 * 40, 0), ends = c.Room(0x18, 0), to = c.Room(0x28, 0);
   c.Poke(ends + 8, room), c.Poke(ends + 0x10, room + 24 * 40), c.Poke(to + 0x20, ends);
-  c.Call(c.Room(0x28, 0), a, a + 24 * left, b, b + 24 * right, to, order, uint8_t(c.Int(0, 1)));
+  const uint64_t out = c.Room(0x28, 0);
+  c.Call(out, a, a + 24 * left, b, b + 24 * right, to, order, uint8_t(c.Int(0, 1)));
 }
 // (first, last, count, the room, the comparison): the merge sort through the room, asked as the stable sort asks it.
 MADE_UP_AT(140A78530, 140A79240) {
@@ -321,4 +324,84 @@ MADE_UP_AT(140A78530, 140A79240) {
   c.Poke(ends, store), c.Poke(ends + 8, store), c.Poke(ends + 0x10, store + 8 * 256), c.Poke(room + 0x20, ends);
   (void)buffer;
   c.Call(list, list + 8 * count, int64_t{count}, room, order);
+}
+
+// ---- Those that give orders: compared in a copy of the match, like any other (pes_check.cpp). ----
+
+// (the thinking object): what 0x14050B490 is handed.
+MADE_UP_AT(14050C3E0, 14050B490) {
+  const uint64_t object = c.Arg(1);
+  const uint64_t match = At<uint64_t>(c.Main() + kMainMatch);
+  c.Poke(match + 0x1168, int32_t(c.One<int>({-1, 0, 1, 2, 3, 6, 9, 10, 11, 100})));
+  c.Poke(object + 0x0C, uint32_t(c.Int(0, 2))), c.Poke(object + 0x10, uint32_t(c.Int(0, 2)));
+  c.Poke(object + 0x9C, uint8_t(c.Int(0, 1))), c.Poke(object + 0xDC, uint32_t(c.Int(0, 1)));
+  c.Call(object);
+}
+// (an AI object's record): what 0x140925470 keeps at +0x1A488.
+MADE_UP_AT(140921170, 140925470) {
+  const uint64_t record = c.Arg(1) + 0x1A488;
+  if (c.Chance(0.25)) c.Poke(record + 0x20, uint64_t{0});
+  const uint64_t resource = At<uint64_t>(record + 0x10);
+  if (resource) c.Poke(resource + 0x18, int32_t(c.Int(0, 1)));
+  c.Call(record);
+}
+MADE_UP_AT(140922FF0, 140925470) {
+  const uint64_t record = c.Arg(1) + 0x1A488;
+  if (c.Chance(0.5)) c.Poke(record + 0x20, uint64_t{0});
+  c.Call(record);
+}
+MADE_UP_AT(140923200, 140925470) {
+  const uint64_t record = c.Arg(1) + 0x1A488, first = c.Room(16, 0), second = c.Room(16, 0);
+  c.Poke(first, uint8_t{'a'}), c.Poke(second, uint8_t{'b'});
+  if (c.Chance(0.7)) c.Poke(record + 0x08, uint8_t{0});
+  c.Call(record, c.Chance(0.2) ? 0 : first, c.Chance(0.2) ? 0 : second);
+}
+// (the shoot-out {+0x14 who began, +0x164 turn, +0x16C the other's number, +0x170 this one's}): the man to shoot.
+MADE_UP_AT(140A6A020, 140639100) {
+  const uint64_t shoot_out = c.Room(0x180, 0);
+  c.Poke(shoot_out + 0x14, int32_t(c.Int(0, 1))), c.Poke(shoot_out + 0x164, int32_t(c.Int(0, 2)));
+  c.Poke(shoot_out + 0x16C, int32_t(c.Int(0, 10))), c.Poke(shoot_out + 0x170, int32_t(c.Int(0, 10)));
+  c.Call(shoot_out);
+}
+MADE_UP_AT(140926C90, 140926B00) {
+  const uint64_t asker = c.Arg(1), match = c.Arg(2), set_piece = c.Arg(3), pad = c.Arg(4);
+  c.Call(asker, c.Chance(0.05) ? 0 : match, c.Chance(0.05) ? 0 : set_piece, pad);
+}
+// (a run's asker, the answer): as 0x140928FC0 asks it.
+MADE_UP_AT(14092ED30, 140928FC0) { c.Call(c.Arg(1), c.Arg(2)); }
+// (a man's record, his tick's asker, a man): as 0x142110C90 asks it.
+MADE_UP_AT(14063C9F0, 142110C90) {
+  const uint64_t owner = c.Arg(1), tick = c.Arg(2);
+  const uint64_t asker = At<uint64_t>(tick + 0x38);
+  c.Call(owner + 0x1C, asker, c.Chance(0.9) ? uint32_t(c.Int(0, 21)) : uint32_t(c.One<int>({22, 25, 255})));
+}
+// (the coach's bench): the side's own man brought on.
+MADE_UP_AT(140523390, 140521090) {
+  const uint64_t bench = c.Arg(1);
+  const int side = At<int32_t>(bench + 8);
+  const uint64_t match = At<uint64_t>(c.Main() + kMainMatch), pads = At<uint64_t>(c.Main() + 0x180);
+  const uint64_t team = Where(c, pes_fn_140A489D0, c.Main(), side);
+  // The controller's own man: one of the sheet's, as a rule from the bench.
+  const int slot = int(c.Chance(0.85) ? c.Int(11, 22) : c.Int(0, 39));
+  c.Poke(pads + 0x10DC, At<uint64_t>(team + 0xD8 + 296 * slot));
+  c.Poke(match + 0x1168, int32_t(c.One<int>({0, 1, 2, 2, 3, 3, 3, 4})));
+  c.Call(bench);
+}
+// (the coach's bench): who goes off.
+MADE_UP_AT(140521E40, 140521090) {
+  const uint64_t bench = c.Arg(1);
+  const int side = At<int32_t>(bench + 8);
+  const uint64_t team = c.Team(side), match = At<uint64_t>(c.Main() + kMainMatch);
+  for (int place = 0; place < 11; ++place) {
+    if (c.Chance(0.6)) c.Poke(team + 0x4C00 + 4 * place, int32_t(c.One<int>({0, 7, 8, 9, 7, 8, 9, 12})));
+    if (c.Chance(0.1)) c.Poke(match + 0x1748 + side * 11 + place, uint8_t{0});
+  }
+  c.Call(bench);
+}
+// (the choice, what asks, the detail, a flag byte, an int, a byte, a byte, the mind): as 0x142112A50 asks it.
+MADE_UP_AT(1421139A0, 142112A50) {
+  const uint64_t choice = c.Arg(1), asking = c.Arg(2), detail = c.Arg(3), flag9 = c.Arg(4), mind = c.Arg(5);
+  const uint64_t fifth = c.Room(4, 0), sixth = c.Room(1, 0);
+  c.Poke(fifth, int32_t(c.Int(0, 3))), c.Poke(sixth, uint8_t(c.Int(0, 1)));
+  c.Call(choice, asking, detail, flag9, fifth, sixth, uint64_t(c.Int(0, 1)), mind);
 }

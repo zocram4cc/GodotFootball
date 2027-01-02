@@ -43,4 +43,4 @@ void MergePass(PesState& s) {
 
 }  // namespace
 
-PES_REPLACE_ANSWERS(14063BAD0, MergePass, 0)
+PES_REPLACE_ANSWERS(14063BAD0, MergePass, 0, {s.gpr[R8], pes::At<uint64_t>(s.gpr[RSP] + kCountAt) * kBytes})
