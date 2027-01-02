@@ -14,7 +14,7 @@ struct Numbers {
   // How far he may turn for it; any way for a mate nearer than this.
   float any_way = 10, turned = 90;
   int low_pass = 70, one_touch_pass_adds = 20;
-  float turned_first_time = 117;   // the ball still comes to him, and his Low Pass is over that
+  float turned_first_time = 116.99999237060547f;  // the ball still comes to him, and his Low Pass is over that. PES's number: one step under 117
   float alone_squared = 25, turned_alone = 140;  // he has the ball, and no opponent is nearer than 5 m
   float ahead_s = 0.5f, goal_within = 15;        // the mate, half a second later, straight in front of the goal
 };
