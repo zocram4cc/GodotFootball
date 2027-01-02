@@ -16,11 +16,12 @@ bool AnotherRunsThatDepth(Match& match) {
   if (stands != wanted && goes != wanted) return false;
   const float place_z = match.PlannedPlace(man).z;
   if (match.StaysInsideTheBall() && std::fabs(place_z) > std::fabs(match.Ball().z)) return false;
-  // PES asks the same man's word in every turn of the loop: a word for him answers no.
+  // PES asks the man's own word in every turn of the loop and skips the turn when he has none, which the check above requires: so it answers no
+  // every time. Kept as PES has it (0x14068BF10).
   const int index = match.IndexInSide();
   bool somebody = false;
   for (int at = 0; at < int(kTeamSize) && !somebody; ++at) {
-    if (match.CoachsWord(index) != kNoWord) continue;
+    if (match.CoachsWord(index) == kNoWord) continue;
     const uint32_t mate = uint32_t(side) * kTeamSize + uint32_t(at);
     if (!match.CanTakePart(mate)) continue;
     // Himself among them.
