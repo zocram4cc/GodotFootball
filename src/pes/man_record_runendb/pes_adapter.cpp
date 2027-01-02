@@ -33,7 +33,7 @@ class Asked : public pes::man_record::Match {
   Asked(PesState& s, uint64_t record, uint64_t asker) : s_(s), record_(record), asker_(asker) {}
 
   void Gather(uint32_t man) override {
-    side_ = man >= pes::man_record::kTeamSize;
+    side_ = int32_t(man) >= int32_t(pes::man_record::kTeamSize);  // signed, as PES: a man below nought is of the first side
     pads_ = At<uint64_t>(Main() + kMainPads);
     side_record_ = Ask<uint64_t>(pes_fn_140A489D0, Main(), side_);
     team_ = Ask<uint64_t>(pes_fn_140A48A30, Main(), side_);
