@@ -9,6 +9,7 @@
 #include "pes_match_addresses.hpp"
 #include "pes_match_heap.hpp"
 #include "pes_match_process.hpp"
+#include "pes_match_real.hpp"
 
 void pes_fn_1415A756C(PesState& s);
 
@@ -52,17 +53,21 @@ void RunLoadQueues() {
   if (const uint64_t crests = At<uint64_t>(kCrests); crests && At<uint32_t>(crests + kCrestsStep) != kCrestsThere && At<uint64_t>(At<uint64_t>(kDataSlot) + kSettings)) Run({kStepCrests, crests, 0});
 }
 
-// The two file threads' work on everything PES has asked for.
-void ReadAskedFiles() {
+// The two file threads' work on everything PES has asked for: as in PES on a PC that reads faster than it plays, a file is read and unpacked by the next frame.
+// It says whether there was any.
+bool ReadAskedFiles() {
+  bool read = false;
   for (GameFiles::Asked& file : g_files.Take()) {
     const uint64_t handle = file.handle, vtable = At<uint64_t>(handle);
     if (file.vtable && file.vtable != vtable) continue;  // given back before it was submitted
     file.vtable = vtable;
-    const uint8_t state = At<uint8_t>(handle + kFileState);
-    if (state == kToRead) TakeFromList(kReadThread, handle), Run({kReadFile, handle, 0});
-    if (state == kToUnpack) TakeFromList(kUnpackThread, handle), Run({kUnpackFile, handle, 0});
-    if (state <= kToUnpack) g_files.Wait(std::move(file));
+    const auto state = [handle] { return At<uint8_t>(handle + kFileState); };
+    read |= state() == kToRead;
+    if (state() == kToRead) TakeFromList(kReadThread, handle), Run({kReadFile, handle, 0});
+    if (state() == kToUnpack) TakeFromList(kUnpackThread, handle), Run({kUnpackFile, handle, 0});
+    if (state() <= kToUnpack) g_files.Wait(std::move(file));
   }
+  return read;
 }
 
 // fox::RawFile's file into the buffer it makes for it; marks the object as failed when there is none.
@@ -158,8 +163,8 @@ bool GameFiles::Load(const char* path) {
 }
 
 void ReadFiles() {
-  RunLoadQueues();
-  ReadAskedFiles();
+  do RunLoadQueues();
+  while (ReadAskedFiles() && BesideReal());  // the original's main loop goes on while the recorder holds its match, and asks for three files more each time
   std::erase_if(g_files.Absent(), [](uint64_t file) { return TakeFromList(kReadThread, file); });
 }
 
