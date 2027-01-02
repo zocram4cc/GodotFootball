@@ -66,7 +66,7 @@ float StepAlong(float bearing, float length) {
   if (bearing >= kQuarterTurn_deg) bearing = kHalfTurn_deg - bearing;
   const float place = bearing / kQuarterTurn_deg * float(kSinesInAQuarterTurn);
   // PES multiplies by a 1 or -1 it holds in a register, so a length that is no number keeps its sign; a compiler negates it instead.
-  const float signed_length = std::isnan(length) ? length : sign * length;
+  const float signed_length = std::isnan(length) ? length + length : sign * length;
   const int step = int(place);
   if (unsigned(step) >= unsigned(kSinesInAQuarterTurn)) return signed_length;
   const float beyond = place - float(step);

@@ -171,9 +171,13 @@ void NearestOnLine(PesState& s) {
   constexpr float kNoLength = 1.1920928955078125e-07f;
   const Place a = At<Place>(s.gpr[RDX]), b = At<Place>(s.gpr[R8]);
   const Place& point = At<Place>(s.gpr[R9]);
-  const float across = b.across - a.across, along = b.along - a.along, squared = across * across + along * along;
+  // A product or sum of two values that are no number keeps the sign of the first; the compiler swaps operands, so PES's order is spelt out.
+  const auto times = [](float x, float y) { return std::isnan(x) ? x + x : x * y; };
+  const auto plus = [](float x, float y) { return std::isnan(x) ? x + x : x + y; };
+  const float across = b.across - a.across, along = b.along - a.along, squared = plus(times(across, across), times(along, along));
   if (kNoLength > squared) return AnswerYes(s, false);
-  const float ahead = along * point.along + point.up * 0.0f + across * point.across, behind = along * a.along + 0.0f + across * a.across;
+  const float ahead = plus(plus(times(along, point.along), times(point.up, 0.0f)), times(across, point.across));
+  const float behind = plus(plus(times(along, a.along), 0.0f), times(across, a.across));
   At<float>(s.gpr[RCX]) = (ahead - behind) / squared;
   AnswerYes(s, true);
 }
