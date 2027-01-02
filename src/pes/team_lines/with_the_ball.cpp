@@ -30,8 +30,9 @@ class WithTheBall {
   // At a throw-in the forwards stay on this side of the opponents' back line. PES compares its place along the pitch with one in the team's own frame.
   float BeforeTheirBackLine(float front) const {
     const float theirs = team_.opponents_line_on_the_pitch;
-    if (!now_.Taking(Restart::kThrowIn) || std::abs(theirs) >= std::abs(front) || (theirs >= 0) != (front >= 0)) return front;
-    return front >= 0 ? std::abs(theirs) : -std::abs(theirs);
+    // written so that a NaN goes PES's way
+    if (!now_.Taking(Restart::kThrowIn) || !(std::abs(front) > std::abs(theirs)) || (0 > theirs) != (0 > front)) return front;
+    return 0 > front ? -std::abs(theirs) : std::abs(theirs);
   }
 
   Line Midfield(const Lines& lines) const {

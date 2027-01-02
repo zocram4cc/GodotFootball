@@ -141,6 +141,7 @@ class Reader {
         .restart_step_two = At<int32_t>(match + kMatchRestartStep) == 2,
         .short_goal_kick = At<int32_t>(match + kMatchGoalKickKind) == kShort,
         .short_free_kick = Call<bool>(s_, pes_fn_140A63880),
+        .long_goal_kick = At<int32_t>(match + kMatchGoalKickKind) == 0,
         .goal_kick_was_last = At<int32_t>(newest) == kEventRestart && At<int32_t>(newest + kEventVariant) == kVariantGoalKick,
         .free_kick = {},
         .rearmost_outfielder = {},
