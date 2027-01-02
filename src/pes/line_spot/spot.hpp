@@ -15,7 +15,7 @@ bool AsksAboutTheSpot(World& he, Spot& spot, const Numbers& n = {}) {
   spot = {line, 0.0f, z};
   he.MovesPastTheLine(spot, n.past_line_m);
   const float farthest = he.HalfLength() - n.short_of_goal_line_m;
-  if (!(std::fabs(spot.x) <= farthest)) spot.x = farthest * (0.0f <= spot.x ? 1.0f : -1.0f);
+  if (std::fabs(spot.x) > farthest) spot.x = farthest * (0.0f <= spot.x ? 1.0f : -1.0f);  // not a number stays
   return he.Asks(spot);
 }
 
