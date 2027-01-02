@@ -18,11 +18,11 @@ bool IsStillHeld(Man& he, const Numbers& n = kPes) {
   if (!he.SceneRuns() && he.SceneNumber() == 0) return stopped;
   const bool first_is_soon = he.FirstTimeIsUnder(n.soon_s);
   const bool second_is_near = he.SecondNumberIsUnder(n.near_under);
-  if (he.EitherOfTwoSideTests()) return true;  // OPEN what 0x140A4C680 and 0x140A4C6B0 test
+  const bool held = first_is_soon || second_is_near || stopped;
+  if (he.EitherOfTwoSideTests()) return held;  // OPEN what 0x140A4C680 and 0x140A4C6B0 test
   if (he.SceneRuns()) return true;
   if (!he.IsInSideState(3) && !he.IsInSideState(4)) return stopped;
-  if (he.TheEventForbidsIt()) return stopped;
-  return first_is_soon || second_is_near || stopped;
+  return he.TheEventForbidsIt() ? stopped : held;
 }
 
 }  // namespace pes::dead_ball_hold

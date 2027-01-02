@@ -416,3 +416,23 @@ MADE_UP_AT(140A6BA90, 14044CE80) {
   c.Poke(match + 0x1574, int32_t(c.Int(0, 6)));                                  // the phase
   c.Call();
 }
+
+// ---- A man held by the dead ball: named by his side's analysis a moment ago, with one of the two side tests true or not ----
+void pes_fn_140A3AEE0(PesState& s);
+void pes_fn_140A489A0(PesState& s);
+MADE_UP_AT(1409243F0, 1409243F0) {
+  const uint64_t self = c.Arg(1), match = At<uint64_t>(c.Main() + 0x270), side_object = At<uint64_t>(At<uint64_t>(self + 0x7E0) + 0x18);
+  const uint32_t man = At<uint32_t>(self + 0x18);
+  const int side = man >= 11 && man < 22;
+  c.Poke(match + 0x116C, int32_t(c.One<int>({1, 1, 1, 2, 0})));  // the tests answer only in play (1); 2 is stopped
+  // The naming (the record at +0x24F2C): the tick (+8), the side (+0x14), the man's number in his squad (+0x18).
+  c.Poke(side_object + 0x24F34, int32_t(At<int32_t>(match + 0x1198) - c.Int(0, 400)));
+  c.Poke(side_object + 0x24F40, int32_t(c.Chance(0.9) ? side : side ^ 1));
+  c.Poke(side_object + 0x24F44, pes::CallFromPesFrame<uint32_t>(c.s, pes_fn_140A3AEE0, c.Squad(side), man));
+  c.Poke(side_object + 0x24FE0, int32_t(c.Chance(0.4)));  // 0x140A4C6B0
+  c.Poke(side_object + 0x24FE4, int32_t(c.Chance(0.4)));  // 0x140A4C680
+  const uint64_t clip = pes::CallFromPesFrame<uint64_t>(c.s, pes_fn_140A489A0, c.Main(), man);
+  c.Poke(clip + 0x6C, uint8_t(c.Chance(0.2)));   // a scene runs
+  c.Poke(clip + 0x04, int32_t(c.Int(0, 2)));     // its number
+  c.Call(self);  // not as given: the two lookups above have used the registers
+}
