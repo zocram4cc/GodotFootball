@@ -54,8 +54,9 @@ int ByWhatGoesOn(Man& m, float d, const Numbers& n) {
 
   bool urged = m.IsCalledOn();
   if (m.IsAManOnMove65()) urged = true;
+  const bool team_byte = m.TeamByte255();  // PES looks his team up whatever the event
   if (event == 2) {
-    if (m.TeamByte255() && uint32_t(result) < 2) result = 2;
+    if (team_byte && uint32_t(result) < 2) result = 2;
   } else if (event == 1 || event == 45) {
     if (uint32_t(result) < 2) result = 2;
     if (urged) m.AsksTheTickRate();
