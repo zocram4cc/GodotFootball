@@ -209,7 +209,7 @@ class Seeing {
     if (!(ball_kmh > n.ball_faster_than)) return at_least;
     if (!senses_.has_the_ball) return FramesUntilNearest(senses_.ball);
     const Vec3& meeting = At<Vec3>(Ball() + kBallMeetingPlace);
-    return meeting.y < 0 ? at_least : FramesUntilNearest(meeting);
+    return !(meeting.y >= 0) ? at_least : FramesUntilNearest(meeting);
   }
   uint32_t FramesUntilNearest(const Vec3& place) {
     float nearest = SquaredDistance(BallIn(0), place);
@@ -230,7 +230,7 @@ class Seeing {
     const auto& n = n_.space;
     const float heading = At<float>(Team() + kTeamHeading);
     const Vec3& at = At<Vec3>(motion + kMotionPosition);
-    const float side = Call<float>(s_, pes_fn_14043A0A0, Bearing(At<Vec3>(Motion(he_.player) + kMotionPosition), at), heading) >= 0 ? 1.0f : -1.0f;
+    const float side = 0 > Call<float>(s_, pes_fn_14043A0A0, Bearing(At<Vec3>(Motion(he_.player) + kMotionPosition), at), heading) ? -1.0f : 1.0f;
     const float way = side * n.to_the_side * Rise(DistanceFromHim(mate), n.farther) + heading;
     const float ahead = Rise(Kmh(motion) * PartAlong(motion, heading), n.runs) * n.ahead_in_a_run + n.ahead;
     const Vec3 to = Towards(at, Wrapped(way), ahead);
@@ -294,8 +294,8 @@ class Seeing {
     }
     const Vec3 end = Towards(ball, Bearing(ball, pass.to), pass.distance);
     float part = -1;
-    if (!Call<bool>(s_, pes_fn_140A91120, AddressOf(part), AddressOf(ball), AddressOf(end), AddressOf(then)) || !(part >= 0)) return;
-    const float within = std::min(part, 1.0f);
+    if (!Call<bool>(s_, pes_fn_140A91120, AddressOf(part), AddressOf(ball), AddressOf(end), AddressOf(then)) || part < 0) return;
+    const float within = part < 1 ? part : 1.0f;  // 1 for a NaN
     const Vec3 passes_him = {(end.x - ball.x) * within + ball.x, 0, (end.z - ball.z) * within + ball.z};
     float counts = 1;
     if (part > 1) counts = Rise(Call<float>(s_, pes_fn_1404583B0, AddressOf(pass.direction), BearingAt(passes_him, then)), n.past_the_end);
