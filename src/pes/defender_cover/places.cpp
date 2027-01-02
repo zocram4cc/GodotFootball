@@ -230,7 +230,7 @@ void Covering::TurnTheInnerMan(Cover& cover, int i) {
   const float dx = his.x - place.x, dz = his.z - place.z;
   const float off = std::sqrt(dz * dz + dx * dx);
   float at_his_place = 1;
-  if (n.man_at_his_place < off) {
+  if (!(n.man_at_his_place >= off)) {
     if (off >= n.man_off_his_place) return;
     at_his_place = (off - n.man_off_his_place) * n.off_slope;
     if (0.0f >= at_his_place) return;
@@ -255,7 +255,7 @@ void Covering::TurnTheInnerMan(Cover& cover, int i) {
     weight = !(n.beaten_from < score) ? 0.0f : score >= 1.0f ? 1.0f : (score - n.beaten_from) + (score - n.beaten_from);
     toward = side > 0.0f ? n.beaten_left : n.beaten_right;
   } else {
-    weight = 0.0f < score ? (score - n.beaten_from) * -2.0f : 1.0f;
+    weight = 0.0f >= score ? 1.0f : (score - n.beaten_from) * -2.0f;
     const float box_line = Field(kFieldBoxLine);
     weight -= Fall(forward_ * ball.x, {-box_line, n.near_the_area - box_line});
     if (0.0f >= weight) return;
