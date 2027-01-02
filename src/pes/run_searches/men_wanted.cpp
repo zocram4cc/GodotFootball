@@ -28,7 +28,7 @@ uint8_t MenForTheCross(Match& m, const Numbers& n, int side) {
   const float inward = m.Ball().z > 0.0f ? 0.0f : 180.0f;
   const float facing = m.Facing(holder);
   if (m.AngleToHeading(facing, attack) > n.heading_off_attack_deg) return uint8_t(n.few_men);
-  if (!(lines.penalty_mark <= float(forward) * m.Ball().x) && n.heading_off_inward_deg > std::fabs(m.AngleBetween(facing, inward)))
+  if (lines.penalty_mark > float(forward) * m.Ball().x && n.heading_off_inward_deg > std::fabs(m.AngleBetween(facing, inward)))
     return uint8_t(n.few_men);
 
   // Nobody about: three. Somebody close: two.
