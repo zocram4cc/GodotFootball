@@ -2,7 +2,7 @@
 
 PES's shared choice (`0x140602060`, with its comparison `0x140602040`), written by hand. The [run manager](../runs/README.md) calls it through the
 table of each kind of run that uses it: chance, counter, second-line, line-break, diagonal, pull-away and post-play. What a kind of run is made of
-stays in its own, still translated, functions: who may run (`+0x20`), where to (`+0x30`) and what it is worth (`+0x28`).
+stays in its own functions: who may run (`+0x20`), where to (`+0x30`) and what it is worth (`+0x28`).
 
 ## The rules
 

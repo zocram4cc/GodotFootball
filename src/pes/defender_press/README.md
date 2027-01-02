@@ -10,7 +10,7 @@ the ones only they call.
 | `pes_adapter.cpp` | where PES asks, the order of the questions, and what they read of its match |
 
 **The first man.** The one of ours who goes for the ball marks the carrier, if he is within 8 m of him (10 m if he did so before) and stands between him and
-our goal, or has the ball in reach. Otherwise the marking of all men, which is still translated, finds somebody. Who marks the carrier gets the order to face him.
+our goal, or has the ball in reach. Otherwise the [marking](../marking/README.md) of all men finds somebody. Who marks the carrier gets the order to face him.
 
 **The second man.** Asked every frame, in this order. One second man at most, and none while the goalkeeper holds the ball or the ball is above 1.5 m.
 
@@ -40,9 +40,10 @@ while the first man is within 5 m of him.
 - After the ball is lost, "press at once" is switched on by the first man looked at and then holds for all after him; the first one is judged without it in part.
 - A branch for goal kicks exists in PES, but its condition never comes true; it is left out.
 
-## Still translated
+## Asked of other modules
 
-The marking of the other men (`1405325E0`, `140530320`, `14052F720`, `140532F70`), the pressing of a team steered by hand (`140531E00`), who goes for the ball.
+The marking of the other men (`1405325E0`, `140530320`, `14052F720`, `140532F70`, [marking](../marking/README.md)) and the pressing of a team steered by hand
+(`140531E00`, [defender_search](../defender_search/README.md)).
 
 ## Proof
 

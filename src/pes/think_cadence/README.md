@@ -53,10 +53,10 @@ side has had a think of its own, and in the two frames after a mate has played t
 His last order stands (`keep.hpp`), except: a pass, a cross or a shot is never carried on; a keeper's kick, throw or save only while his motion is still
 that. A man PES holds back (a defender slow to react, `0x140A54220`, not yet read) goes at most at pace 2 after 0.1 s and pace 1 after 0.3 s.
 
-## Still translated
+## Asked of other modules
 
-The test that holds a man back (`0x140A54220`), the brain for the man at the ball switching on (`0x14210E200`), and what some flags mean (marked in
-`cadence.hpp` and `pes_adapter.cpp`).
+The test that holds a man back (`0x140A54220`, [support_place](../support_place/README.md)) and the brain for the man at the ball switching on (`0x14210E200`,
+[brain_gate](../brain_gate/README.md)). What some flags mean is open (marked in `cadence.hpp` and `pes_adapter.cpp`).
 
 ## Proof
 

@@ -19,9 +19,10 @@ PES asks a function there whether marking is worth it; it always answers 5 (`0x1
 
 The orders are given by the side's own AI, for example [who presses](../defender_press/README.md) and [where the lines stand](../team_lines/README.md).
 
-## Still translated
+## The other parts of this brain
 
-The other two parts of this brain (`0x1421019D0`): the man at the ball (`0x142110D30`) and his side having it (`0x142111DB0`).
+The man at the ball (`0x142110D30`, [carrier_think](../carrier_think/README.md)) and his side having it (`0x142111DB0`, [side_has_ball](../side_has_ball/README.md));
+[ai_brain](../ai_brain/README.md) asks the three (`0x1421019D0`).
 
 ## Proof
 
