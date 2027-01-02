@@ -14,7 +14,7 @@ template <typename World>
 bool IsLevelWithTheAim(World& he, const Numbers& n = {}) {
   he.LooksUp();
   const float z = he.HisZ();
-  if (!(std::fabs(z) <= he.FieldLine14() + n.wide_of_line_m)) return false;
+  if (std::fabs(z) > he.FieldLine14() + n.wide_of_line_m) return false;  // a place that is not a number goes on, as in PES
   if (std::fabs(z - he.AimZ()) > n.level_within_m) return false;
   return !(std::fabs(he.TurnedFromHeading()) > n.ahead_within_deg);
 }
