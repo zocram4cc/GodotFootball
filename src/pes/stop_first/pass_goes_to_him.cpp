@@ -42,7 +42,7 @@ bool PassGoesToHim(Match& match, bool or_a_look) {
     const float x = ball.x - his.x, z = ball.z - his.z;
     if (kNumbers.giver_near_squared > z * z + x * x) {
       const float facing = match.Facing(giver);
-      const float bearing = match.BearingFromBall(giver);
+      const float bearing = match.BearingFromBall(man);  // does the giver face from the ball to him?
       if (kNumbers.giver_faces_him_deg > std::fabs(match.Turn(facing, bearing))) return true;
     }
   }
