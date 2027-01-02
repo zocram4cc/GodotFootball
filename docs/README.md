@@ -15,7 +15,8 @@ detailed files.
 | [render/README.md](render/README.md) | how PES draws a match: light, grass, colour, weather and materials |
 | [plans/README.md](plans/README.md) | old plans; all of them history |
 
-Two pages are written to be read from start to end: [how a player decides](ports/how-players-decide.md) and
+Some pages are written to be read from start to end: [how a player decides](how-players-decide.md), with [how players defend](how-players-defend.md),
+[how players run](how-players-run.md) and [how the keeper decides](how-the-keeper-decides.md), and
 [where players stand without the ball](ports/readable-positioning.md). Each folder in [src/pes](../src/pes) with a README explains one part of PES's rules that
 has been rewritten by hand.
 
