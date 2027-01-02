@@ -6,7 +6,6 @@
 namespace pes::runs {
 
 inline constexpr int kSkills = 41, kStyles = 21;        // each may speak about a man's priorities
-inline constexpr int kSkillGroups = 3, kGroupRows = 6;  // a skill speaks in 18 places, three bunches of six runs
 inline constexpr float kNobodySpoke = -1.0f, kOrdinary = 1.0f;
 
 // A priority of 0 bars the man from that run, whoever else speaks; otherwise the highest word wins, and a 0 said bars him.

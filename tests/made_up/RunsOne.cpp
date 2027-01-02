@@ -1,6 +1,7 @@
 // Made-up cases for the RunsOne functions that no match reaches: runs, their searches and the small things they ask.
 #include <cmath>
 #include <cstdint>
+#include <cstring>
 
 #include "made_up.hpp"
 
@@ -12,6 +13,9 @@ void pes_fn_140A3E190(PesState&);
 void pes_fn_14124DAD0(PesState&);
 void pes_fn_140A57800(PesState&);
 void pes_fn_141E5D4C0(PesState&);
+void pes_fn_140A489D0(PesState&);
+void pes_fn_140A3AF90(PesState&);
+void pes_fn_141B59E20(PesState&);
 
 namespace {
 
@@ -23,10 +27,14 @@ uint64_t MatchAiOf(uint64_t context) { return pes::At<uint64_t>(context + kConte
 // A man: mostly one on the pitch, at times none.
 int64_t Man(pes::made_up::Case& c) { return c.Chance(0.9) ? c.Int(0, 21) : c.One<int64_t>({22, 23, 255}); }
 
-// What PES's own functions name. Read a case's Arg() before these: they use the argument registers.
+// What PES's own functions name. The registers are put back, so the call the case waits for keeps its arguments.
 template <typename... Arguments>
 uint64_t Ask(pes::made_up::Case& c, void (*function)(PesState&), Arguments... arguments) {
-  return pes::Call<uint64_t>(c.s, function, arguments...);
+  const PesState kept = c.s;
+  const uint64_t answer = pes::Call<uint64_t>(c.s, function, arguments...);
+  std::memcpy(c.s.gpr, kept.gpr, sizeof c.s.gpr);
+  std::memcpy(c.s.xmm, kept.xmm, sizeof c.s.xmm);
+  return answer;
 }
 uint64_t Think(pes::made_up::Case& c, int64_t man) { return Ask(c, pes_fn_140A489F0, c.Main(), man); }
 uint64_t Doing(pes::made_up::Case& c, int64_t man) { return Ask(c, pes_fn_140A48910, c.Main(), man); }
@@ -568,7 +576,23 @@ MADE_UP_AT(14059DC20, 14059DC20) { Shake(c); c.CallAsGiven(); }  // chance_worth
 MADE_UP_AT(140605180, 140605180) { Shake(c); c.CallAsGiven(); }  // chance_run
 MADE_UP_AT(14059F9B0, 14059F9B0) { Shake(c); c.CallAsGiven(); }  // chance_run
 MADE_UP_AT(140603830, 140603830) { Shake(c); c.CallAsGiven(); }  // far_side_run
-MADE_UP_AT(140601110, 140601110) { Shake(c); c.CallAsGiven(); }  // runs
+// Men with every skill, and the skills' tables speaking in all their rows.
+MADE_UP_AT(140601110, 140601110) {  // runs
+  Shake(c);
+  const uint64_t table = c.Arg(1);
+  const int64_t side = int32_t(c.Arg(3));
+  const uint64_t of_side = Ask(c, pes_fn_140A489D0, c.Main(), side);
+  for (int n = 0; n < 11; ++n) {
+    const uint64_t record = Ask(c, pes_fn_141B59E20, Ask(c, pes_fn_140A3AF90, of_side, side * 11 + n));
+    if (c.Chance(0.5)) c.Poke<uint64_t>(record + 0x48, ~uint64_t{0});
+    for (int k = 0; k < 20; ++k) c.Poke<float>(table + 0x1FC + 0x2C * c.Int(0, 125) + 4 * n, -1.0f);
+  }
+  for (int skill = 0; skill < 41; ++skill) {
+    const uint64_t says = pes::At<uint64_t>(0x1436F2110 + 8 * skill);
+    if (says != 0) c.Poke<float>(says + 4 * c.Int(18, 125), c.One<float>({0.0f, 0.5f, 2.0f}));
+  }
+  c.CallAsGiven();
+}
 MADE_UP_AT(140A63680, 140A63680) { Shake(c); c.CallAsGiven(); }  // runs
 MADE_UP_AT(140697050, 140697050) { Shake(c); c.CallAsGiven(); }  // run_facing
 MADE_UP_AT(14063BF40, 14063BF40) { Shake(c); c.CallAsGiven(); }  // record_list
