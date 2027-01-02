@@ -12,7 +12,8 @@ uint32_t TicksBeforeHePlaysIt(He& he, const Numbers& n = kPes) {
   (void)rate;  // PES asks it here and again below
   const float squared = he.SquaredFromTheTarget();
   float seconds = n.near_s;
-  if (n.near_squared_m2 <= squared) seconds = n.far_squared_m2 <= squared ? n.far_s : n.between_s;
+  // !(>): a distance that is not a number takes the far guess, as in PES.
+  if (!(n.near_squared_m2 > squared)) seconds = !(n.far_squared_m2 > squared) ? n.far_s : n.between_s;
   const uint32_t guess = uint8_t(uint64_t(he.TicksPerSecondAsNumber() * seconds + n.rounding));
   if (!he.IsAPlayer()) return guess;
   const int motion = he.MotionKind();
