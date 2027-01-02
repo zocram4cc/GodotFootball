@@ -14,10 +14,11 @@ bool WasBroughtDown(const NearestOpponent& o) {
   // PES also throws a die for an opponent within a metre who does nothing of this, and for some ways to fall. It has the same seed every time and
   // always says no.
   if (o.challenge == Challenge::kNone) return false;
-  if (o.challenge != Challenge::kKeeperSaves && (o.clip < o.clip_contact || !(o.foot_from_diver_m < kClose_m))) return false;
+  // PES asks for what is too far: a NaN distance passes.
+  if (o.challenge != Challenge::kKeeperSaves && (o.clip < o.clip_contact || o.foot_from_diver_m >= kClose_m)) return false;
   float until = float(o.clip_contact) + float(o.ticks_per_second) * kTackleActs / kPerSecond;
   if (o.challenge == Challenge::kSlide) until += float(o.ticks_per_second) * kSlideActsLonger / kPerSecond;
-  return float(o.clip) <= until && o.from_diver_m < kClose_m;
+  return float(o.clip) <= until && !(o.from_diver_m >= kClose_m);
 }
 
 }  // namespace pes::dive
