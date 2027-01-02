@@ -250,12 +250,12 @@ void PutTheWall(PesState& s, FreeKickPlan& plan, const Spot& ball, const Spot& g
   constexpr float kQuarterTurn = 90, kHalfTurn = 180;
   constexpr WallNumbers n;
   Spot covers = goal;
-  if (plan.men_in_wall > 1) covers.z = ball.z >= 0 ? goal_half_width + n.beside_post_m : (goal_half_width + n.beside_post_m) * -1;
+  if (plan.men_in_wall > 1) covers.z = ball.z < 0 ? (goal_half_width + n.beside_post_m) * -1 : goal_half_width + n.beside_post_m;
   const float back = BearingFrom(s, covers, ball), back_from_goal = BearingFrom(s, goal, ball);
   plan.wall_place = ball;
   plan.wall_place.x -= Along(s, back, n.ball_away_m);
   plan.wall_place.z -= Along(s, back + kQuarterTurn, n.ball_away_m);
-  const bool is_turned = ball.z >= 0 ? ball.x > 0 : ball.x < 0;
+  const bool is_turned = ball.z < 0 ? ball.x < 0 : ball.x > 0;
   plan.wall_faces = kQuarterTurn - back_from_goal + (is_turned ? kHalfTurn : 0);
 }
 
@@ -312,6 +312,7 @@ void PlaceWall(PesState& s) {
     men[place] = {.player = player,
                   .takes_part = TakesPart(s, is_training, player),
                   .is_goalkeeper = At<Role>(team + kTeamRolesNow + place * sizeof(Role)) == Role::kGoalkeeper,
+                  .is_on_the_pitch = controller::Plays(player),
                   .is_needed_elsewhere = Call<bool>(s, pes_fn_140A41CC0, team + kTeamPlay, controller::TeamsOf(controller), player),
                   .height = At<uint8_t>(Call<uint64_t>(s, pes_fn_140A489F0, Main(), player) + kInfoHeight_INF)};
   }

@@ -46,7 +46,7 @@ int MenInTheWall(const Spot& ball, float attacks, float distance, float angle, c
 }
 
 int ChooseWall(std::span<const Defender, kTeamSize> men, int wanted, bool everybody_helps, Defender (&wall)[kMostInTheWall]) {
-  int available = int(std::ranges::count_if(men.subspan(1), [](const Defender& man) { return man.takes_part && !man.is_goalkeeper; }));
+  int available = int(std::ranges::count_if(men.subspan(1), [](const Defender& man) { return man.is_on_the_pitch && !man.is_goalkeeper; }));
   int chosen = 0;
   for (int place = kTeamSize - 1; place > 0 && chosen < wanted; --place) {
     const Defender& man = men[place];
