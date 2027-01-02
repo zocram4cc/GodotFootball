@@ -8,7 +8,7 @@ namespace pes::man_record {
 void Fill(Match& match, Record& record, uint32_t man) {
   match.Gather(man);
   record.man = man;
-  record.side = man >= kTeamSize;
+  record.side = int32_t(man) >= int32_t(kTeamSize);  // signed, as PES
   record.number = man % kTeamSize;
   record.from_side_record = match.FromSideRecord(record.number);
   record.attack_bearing = Wrapped(match.AttackHeading());

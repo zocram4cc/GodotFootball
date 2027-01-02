@@ -454,7 +454,7 @@ uint64_t OrdersCompared() {
 
 // Orders (a message, a film, the next step) cannot be given twice in the match. In a copy of it they can: it runs PES's side and ours on this very call
 // and is thrown away. What goes to other threads or out of the program is not seen.
-void CompareInACopy(PesState& s, const char* name, void (*theirs)(PesState&), void (*ours)(PesState&), std::initializer_list<Written> written) {
+void CompareInACopy(PesState& s, const char* name, void (*theirs)(PesState&), void (*ours)(PesState&), std::initializer_list<Written> written, int answer_bytes) {
   Tally& tally = *KnownBy(name).tally;
   std::fflush(stderr);
   const pid_t copy = fork();
@@ -464,7 +464,7 @@ void CompareInACopy(PesState& s, const char* name, void (*theirs)(PesState&), vo
     std::signal(SIGALRM, SIG_DFL);
     alarm(kCopyLimit_s);
     const Tally before = tally;
-    CheckReplaced(s, name, theirs, ours, written, 0);
+    CheckReplaced(s, name, theirs, ours, written, answer_bytes);
     std::fflush(stderr);
     KeepLineCounts();
     _exit(kCompared | (tally.differ > before.differ ? kDiffers : 0) | (tally.by_itself > before.by_itself ? kByItself : 0) | (tally.unset > before.unset ? kUnset : 0));
@@ -489,13 +489,14 @@ void CompareInACopy(PesState& s, const char* name, void (*theirs)(PesState&), vo
 }  // namespace
 
 // A function that gives orders: compared in a copy of the match, call by call; in a copy already, like any other.
-void CheckNothing(PesState& s, void (*theirs)(PesState&), void (*ours)(PesState&), const char* name, std::initializer_list<Written> written) {
+void CheckNothing(PesState& s, void (*theirs)(PesState&), void (*ours)(PesState&), const char* name, std::initializer_list<Written> written,
+                  int answer_bytes) {
   if (g_in_theirs) return RunWithinTheirs(s, theirs);
   if (g_before_call) g_before_call(s, name);  // a made-up case may wait for a function that gives orders
   const Known& known = KnownBy(name);
   if (known.is_left) return theirs(s);
-  if (g_is_a_copy) return CheckReplaced(s, name, theirs, ours, written, 0);
-  if (known.tally->calls < OrdersCompared()) CompareInACopy(s, name, theirs, ours, written);
+  if (g_is_a_copy) return CheckReplaced(s, name, theirs, ours, written, answer_bytes);
+  if (known.tally->calls < OrdersCompared()) CompareInACopy(s, name, theirs, ours, written, answer_bytes);
   if (g_named_below) g_named_below->insert(g_named_below->end(), written.begin(), written.end());
   const char* const outer_name = std::exchange(g_ours_now, name);
   ours(s);

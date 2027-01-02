@@ -60,4 +60,4 @@ void ManOfTheShootOut(PesState& s) {
 
 }  // namespace
 
-PES_REPLACE_ORDERS(140A6A020, ManOfTheShootOut, {s.gpr[RCX], 0x180})
+PES_REPLACE_ORDERS_ANSWERS(140A6A020, ManOfTheShootOut, 4, {s.gpr[RCX], 0x180})

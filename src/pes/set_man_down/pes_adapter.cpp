@@ -96,4 +96,5 @@ void SetTheManDown(PesState& s) {
 
 }  // namespace
 
-PES_REPLACE_ORDERS(1409232C0, SetTheManDown, {s.gpr[RCX] + kHeading, 0x20})
+PES_REPLACE_ORDERS(1409232C0, SetTheManDown, {s.gpr[RCX] + kHeading, 0x20}, {s.gpr[RCX] + kHeadingOther, 4}, {s.gpr[RCX] + kDone, 1}, {s.gpr[RCX] + kClearedOne, 4},
+                   {s.gpr[RCX] + kClearedOther, 4}, {s.gpr[RCX] + kClearedByte, 1})
