@@ -430,3 +430,29 @@ void FirstToPlaceCase(Case& c, bool plain) {
 }
 MADE_UP_AT(140A59CA0, 14063BD70) { FirstToPlaceCase(c, false); }
 MADE_UP_AT(140A59B20, 14063BD70) { FirstToPlaceCase(c, true); }
+
+// (what he knows, how far he may turn is asked, 1, the way is looked at): whom the pass to his feet goes to by his own goal. Every mate can get it, openness 4
+// or 5, and the squared distances to the nearest of the man's own side and of the opponents run in opposite order, so that a comparison by the wrong side of the
+// list keeps another mate.
+MADE_UP_AT(142126B70, 14212B520) {
+  const uint64_t t = c.Arg(3);
+  const uint64_t he = At<uint64_t>(t), senses = At<uint64_t>(t + 0x20), view = At<uint64_t>(t + 0x28);
+  const uint64_t analysis = At<uint64_t>(At<uint64_t>(t + 8) + 0x18);
+  const int side = At<int32_t>(he) >= 11;
+  const float forward = At<float>(he + 0x14);
+  c.Poke(senses + 0x40, -forward * c.Float(30.0f, 50.0f)), c.Poke(senses + 0x48, c.Float(-10.0f, 10.0f));
+  c.Poke(senses + 0x6C, uint8_t{1});
+  const uint64_t passes = view + 0xB6C, to_feet = passes + 0x68;
+  const uint64_t mates = passes + 12 * 4 + 12;  // offsetof(Passes, mate)
+  for (int nth = 0; nth < 11; ++nth) {
+    const uint64_t pass = to_feet + 248 * nth, distances = analysis + 0x22E4C + 200 * (side * 11 + nth);
+    c.Poke(mates + 4 * nth, int32_t{11});
+    c.Poke(pass, int32_t(c.Chance(0.85) ? 5 : 4));
+    c.Poke(pass + 0xE4, c.Float(0.0f, 60.0f)), c.Poke(pass + 0xE8, c.Float(0.0f, 40.0f));
+    c.Poke(pass + 0xEC, c.Float(6.0f, 14.0f)), c.Poke(pass + 0xF0, 0.0f);
+    const float own = c.Float(1.0f, 400.0f);
+    c.Poke(distances + 88 * side + 4, own), c.Poke(distances + 88 * (1 - side) + 4, 401.0f - own);
+  }
+  c.Poke(analysis + 0x2470C + 88 * (1 - side) + 4, c.Chance(0.15) ? 4.0f : 100.0f);
+  c.Call(t, uint64_t{0}, uint64_t{1}, uint64_t{0});
+}

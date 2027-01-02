@@ -44,7 +44,7 @@ float WidthOfTheWay(float distance, const FeetNumbers& n = kFeet);
 // Near his own goal: of two mates, is this one to be preferred to the best so far?
 struct Candidate {
   int openness;
-  float nearest_opponent;  // metres
+  float nearest_of_own_side;  // metres: PES measures to the man's own side here, not to the opponents
   float up_the_pitch;
 };
 bool IsPreferredByOwnGoal(const Candidate& best, const Candidate& mate, const FeetNumbers& n = kFeet);

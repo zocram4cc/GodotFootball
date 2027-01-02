@@ -52,7 +52,8 @@ struct FeetNumbers {
   float keeper_way_ahead_s = 0.25f, keeper_way_cone = 90, keeper_way_from = 1;
   // Between two mates.
   float dribbler_turned = 130, ball_marked_squared = 9;  // turned from the attack so far, an opponent so near the ball
-  float own_goal_near_squared = 1600, same_room = 5;
+  float own_goal_near_squared = 1600;
+  float same_room = 5;  // two mates whose nearest of the man's own side is this alike in metres count as equally placed
 };
 
 inline constexpr FeetNumbers kFeet{};

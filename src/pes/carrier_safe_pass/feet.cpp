@@ -75,8 +75,8 @@ float WidthOfTheWay(float distance, const FeetNumbers& n) {
 
 bool IsPreferredByOwnGoal(const Candidate& best, const Candidate& mate, const FeetNumbers& n) {
   if (best.openness != mate.openness) return best.openness < mate.openness;
-  if (best.nearest_opponent > mate.nearest_opponent) return true;
-  if (!(n.same_room > std::fabs(best.nearest_opponent - mate.nearest_opponent))) return false;
+  if (best.nearest_of_own_side > mate.nearest_of_own_side) return true;
+  if (!(n.same_room > std::fabs(best.nearest_of_own_side - mate.nearest_of_own_side))) return false;
   return mate.up_the_pitch > best.up_the_pitch;
 }
 
