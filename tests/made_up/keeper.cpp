@@ -172,3 +172,9 @@ MADE_UP(140585020) {
   c.Poke(over, int32_t(9 * c.Int(0, 30)));
   c.Call(c.Arg(1), c.Arg(2), over, how);
 }
+
+// Where a plan heads: every kind of plan (5 looks to the side he attacks) and none at all.
+MADE_UP(14211E650) {
+  c.Poke(c.Arg(1) + 0xC4, int32_t(c.Int(0, 9)));
+  c.Call(c.Arg(1), c.Arg(2));
+}

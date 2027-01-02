@@ -33,14 +33,14 @@ Aim AimOfThePlan(He& he, const Numbers& n, int plan, const Vec3& spot, const Vec
       aim.first = {usual, 0.f, me.z};
       aim.second = {usual - he.HalfLength() / n.third * he.Forward(), 0.f, me.z};
       const float out = std::fabs(me.z), from = he.AreaWidth(), to = he.HalfWidth();
-      if (!(from < out)) aim.share = 0.f;
-      else if (!(out < to)) aim.share = n.ramp_full;
+      if (from >= out) aim.share = 0.f;
+      else if (out >= to) aim.share = n.ramp_full;
       else aim.share = (out - from) / (to - from) + (out - from) / (to - from);
       break;
     }
     case 3: {  // ahead of himself, toward his side of the pitch
       aim.target = {he.Forward() * n.forward_metres + me.x, 0.f, 0.f};
-      aim.second = {me.x, 0.f, (0.f <= me.z ? 1.f : -1.f) * he.HalfWidth()};
+      aim.second = {me.x, 0.f, (0.f > me.z ? -1.f : 1.f) * he.HalfWidth()};
       aim.first = {(aim.target.x - me.x) * n.first_mark_share + me.x, 0.f, 0.f};
       aim.share = n.ramp_full;
       break;
@@ -55,7 +55,7 @@ Aim AimOfThePlan(He& he, const Numbers& n, int plan, const Vec3& spot, const Vec
     case 5:
     case 6: {
       aim.target = he.MiddleOfTheArea(plan == 5);
-      const float side = plan == 5 ? (0.f <= he.Forward() ? -1.f : 1.f) : he.SideOfHisGoal();
+      const float side = plan == 5 ? (0.f > he.Forward() ? -1.f : 1.f) : he.SideOfHisGoal();
       aim.first = {me.x, 0.f, aim.target.z};
       aim.second = {me.x, 0.f, side * he.HalfWidth()};
       aim.share = n.halve;
@@ -82,8 +82,11 @@ template <typename He>
 void HeadForThePlan(He& he, const Numbers& n) {
   he.LookUpHimAndHisSide();
   const Vec3 spot = he.Position(), made = he.PlaceMadeForThePlan(spot);
-  const Aim aim = AimOfThePlan(he, n, he.Plan(), spot, made);
-  float angle = he.Direction(aim);
+  const int plan = he.Plan();
+  const Aim aim = AimOfThePlan(he, n, plan, spot, made);
+  Aim asked = aim;
+  if (uint32_t(plan - 1) > 7) asked.target = {};  // without a plan PES asks about the middle, but still keeps the usual target
+  float angle = he.Direction(asked);
   if (0.f > angle) angle = angle + n.full_circle;
   else if (!(angle < n.full_circle)) angle = angle + -n.full_circle;
   if (!std::isfinite(angle)) angle = he.AngleTo({(he.HalfLength() - n.goal_line_short) * he.Forward(), 0.f, 0.f});

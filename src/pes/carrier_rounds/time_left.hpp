@@ -14,10 +14,10 @@ int HowPressedIsHe(He& he, const Numbers& n) {
   if (he.AroundHimLetsHimTurn()) {
     float off = he.Facing() - he.OtherDirection();
     if (std::fabs(off) > n.half_circle) off = off - (0.f <= off ? 1.f : -1.f) * n.full_circle;
-    if (!(n.turned_from_course <= std::fabs(off))) return 4;
+    if (n.turned_from_course > std::fabs(off)) return 4;  // here and below: the side PES takes for a value that is not a number
   }
   const int before = he.Before();
-  if (before == 3 || he.AttackwardPosition() > he.FieldLine() || !(he.ViewValue(0xB58) + n.other_goal_margin <= he.ViewValue(0xB3C)))
+  if (before == 3 || he.AttackwardPosition() > he.FieldLine() || he.ViewValue(0xB58) + n.other_goal_margin > he.ViewValue(0xB3C))
     return 3;
   if (he.TeamPlanValue() >= n.team_plan_pressed || before == 2) return 2;
 
