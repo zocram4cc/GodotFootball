@@ -45,7 +45,7 @@ bool IsOneGoingIn(Match& m, const Numbers& n, int32_t man) {
       if (box - n.asked_aside_short_of_box_m > up && !m.MovedAside(mate, n.aside_margin_m)) continue;
       const float ball_up = ahead * m.Ball().x;
       // PES takes the mate's x from the ball's z here.
-      if (ahead * at.x > ball_up && !(std::fabs(at.x - m.Ball().z) <= n.abreast_m) && m.BoxLine() - n.short_of_box_ahead_m > ball_up) continue;
+      if (ahead * at.x > ball_up && std::fabs(at.x - m.Ball().z) > n.abreast_m && m.BoxLine() - n.short_of_box_ahead_m > ball_up) continue;
     }
     // Wider than the ball on the ball's side.
     const float ball_z = m.Ball().z;
