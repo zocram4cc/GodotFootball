@@ -76,7 +76,7 @@ constexpr uint64_t kPitchHalfLength = 0x00, kPitchGoalHalfWidth = 0x08, kPitchGo
 constexpr float kMarked = 49.0f, kAlone = 784.0f, kFarFromAll = 1444.0f;
 constexpr float kShadow = 1.8f;
 constexpr float kTurn_deg = 360.0f, kHalfTurn_deg = 180.0f, kTurn_rad = 6.2831854820251465f, kDegreesPerRadian = 57.2957763671875f;
-constexpr float kShortOfGoalLine_m = 3.0f, kOffTheAim_deg = 35.0f;
+constexpr float kShortOfGoalLine_m = 3.0f, kOffTheAim_deg = 35.0f, kBestAim = 500.0f;
 constexpr float kInsideGoalMouth_m = 8.0f, kShotCone_deg = 90.0f, kShotCone_m = 6.5f;
 constexpr float kRun_m = 12.9f, kRunOver = 100.0f, kLate_s = 0.5f, kBallBeside_m = 3.0f;
 constexpr int kQuickFrom_fps = 12, kQuickTo_fps = 6, kCandidates = 3, kMostAtOnce = 2;
@@ -160,7 +160,8 @@ class GoalGet {
       const float off = std::fabs(Shortest(way - aim));
       if (off > kOffTheAim_deg) continue;
       if (Shadowed(player) || BallFirst(player)) continue;
-      SetOff(orders, NumberOf(player));  // PES keeps a best aim, from 500: the first that passes is under it
+      // PES keeps a best aim, from 500: the first that passes is under it, unless its aim is no number, which ends the search with nobody.
+      if (off < kBestAim) SetOff(orders, NumberOf(player));
       return;
     }
   }
@@ -206,9 +207,9 @@ class GoalGet {
     if (!(std::fabs(deg) > kHalfTurn_deg)) return deg;
     return deg - (0.0f > deg ? -1.0f : 1.0f) * kTurn_deg;
   }
-  float Bearing(float dx, float dz) {
-    if (dx == 0.0f && dz == 0.0f) return 0.0f;
-    float way = CallFromPesFrame<float>(s_, pes_fn_140A92D40, dx, dz);
+  float Bearing(float x, float z, float from_x, float from_z) {
+    if (x == from_x && z == from_z) return 0.0f;  // asked before the difference: two like infinities are the same place to PES
+    float way = CallFromPesFrame<float>(s_, pes_fn_140A92D40, x - from_x, z - from_z);
     if (0.0f > way) way += kTurn_rad;
     return way * kDegreesPerRadian;
   }
@@ -261,9 +262,9 @@ class GoalGet {
     Vec3 ball = At<Vec3>(CallFromPesFrame<uint64_t>(s_, pes_fn_140A57800, At<uint64_t>(Main() + kMainBall)));
     ball = {ball.x * f, ball.y * f, ball.z * f};
     const Vec3 he = At<Vec3>(Body(player) + kBodyX);
-    const float his = Bearing(he.x * f - ball.x, he.z * f - ball.z);
-    const float one = Bearing(goal_x - ball.x, -goal_half - ball.z);
-    const float other = Bearing(goal_x - ball.x, goal_half - ball.z);
+    const float his = Bearing(he.x * f, he.z * f, ball.x, ball.z);
+    const float one = Bearing(goal_x, -goal_half, ball.x, ball.z);
+    const float other = Bearing(goal_x, goal_half, ball.x, ball.z);
     if (CallFromPesFrame<float>(s_, pes_fn_14043A0A0, one, his) > 0.0f && 0.0f > CallFromPesFrame<float>(s_, pes_fn_14043A0A0, other, his)) return true;
     if (!(kInsideGoalMouth_m > std::fabs(ball.z))) return false;
     return CallFromPesFrame<bool>(s_, pes_fn_140A53DA0, c_.match_ai, player, AddressOf(ball), At<float>(team + kTeamHeading), kShotCone_deg, kShotCone_m, 0.0f);
