@@ -116,7 +116,7 @@ float Reach(Blend& b, uint64_t ahead, float far_ball, bool mark_tight, float pla
   } else if (b.line == kBackLine || b.man == At<uint32_t>(b.our_team + kTeamStaysUp)) {
     const float box = At<float>(At<uint64_t>(Main() + kMainField) + kBoxHalf);
     if (Sign(b.Ball().z) == Sign(place_z) && std::fabs(place_z) > box) {  // wide on the ball's side
-      by_role = std::min(n.wide_reach, upfield);
+      by_role = std::min(upfield, n.wide_reach);
     } else if (b.Pressuring()) {
       by_role = n.full_pressing;
     } else {
@@ -125,7 +125,8 @@ float Reach(Blend& b, uint64_t ahead, float far_ball, bool mark_tight, float pla
       by_role = Fall(depth, n.full_man_near, n.full_man_far) * open + n.full_base;
     }
   }
-  return std::min(mark_tight ? n.tight_reach : n.most_reach, by_role);
+  // Here and below the operands of min and max stand as in PES's minss and maxss: with a value that is no number the second one wins there.
+  return std::min(by_role, mark_tight ? n.tight_reach : n.most_reach);
 }
 
 }  // namespace
@@ -206,7 +207,7 @@ float BlendAlong(PesState& s, Marking& marking, const Side& side, uint64_t team,
           pressed = 1;
           far = Ramp(b.F() * b.Ball().x - b.BackLine() * b.F(), n.all_out_near, n.all_out_far);
         }
-        bound = std::max(pressed * far * n.press_push, bound);
+        bound = std::max(bound, pressed * far * n.press_push);
       }
       if (At<int32_t>(b.our_team + kTeamAttackLevel) >= n.attack_level_high) {  // an attacking side leaves its men higher
         const float keen = Ramp(float(attack), n.keen_from, n.keen_full);
@@ -234,7 +235,7 @@ float BlendAlong(PesState& s, Marking& marking, const Side& side, uint64_t team,
       if (At<int32_t>(b.match + kMatchPlay) != kInPlay) {
         other = by_rate(other);
         if (b.restart == kFreeKick && At<int32_t>(b.match + kMatchRestartSide) != side.side && At<int32_t>(b.match + kMatchRestartStep) != 2)
-          bound = std::min(bound, n.own_line_reach);
+          bound = std::min(n.own_line_reach, bound);
         bound = b.F() * bound + place_x;
         if (b.restart == kThrowIn) throw_in();
       } else {
@@ -244,7 +245,7 @@ float BlendAlong(PesState& s, Marking& marking, const Side& side, uint64_t team,
           float line_x = b.BackLine();
           near_limit = line_x;  // the last line starts from the back line, not from his place
           const float f = b.F(), ball_x = b.Ball().x, box = -At<float>(field + kBoxLine), ball_depth = ball_x * f;
-          const float behind_ball = std::min(ball_depth - n.behind_ball, box);
+          const float behind_ball = std::min(box, ball_depth - n.behind_ball);
           if (no_retreat) {
             line_x *= f;
             if (behind_ball > line_x) near_limit = behind_ball * f;
@@ -256,7 +257,7 @@ float BlendAlong(PesState& s, Marking& marking, const Side& side, uint64_t team,
         } else if (b.line == kMiddleLine) {
           const float line_depth = At<float>(b.our_team + kTeamLineDepth), f = b.F();
           const float line_x = b.BackLine() * f;
-          float limit = std::min(f * b.Ball().x - n.goal_side_of_ball, line_x);
+          float limit = std::min(line_x, f * b.Ball().x - n.goal_side_of_ball);
           if (no_retreat) {
             const float back_line = b.BackLine(), box = -At<float>(field + kBoxLine);
             if (box > back_line * b.F()) limit = box;
@@ -375,7 +376,7 @@ float BlendAlong(PesState& s, Marking& marking, const Side& side, uint64_t team,
   }
   const float low = other > bound ? bound : other, high = other > bound ? other : bound;
   if (spot > high) return high;
-  return std::max(low, spot);
+  return std::max(spot, low);
 }
 
 }  // namespace pes::mark_place
