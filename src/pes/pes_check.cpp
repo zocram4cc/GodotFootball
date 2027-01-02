@@ -13,6 +13,7 @@
 #include <vector>
 
 #include <execinfo.h>
+#include <sys/wait.h>
 #include <unistd.h>
 
 extern "C" const char __executable_start;
@@ -36,7 +37,7 @@ constexpr int kReportsEach = 3;                                  // differences 
 
 struct Tally {
   uint64_t calls = 0, differ = 0, by_itself = 0;
-  uint64_t unset = 0;  // calls that differ only in what PES itself leaves unset (IsUnsetByPes)
+  uint64_t unset = 0;  // calls that differ only in what PES itself leaves unset (are_unset_by_pes)
   int reported = 0;
 };
 std::map<std::string, Tally> g_tally;
@@ -70,6 +71,8 @@ HeapUse* g_heap_use = nullptr;  // of the call that is watched
 // ours may store it straight through At<T>(), which no log sees.
 std::vector<Written>* g_named_below = nullptr;
 bool g_in_theirs = false;       // PES's side of a check runs
+bool g_soils_the_stack = false;  // and for the second time, to see which bytes it never sets (are_unset_by_pes)
+constexpr uint8_t kPattern = 0xA5;
 uint64_t g_differences = 0;
 const char* g_ours_now = nullptr;  // the function of ours that runs
 
@@ -196,15 +199,29 @@ void ForTallies(const std::function<void(const char*, uint64_t, uint64_t, uint64
     if (t.calls) told(name.c_str(), t.calls, t.differ, t.by_itself);
 }
 
+bool g_is_a_copy = false;
+
 uint64_t ReplacedDiffer() {
   uint64_t n = 0;
   for (const auto& [name, t] : g_tally) n += t.differ;
   return n;
 }
 
+// A function called by PES's side of a check. What lies below the stack pointer at a call and after it belongs to nobody, so the pattern goes there again:
+// a byte an earlier call left, which a later one hands on without setting it, comes out as the pattern.
+void RunWithinTheirs(PesState& s, void (*theirs)(PesState&)) {
+  constexpr uint64_t kBelow = 1 << 14;
+  const auto soil = [&] {
+    if (g_soils_the_stack) std::memset(&Byte(s.gpr[kRsp] - kBelow), kPattern, kBelow);
+  };
+  soil();
+  theirs(s);
+  soil();
+}
+
 void CheckReplaced(PesState& s, const char* name, void (*theirs)(PesState&), void (*ours)(PesState&), std::initializer_list<Written> written,
                    int answer_bytes) {
-  if (g_in_theirs) return theirs(s);  // called by PES's side of a check
+  if (g_in_theirs) return RunWithinTheirs(s, theirs);
   if (g_before_call) g_before_call(s, name);
   Known& known = KnownBy(name);
   if (known.is_left) return theirs(s);
@@ -296,6 +313,9 @@ void CheckReplaced(PesState& s, const char* name, void (*theirs)(PesState&), voi
   size_t k = 0;
   for (const Written& w : written) std::memcpy(reinterpret_cast<void*>(w.at), memory_before[k++].data(), w.bytes);
   for (const Stray& w : strays) Byte(w.at) = w.before;
+  // The stack as PES's side found it: some functions hand on bytes of it they never set, and ours is to find the same ones there.
+  for (size_t n = their_stores.size(); n-- > 0;)
+    if (const uint64_t at = their_stores[n].first; at - (rsp - kStackBytes) < kStackBytes + kHomeBytes) Byte(at) = overwritten[n];
   std::vector<Written> below, *const outer_below = g_named_below;
   g_named_below = &below;
   const char* const outer_name = std::exchange(g_ours_now, name);
@@ -357,11 +377,10 @@ void CheckReplaced(PesState& s, const char* name, void (*theirs)(PesState&), voi
     ++k;
   }
   // Some of PES's functions hand on bytes they never set: what an earlier call left on the stack. Ours leaves other things there. To tell those from mistakes,
-  // PES's side runs once more on a stack full of another pattern: a byte that comes out differently then was never set.
+  // PES's side runs once more on a stack full of another pattern, laid anew at every call it makes: a byte that comes out differently then was never set.
   const auto are_unset_by_pes = [&] {
     if (!is_only_bytes || !their_heap.blocks.empty() || !their_heap.older.empty() || !our_heap.blocks.empty() || !our_heap.older.empty()) return false;
     constexpr uint64_t kBelow = 1 << 16;  // as far as the pattern goes
-    constexpr uint8_t kPattern = 0xA5;
     const Registers ours_after = RegistersOf(s);
     const auto our_memory_after = Copy(written);
     std::vector<uint8_t> our_bytes;
@@ -389,9 +408,9 @@ void CheckReplaced(PesState& s, const char* name, void (*theirs)(PesState&), voi
       }
     }
     Stores again;
-    g_in_theirs = true;
+    g_in_theirs = g_soils_the_stack = true;
     const HeapUse heap_again = watched(theirs, again);
-    g_in_theirs = false;
+    g_in_theirs = g_soils_the_stack = false;
     bool all = first.size() == differing_bytes.size() && heap_again.blocks.empty() && heap_again.older.empty();
     for (size_t i = 0; i < first.size() && all; ++i) all = Byte(differing_bytes[i]) != first[i];
     // What the second run wrote elsewhere, on the strength of another unset byte, would stay: then it is no matter of bytes alone.
@@ -416,9 +435,68 @@ void CheckReplaced(PesState& s, const char* name, void (*theirs)(PesState&), voi
   g_differences += differs;
 }
 
+namespace {
+
+// PES_CHECK_ORDERS=N: so many calls of each function that gives orders are compared (kOrdersEach without it, none with 0).
+constexpr uint64_t kOrdersEach = 200;
+constexpr unsigned kCopyLimit_s = 600;
+// How a copy of the match ends, so that no other end is taken for one: kCompared and what it found.
+constexpr int kCompared = 64, kDiffers = 1, kByItself = 2, kUnset = 4;
+
+uint64_t OrdersCompared() {
+  static const uint64_t each = [] {
+    const char* const told = std::getenv("PES_CHECK_ORDERS");
+    const uint64_t n = told ? std::strtoull(told, nullptr, 10) : kOrdersEach;
+    return ComparedInFull() ? std::min(n, ComparedInFull()) : n;  // beyond that CheckReplaced leaves calls out
+  }();
+  return each;
+}
+
+// Orders (a message, a film, the next step) cannot be given twice in the match. In a copy of it they can: it runs PES's side and ours on this very call
+// and is thrown away. What goes to other threads or out of the program is not seen.
+void CompareInACopy(PesState& s, const char* name, void (*theirs)(PesState&), void (*ours)(PesState&), std::initializer_list<Written> written) {
+  Tally& tally = *KnownBy(name).tally;
+  std::fflush(stderr);
+  const pid_t copy = fork();
+  if (copy == 0) {
+    g_is_a_copy = true;
+    g_before_call = nullptr;
+    std::signal(SIGALRM, SIG_DFL);
+    alarm(kCopyLimit_s);
+    const Tally before = tally;
+    CheckReplaced(s, name, theirs, ours, written, 0);
+    std::fflush(stderr);
+    KeepLineCounts();
+    _exit(kCompared | (tally.differ > before.differ ? kDiffers : 0) | (tally.by_itself > before.by_itself ? kByItself : 0) | (tally.unset > before.unset ? kUnset : 0));
+  }
+  if (copy < 0) return;
+  int ended = 0;
+  while (waitpid(copy, &ended, 0) < 0) {}
+  ++tally.calls;
+  const int found = WIFEXITED(ended) ? WEXITSTATUS(ended) : 0;
+  if (!(found & kCompared)) {
+    std::fprintf(stderr, "check %s, call %llu: ENDED in its copy, %s %d\n", name, static_cast<unsigned long long>(tally.calls), WIFSIGNALED(ended) ? "signal" : "with",
+                 WIFSIGNALED(ended) ? WTERMSIG(ended) : found);
+    ++tally.differ, ++tally.by_itself;
+    return;
+  }
+  tally.unset += (found & kUnset) != 0;
+  if (!(found & kDiffers)) return;
+  ++tally.differ, ++tally.reported;
+  tally.by_itself += (found & kByItself) != 0;
+}
+
+}  // namespace
+
+// A function that gives orders: compared in a copy of the match, call by call; in a copy already, like any other.
 void CheckNothing(PesState& s, void (*theirs)(PesState&), void (*ours)(PesState&), const char* name, std::initializer_list<Written> written) {
-  if (!g_in_theirs && g_named_below) g_named_below->insert(g_named_below->end(), written.begin(), written.end());
-  if (g_in_theirs || KnownBy(name).is_left) return theirs(s);
+  if (g_in_theirs) return RunWithinTheirs(s, theirs);
+  if (g_before_call) g_before_call(s, name);  // a made-up case may wait for a function that gives orders
+  const Known& known = KnownBy(name);
+  if (known.is_left) return theirs(s);
+  if (g_is_a_copy) return CheckReplaced(s, name, theirs, ours, written, 0);
+  if (known.tally->calls < OrdersCompared()) CompareInACopy(s, name, theirs, ours, written);
+  if (g_named_below) g_named_below->insert(g_named_below->end(), written.begin(), written.end());
   const char* const outer_name = std::exchange(g_ours_now, name);
   ours(s);
   g_ours_now = outer_name;

@@ -108,7 +108,7 @@ class Volley {
     answer_.act = kPass, answer_.receiver = int32_t(mate);
   }
   bool IsRunningForward(uint32_t, float degrees) {
-    constexpr float kSlowest_mPerS = 2.5f / 3.6f;
+    constexpr float kSlowest_mPerS = 0.6944444f;  // 2.5 km/h; dividing gives another last bit
     const float runs = Ask<float>(pes_fn_140458740, mate_motion_, kSlowest_mPerS / Ask<float>(pes_fn_141E532D0));
     return !(degrees < std::abs(Ask<float>(pes_fn_14043A0A0, At<float>(team_ + kTeamHeading), runs)));
   }

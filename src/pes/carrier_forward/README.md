@@ -27,3 +27,5 @@ running match's memory: 0 of 42,395 calls differ (2,887 passes to the feet, 1,58
 play, 9,000 frames with two goals, are the same with PES's function and with ours, byte for byte.
 
 Evidence: [pes-re-carrier-ai](../../../docs/re/pes-re-carrier-ai.md), section 4.5.
+
+`open_side.hpp`, `open_side_adapter.cpp`: 0x142124CC0 by hand. UNPROVEN: not built, not compared.

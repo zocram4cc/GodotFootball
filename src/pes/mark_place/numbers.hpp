@@ -96,6 +96,90 @@ struct Numbers {
   // The blend.
   float run_across_share = 0.8f;                      // of his run across that the blend across is given
 
+  // The blend along the pitch (0x140625E00): how far beyond his formation place he may be drawn.
+  float reach_ball_near = 25, reach_ball_far = 50;    // m the ball is beyond the back line: over which the reach grows
+  float reach_upfield = 4;                            // m for a man of no special role
+  float turned_little = 20, turned_much = 50;         // degrees the way to his man is turned from our goal: a centre back
+  float centre_ball_near = 10, centre_ball_far = 15, centre_pressing = 1.5f;  // m; the last is the least, and the reach while pressing
+  float centre_man_near = 10, centre_man_far = 15;    // m from his man: a centre back close to him takes all of it
+  float full_turned_little = 40, full_turned_much = 90;  // degrees: a full back
+  float full_man_near = 2, full_man_far = 5, full_base = 2, full_pressing = 3, wide_reach = 6;  // m
+  float most_reach = 10, tight_reach = 5;             // m, the second under the mark-tight instruction
+  float opposite_reach = 15;                          // m while the other side has a man at his place of the sheet (INF)
+  float press_ball_ahead = 2;                         // m the ball is past him
+  float press_near = 20, press_far = 35, press_push = 20;  // m: pressing draws him up by up to the last
+  int all_out_level = 4;                              // attack level at which pressing is full at once
+  float all_out_near = 10, all_out_far = 30;          // m
+  float keen_from = 2, keen_full = 4;                 // attack levels over which an attacking side leaves men higher
+  float full_back_up = 6;                             // m
+  float least_room = 3, full_back_room = 6, special_full_more = 2;  // m: centre back, full back
+  float special_centre_more = 1;                      // m
+  float man_reach = 30, own_line_reach = 10;          // m under the instructions
+  float throw_in_behind = 28, throw_in_back = 3, throw_in_other = 10;  // m
+  float behind_ball = 4, ball_margin = 2, goal_side_of_ball = 5, back_behind_ball = 8;  // m
+  float told_near = 5, told_far = 15, told_span = 10, told_line_near = 3, told_back = 3;  // m: a man stuck to is followed toward the ball
+  float held_near = 20, held_far = 40, held_line_near = 10;  // m: the same for the man singled out
+  float wide_margin = 2;                              // m inside the box's side
+  float behind_limit = 5;                             // m toward their goal of halfway a centre back goes at the most
+  float ahead_of_human = 8, settled_ahead = 3, under_ball = 7;  // m: a man of the last line off the ball; the first when a human plays his man
+  float kick_out = 5, kick_line = 18;                 // m at a goal kick
+
+  // The blend across the pitch (0x1406276B0).
+  float look_across_ahead = 0.1f;                     // s: where his man will be for it
+  float across_least = 2, across_special = 4;         // m he may step across: anybody, and for the man singled out
+  float ball_out_of_box = 5, ball_well_out = 13;      // m beyond our box line, over which the ball counts as upfield
+  float ball_near = 45, ball_far_off = 55;            // m from his man
+  float line_near = 15, line_far = 30, tight_line_near = 5;  // m the ball is beyond our line; the last under mark-tight
+  float wide_margin_by_line = 5;                      // m inside the box's side from which his man counts as wide
+  float told_room = 3, told_room_share = 4;           // m, times this: under the mark-this-man instruction
+  float danger_room = 12;                             // m more at the most in danger, the ball far from our line
+  float cover_near = 2, cover_far = 5, cover_room = 6;  // m: our last man, by how far the next one is from him
+  float deep_margin = 2;                              // m beyond our box line
+  float wide_ball_room = 5;                           // m, the ball wide of the goal area
+  float beyond_from = 6, beyond_full = 10;            // m his man is beyond him: the room goes back to the least
+  float restart_room = 30;                            // m for the man a restart goes to
+  float level_near = 5, level_far = 10;               // m his man is beyond him over which he stops following across
+  float moved_from = 2, moved_full = 5;               // m the place across differs from where he was sent
+  float ball_upfield = 30;                            // m beyond our box line, where `drop_goal_side` is full
+  float drop_goal_side = 6;                           // m
+  float across_ability_low = 50, across_ability_high = 75, across_weak_share = 0.25f;  // a weak man follows a quarter less
+  float away_from = 4, away_full = 10, away_drop = 3;  // m, in danger
+
+  // The rate (0x1406216A0): of 100, how far he follows out of the formation.
+  float rate_box_margin = 8, rate_deep_mark_share = 0.5f;  // m; share under a flag of the side (OPEN)
+  float rate_turned_out = 30, rate_cross_depth = 15;  // degrees off their heading; m beyond our box line
+  float rate_facing_him = 80, rate_facing_away = 160;  // degrees the crosser is turned from the man
+  float rate_ball_close = 8, rate_ball_far = 15;      // m the ball from the man
+  float rate_line_from = -2, rate_line_end = 3, rate_line_gone = 7;  // m the man is beyond our line
+  float rate_near_ball = 10, rate_far_ball = 30;      // m
+  float rate_coming_end = 6, rate_coming_gone = 8, rate_coming_near = 30, rate_coming_far = 40;  // m, the ball about to be played
+  float rate_ability_base = 60, rate_by_ability = 40;  // of 100 of the way up: the base, and what an ability of 100 adds (OPEN which)
+  uint32_t rate_first_seconds = 5;                    // s of the match's clock
+  float rate_facing_place = 50;                       // at the least for the man at his place of the sheet
+  float rate_keen_from = 2, rate_keen_full = 4, rate_keen_stopped = 3;  // attack levels
+  float rate_tight_end = 15, rate_tight_gone = 17;    // m beyond our line, under mark-tight
+  float rate_corner_near = 18, rate_corner_far = 35;  // m
+  float rate_humans_man = 80;                         // at the least
+  float rate_free_kick_near = 10, rate_free_kick_far = 20, rate_place_beyond = 8;  // m behind our box line; m
+  float rate_throw_deep = 2, rate_throw_shallow = 13, rate_throw_near = 12, rate_throw_far = 16;  // m
+
+  // The depth the formation lets him have (0x140622A80).
+  float depth_ahead = 0.1f;                           // s: where the men are taken to be
+  float depth_drop = 4, depth_told_drop = 5;          // m below the team's line; none at a free kick; more under three instructions
+  float depth_carrier_room = 5;                       // m short of our line from which the man on the ball counts
+  float depth_near_squared = 36, depth_cone = 60;     // m2 and degrees: nobody of theirs this near him and this far round their way
+  float depth_behind_ball = 5;                        // m
+  float depth_human_throw = 8, depth_own_line = 6, depth_own_line_coming = 9, depth_own_line_deep = 12;  // m back
+  float depth_coming = 5, depth_coming_deep = 8, depth_tight_more = 2;  // m back, the ball about to be played
+  float depth_ball_near = 15, depth_ball_far = 30;    // m the ball is beyond the last line
+  float depth_wide_margin = 5;                        // m
+  float depth_box_near = 10;                          // m beyond our box line
+
+  // A corner their man takes himself (0x1406228E0).
+  float corner_near_ahead = 1.5f, corner_near_wide = 3;  // m from the ball toward their goal; outside the box's side
+  float corner_taken_within = 3.0f;
+  float corner_far_ahead = 6, corner_far_inside = 9;  // m; inside the touch line, if 0x140A4F720 says so (OPEN)
+
   // The limits.
   float past_goal_line = 0.62f;                       // m he may stand behind the goal line, and inside the touch line
   float keeper_room = 6;                              // m off our keeper in his area

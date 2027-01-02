@@ -35,7 +35,7 @@ struct Numbers {
   float reach_more = 20, reach_a_little_more = 5;   // m
   int urgent_men = 3;                             // the nearest of ours reach farther for an urgent opponent
   float goal_kick_keeps = 7;                      // m in front of the formation place he keeps at a goal kick
-  float on_top_of_him_squared = 0.49f;            // 0.7 m
+  float on_top_of_him_squared = 0.48999998f;            // 0.7 m
   float steal_cooldown_seconds = 0.1f;
 
   // Who may mark at all: at a goal kick a man this close to his place in the formation stays there.

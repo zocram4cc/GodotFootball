@@ -1,5 +1,6 @@
 // The thought of a one-two (PES's rules). No address of PES's here; `Man` is the man as pes_adapter.cpp shows him. Every number is here.
 #pragma once
+#include <cstdint>
 
 namespace pes::carrier_one_two_pass {
 
@@ -18,6 +19,17 @@ void ThinkOfAOneTwo(Man& he, const Numbers& n = kPes) {
   if (he.IsTurnedFromTheAttack(n.turned_from_the_attack_deg) && !somebody_ahead) return;
   if (!he.CanRunOn()) return;
   if (he.FindTheMate()) he.PassAndRun();
+}
+
+// The mate of a one-two (0x142126A80): of his side's men, the one farthest forward first, the first who can give the ball back; 255 if none can.
+template <class Man>
+uint32_t TheFirstWhoCanGiveItBack(Man& he) {
+  constexpr uint32_t kNobody = 255;
+  for (int rank = 0; rank < he.MenByForwardness(); ++rank) {
+    const uint32_t mate = he.ManByForwardness(rank);
+    if (he.CanGiveItBack(mate)) return mate;
+  }
+  return kNobody;
 }
 
 }  // namespace pes::carrier_one_two_pass

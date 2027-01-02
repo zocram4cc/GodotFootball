@@ -41,7 +41,7 @@ struct Numbers {
   float own_goal_near_squared = 1600;            // 40 m: the line to measure from is the one to the goal
   // standing off to one side of the carrier's way
   float past_by = 4;
-  Band beside_squared{1.96f, 6.25f};             // 1.4 m to 2.5 m from the ball
+  Band beside_squared{1.9599999f, 6.25f};             // 1.4 m to 2.5 m from the ball
   float off_line = 45, off_line_more = 45;       // degrees allowed, more the nearer
   // is he covered?
   float cover_near = 15;                         // a team-mate so near him

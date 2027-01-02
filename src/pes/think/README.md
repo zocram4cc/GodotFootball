@@ -59,6 +59,7 @@ frame but the clock of the frame and the build's commit (31-12-26).
 
 ## Open
 
+- `may_change.hpp` (`0x140509E50`, by hand: seven actions each belong to one motion of the body): **UNPROVEN: not built, not compared.**
 - `0x1409F5360` and `0x1409F5260` (the corrections for the restart and the goalkeeper) are translated code.
 - In the dead-ball case PES also asks whether the ball is stopped and in play for him, and would then only keep the last order; after the tests
   before it that cannot happen, so the rules leave it out.

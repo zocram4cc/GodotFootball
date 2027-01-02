@@ -6,6 +6,7 @@
 #include <cstring>
 
 #include "../defence_memory.hpp"
+#include "../pes_call.hpp"
 #include "../pes_replace.hpp"
 #include "../player_skills/on_the_pitch.hpp"
 #include "../runs/memory.hpp"
@@ -24,7 +25,8 @@ PES_FUNCTIONS(DECLARE)
 namespace {
 
 using pes::At;
-using pes::Call;
+using pes::CallFromPesFrame;
+using pes::StackRoom;
 using pes::defence::kStopped;
 using pes::defence::kTeamForward;
 using pes::defence::kTeamHasTheBall;
@@ -88,11 +90,11 @@ class GoalGet {
     const uint64_t match = At<uint64_t>(Main() + kMainMatch);
     if (At<int32_t>(match + kMatchPlay) == kStopped || At<uint8_t>(c_.team + kTeamHasTheBall) == 0) return Forget(self);
     const uint64_t team = Team();
-    uint32_t carrier = Call<uint32_t>(s_, pes_fn_140A627E0, c_.match_ai, 0);
+    uint32_t carrier = CallFromPesFrame<uint32_t>(s_, pes_fn_140A627E0, c_.match_ai, 0);
     if (carrier >= kPlayers) carrier = At<uint32_t>(Analysis() + kAnalysisManOnTheBall);
     const uint64_t event = Event();
     if (carrier >= kPlayers) {
-      const uint32_t named = Call<uint32_t>(s_, pes_fn_140A62EA0, c_.match_ai, At<uint64_t>(event + kEventWho));
+      const uint32_t named = CallFromPesFrame<uint32_t>(s_, pes_fn_140A62EA0, c_.match_ai, At<uint64_t>(event + kEventWho));
       if (named < kPlayers && int(named >= kTeamSize) == c_.side) carrier = named;
       if (carrier >= kPlayers) return Forget(self);
     }
@@ -111,7 +113,7 @@ class GoalGet {
     const uint8_t forward = At<uint8_t>(team + kTeamForward);
     const float goal_line = At<float>(At<uint64_t>(Main() + kMainPitch) + kPitchGoalLine);
     std::array<Ranked, kPlayers> ranked;
-    std::memcpy(ranked.data(), reinterpret_cast<const void*>(Call<uint64_t>(s_, pes_fn_140A714A0, Analysis(), forward)), sizeof ranked);
+    std::memcpy(ranked.data(), reinterpret_cast<const void*>(CallFromPesFrame<uint64_t>(s_, pes_fn_140A714A0, Analysis(), forward)), sizeof ranked);
     const Ranked* ours = ranked.data() + c_.side * kTeamSize;
 
     // A man who has just touched or taken it: at once, within a short time of the event.
@@ -120,8 +122,8 @@ class GoalGet {
       if (kind != 5 && kind != 6) return;
       const auto since_event = [&](uint32_t at) { return int(std::fabs(float(int32_t(at - At<uint32_t>(event + kEventFrame))))); };
       const int elapsed = since_event(now);
-      if (elapsed < Call<int>(s_, pes_fn_141E532E0) / kQuickFrom_fps) return;
-      if (since_event(now) > Call<int>(s_, pes_fn_141E532E0) / kQuickTo_fps) return;
+      if (elapsed < CallFromPesFrame<int>(s_, pes_fn_141E532E0) / kQuickFrom_fps) return;
+      if (since_event(now) > CallFromPesFrame<int>(s_, pes_fn_141E532E0) / kQuickTo_fps) return;
       int set = 0;
       for (int i = 0; i < kCandidates; ++i) {
         const uint32_t player = ours[i].player;
@@ -136,25 +138,25 @@ class GoalGet {
     float aim = 0.0f;
     {
       Vec3 goal{};
-      Call(s_, pes_fn_140A62780, AddressOf(goal), c_.match_ai, Other());
-      const uint64_t ball = Call<uint64_t>(s_, pes_fn_140A57800, At<uint64_t>(Main() + kMainBall));
+      CallFromPesFrame(s_, pes_fn_140A62780, AddressOf(goal), c_.match_ai, Other());
+      const uint64_t ball = CallFromPesFrame<uint64_t>(s_, pes_fn_140A57800, At<uint64_t>(Main() + kMainBall));
       float to_goal = 0.0f, scratch = 0.0f;
-      Call(s_, pes_fn_140439E50, AddressOf(to_goal), ball, AddressOf(goal));
-      float heading = At<float>(Call<uint64_t>(s_, pes_fn_140A4F210, AddressOf(scratch), forward));
+      CallFromPesFrame(s_, pes_fn_140439E50, AddressOf(to_goal), ball, AddressOf(goal));
+      float heading = At<float>(CallFromPesFrame<uint64_t>(s_, pes_fn_140A4F210, AddressOf(scratch), forward));
       const float off = Shortest(Wrap(to_goal) - heading);
-      Call(s_, pes_fn_140470D00, AddressOf(heading), AddressOf(to_goal), off);
+      CallFromPesFrame(s_, pes_fn_140470D00, AddressOf(heading), AddressOf(to_goal), off);
       aim = Wrap(to_goal + kHalfTurn_deg);
     }
     for (int i = 0; i < kCandidates; ++i) {
       const uint32_t player = ours[i].player;
       if (!May(orders, player, carrier)) continue;
       // Not so soon after a man was first wanted, the slower he is.
-      const float ability = At<uint8_t>(Call<uint64_t>(s_, pes_fn_14124DAD0, Call<uint64_t>(s_, pes_fn_140A489F0, Main(), player)) + kGiftsReaction);
+      const float ability = At<uint8_t>(CallFromPesFrame<uint64_t>(s_, pes_fn_14124DAD0, CallFromPesFrame<uint64_t>(s_, pes_fn_140A489F0, Main(), player)) + kGiftsReaction);
       const float slowness = Slowness(ability);
-      if (int(Call<float>(s_, pes_fn_141E532D0) * slowness) > int(std::fabs(float(int32_t(now - since))))) continue;
+      if (int(CallFromPesFrame<float>(s_, pes_fn_141E532D0) * slowness) > int(std::fabs(float(int32_t(now - since))))) continue;
       const uint64_t body = Body(player);
       if (float(int8_t(forward)) * At<float>(body + kBodyX) > goal_line - kShortOfGoalLine_m) continue;
-      const float way = Wrap(Wrap(Call<float>(s_, pes_fn_140439F90, Analysis(), int32_t(int8_t(forward)), player)) + kHalfTurn_deg);
+      const float way = Wrap(Wrap(CallFromPesFrame<float>(s_, pes_fn_140439F90, Analysis(), int32_t(int8_t(forward)), player)) + kHalfTurn_deg);
       const float off = std::fabs(Shortest(way - aim));
       if (off > kOffTheAim_deg) continue;
       if (Shadowed(player) || BallFirst(player)) continue;
@@ -167,34 +169,34 @@ class GoalGet {
     if (At<int32_t>(At<uint64_t>(Main() + kMainMatch) + kMatchPlay) == kStopped) return true;
     const uint64_t team = Team();
     if (At<uint8_t>(team + kTeamHasTheBall) == 0) return true;
-    const uint64_t measures = Call<uint64_t>(s_, pes_fn_140A714A0, Analysis(), At<uint8_t>(team + kTeamForward));
+    const uint64_t measures = CallFromPesFrame<uint64_t>(s_, pes_fn_140A714A0, Analysis(), At<uint8_t>(team + kTeamForward));
     if (player >= kPlayers || kMarked > MeasureOf(measures, player) || BallFirst(player)) return true;
-    const uint64_t latest = Call<uint64_t>(s_, pes_fn_140A401C0, team + kTeamHistory + kHistoryBytes * NumberOf(player), 0);
+    const uint64_t latest = CallFromPesFrame<uint64_t>(s_, pes_fn_140A401C0, team + kTeamHistory + kHistoryBytes * NumberOf(player), 0);
     const uint32_t age = At<uint32_t>(latest + kHistoryNow) - At<uint32_t>(latest + kHistorySince);
-    if (age < uint32_t(Call<int>(s_, pes_fn_141E532E0)) >> 1) return false;  // half a second at least
-    const uint32_t carrier = Call<uint32_t>(s_, pes_fn_140A627E0, c_.match_ai, 0);
+    if (age < uint32_t(CallFromPesFrame<int>(s_, pes_fn_141E532E0)) >> 1) return false;  // half a second at least
+    const uint32_t carrier = CallFromPesFrame<uint32_t>(s_, pes_fn_140A627E0, c_.match_ai, 0);
     if (carrier < kPlayers) {
       if (At<uint8_t>(Motion(carrier) + kMotionCode) != kMotion10) return true;
     } else {
       const uint64_t event = Event();
       if (At<int32_t>(event + kEventKind) != kEvent5 || At<uint8_t>(event + kEventUnknown2C) == 0) return true;
     }
-    if (age <= uint32_t(Call<int>(s_, pes_fn_141E532E0)) * 2) return false;  // then, to two seconds
+    if (age <= uint32_t(CallFromPesFrame<int>(s_, pes_fn_141E532E0)) * 2) return false;  // then, to two seconds
     return At<uint32_t>(team + kTeamManForTheBall) != player;
   }
 
  private:
-  uint64_t Team() { return Call<uint64_t>(s_, pes_fn_140A48A30, Main(), c_.side); }
+  uint64_t Team() { return CallFromPesFrame<uint64_t>(s_, pes_fn_140A48A30, Main(), c_.side); }
   uint64_t Analysis() const { return At<uint64_t>(c_.match_ai + kAnalysisOfMatchAi); }
-  uint64_t Event() { return Call<uint64_t>(s_, pes_fn_140A3E190, At<uint64_t>(c_.match_ai + kEventsOfMatchAi), 0); }
-  uint64_t Motion(uint32_t player) { return Call<uint64_t>(s_, pes_fn_140A48910, Main(), player); }
-  uint64_t Body(uint32_t player) { return Call<uint64_t>(s_, pes_fn_140A48A10, Main(), player); }
+  uint64_t Event() { return CallFromPesFrame<uint64_t>(s_, pes_fn_140A3E190, At<uint64_t>(c_.match_ai + kEventsOfMatchAi), 0); }
+  uint64_t Motion(uint32_t player) { return CallFromPesFrame<uint64_t>(s_, pes_fn_140A48910, Main(), player); }
+  uint64_t Body(uint32_t player) { return CallFromPesFrame<uint64_t>(s_, pes_fn_140A48A10, Main(), player); }
   int Other() const { return uint32_t(c_.side) <= 1 ? c_.side == 0 : 0; }
   static bool OnThePitch(uint64_t match, uint32_t player) { return player < kPlayers && At<uint8_t>(match + kMatchOnPitch + player) != 0; }
   static void Forget(uint64_t self) { At<uint32_t>(self + kSince) = 0; }
-  void SetOff(uint64_t orders, uint32_t man) { Call(s_, pes_fn_140A42940, orders, man, kGoalGet); }
+  void SetOff(uint64_t orders, uint32_t man) { CallFromPesFrame(s_, pes_fn_140A42940, orders, man, kGoalGet); }
   bool IsALurker(uint32_t player) {  // PES asks the man's number
-    return Call<uint32_t>(s_, pes_fn_140A62D90, c_.match_ai, player, 0) == kInzaghi ||
+    return CallFromPesFrame<uint32_t>(s_, pes_fn_140A62D90, c_.match_ai, player, 0) == kInzaghi ||
            pes::player_skills::HasOnThePitch(s_, player, pes::player_skills::Skill::kLurker);
   }
   bool LeftToHimself(uint32_t man) { return At<int32_t>(Team() + kTeamUnknown8828 + kTeamUnknown8828Bytes * man) == kUnknown8828; }
@@ -206,7 +208,7 @@ class GoalGet {
   }
   float Bearing(float dx, float dz) {
     if (dx == 0.0f && dz == 0.0f) return 0.0f;
-    float way = Call<float>(s_, pes_fn_140A92D40, dx, dz);
+    float way = CallFromPesFrame<float>(s_, pes_fn_140A92D40, dx, dz);
     if (0.0f > way) way += kTurn_rad;
     return way * kDegreesPerRadian;
   }
@@ -226,7 +228,7 @@ class GoalGet {
     if (!May(orders, player, carrier) || BallFirst(player)) return;
     if (motion == kMotion33) {
       const int length = int(At<uint16_t>(Motion(carrier) + kMotionTo)) - int(At<uint16_t>(Motion(carrier) + kMotionFrom));
-      if (length > int(int64_t(Call<float>(s_, pes_fn_141E532D0) * kMotionLasts_s + kRounding))) return;
+      if (length > int(int64_t(CallFromPesFrame<float>(s_, pes_fn_141E532D0) * kMotionLasts_s + kRounding))) return;
     } else if (Shadowed(player)) {
       return;
     }
@@ -237,34 +239,34 @@ class GoalGet {
   bool May(uint64_t orders, uint32_t player, uint32_t carrier) {
     if (!OnThePitch(At<uint64_t>(Main() + kMainMatch), player) || player == carrier) return false;
     const int32_t state = At<int32_t>(c_.team + kTeamStates + 4 * NumberOf(player));
-    const int priority = Call<int>(s_, pes_fn_140A40110, state, player, orders);
-    if (priority < Call<int>(s_, pes_fn_140A40050, kGoalGet)) return false;
+    const int priority = CallFromPesFrame<int>(s_, pes_fn_140A40110, state, player, orders);
+    if (priority < CallFromPesFrame<int>(s_, pes_fn_140A40050, kGoalGet)) return false;
     if (state == kState21) return false;
-    const float room = MeasureOf(Call<uint64_t>(s_, pes_fn_140A714A0, Analysis(), At<uint8_t>(c_.team + kTeamForward)), player);
+    const float room = MeasureOf(CallFromPesFrame<uint64_t>(s_, pes_fn_140A714A0, Analysis(), At<uint8_t>(c_.team + kTeamForward)), player);
     if (room > kAlone || kMarked > room) return false;
     Body(player);  // asked and not used
-    return !Call<bool>(s_, pes_fn_140A4C9A0, c_.match_ai, player, kShadow);
+    return !CallFromPesFrame<bool>(s_, pes_fn_140A4C9A0, c_.match_ai, player, kShadow);
   }
 
   // Inside the wedge from the ball to the two posts, or, near the middle, in the way of a shot.
   bool Shadowed(uint32_t player) {
     const uint64_t team = Team();
     const uint8_t forward = At<uint8_t>(team + kTeamForward);
-    const float bar = Call<float>(s_, pes_fn_140A71460, Analysis(), forward);
+    const float bar = CallFromPesFrame<float>(s_, pes_fn_140A71460, Analysis(), forward);
     if (bar > kFarFromAll) return false;
-    if (MeasureOf(Call<uint64_t>(s_, pes_fn_140A714A0, Analysis(), forward), player) > bar) return false;
+    if (MeasureOf(CallFromPesFrame<uint64_t>(s_, pes_fn_140A714A0, Analysis(), forward), player) > bar) return false;
     const uint64_t pitch = At<uint64_t>(Main() + kMainPitch);
     const float f = float(int8_t(forward));
     const float goal_half = f * At<float>(pitch + kPitchGoalHalfWidth), goal_x = f * At<float>(pitch + kPitchHalfLength);
-    Vec3 ball = At<Vec3>(Call<uint64_t>(s_, pes_fn_140A57800, At<uint64_t>(Main() + kMainBall)));
+    Vec3 ball = At<Vec3>(CallFromPesFrame<uint64_t>(s_, pes_fn_140A57800, At<uint64_t>(Main() + kMainBall)));
     ball = {ball.x * f, ball.y * f, ball.z * f};
     const Vec3 he = At<Vec3>(Body(player) + kBodyX);
     const float his = Bearing(he.x * f - ball.x, he.z * f - ball.z);
     const float one = Bearing(goal_x - ball.x, -goal_half - ball.z);
     const float other = Bearing(goal_x - ball.x, goal_half - ball.z);
-    if (Call<float>(s_, pes_fn_14043A0A0, one, his) > 0.0f && 0.0f > Call<float>(s_, pes_fn_14043A0A0, other, his)) return true;
+    if (CallFromPesFrame<float>(s_, pes_fn_14043A0A0, one, his) > 0.0f && 0.0f > CallFromPesFrame<float>(s_, pes_fn_14043A0A0, other, his)) return true;
     if (!(kInsideGoalMouth_m > std::fabs(ball.z))) return false;
-    return Call<bool>(s_, pes_fn_140A53DA0, c_.match_ai, player, AddressOf(ball), At<float>(team + kTeamHeading), kShotCone_deg, kShotCone_m, 0.0f);
+    return CallFromPesFrame<bool>(s_, pes_fn_140A53DA0, c_.match_ai, player, AddressOf(ball), At<float>(team + kTeamHeading), kShotCone_deg, kShotCone_m, 0.0f);
   }
 
   // He would be where his way to their goal crosses the ball's way well before the ball, or the ball passes right by him.
@@ -272,25 +274,25 @@ class GoalGet {
     if (IsALurker(player) && LeftToHimself(NumberOf(player))) return false;
     if (At<int32_t>(Event() + kEventKind) != kEvent5) return false;
     const uint64_t ball = At<uint64_t>(Main() + kMainBall);
-    const uint64_t now = Call<uint64_t>(s_, pes_fn_140A57800, ball);
+    const uint64_t now = CallFromPesFrame<uint64_t>(s_, pes_fn_140A57800, ball);
     const uint64_t he = Body(player) + kBodyX;
     Vec3 goal{};
-    Call(s_, pes_fn_140A62780, AddressOf(goal), c_.match_ai, Other());
+    CallFromPesFrame(s_, pes_fn_140A62780, AddressOf(goal), c_.match_ai, Other());
     Vec3 cross{};
-    if (Call<bool>(s_, pes_fn_140A90D80, AddressOf(cross), now, ball + kBallFuture, he, AddressOf(goal))) {
+    if (CallFromPesFrame<bool>(s_, pes_fn_140A90D80, AddressOf(cross), now, ball + kBallFuture, he, AddressOf(goal))) {
       const float his_x = At<float>(he) - cross.x, his_z = At<float>(he + 8) - cross.z;
       const float his_way = std::sqrt(his_z * his_z + his_x * his_x);
-      const float his_frames = his_way / (kRunOver / (Call<float>(s_, pes_fn_141E532D0) * kRun_m));
-      const Vec3 moves = At<Vec3>(Call<uint64_t>(s_, pes_fn_140A57720, ball));
+      const float his_frames = his_way / (kRunOver / (CallFromPesFrame<float>(s_, pes_fn_141E532D0) * kRun_m));
+      const Vec3 moves = At<Vec3>(CallFromPesFrame<uint64_t>(s_, pes_fn_140A57720, ball));
       const float speed = std::sqrt(moves.y * moves.y + moves.x * moves.x + moves.z * moves.z);
-      const float per_frame = speed / Call<float>(s_, pes_fn_141E532D0);
+      const float per_frame = speed / CallFromPesFrame<float>(s_, pes_fn_141E532D0);
       const float ball_x = At<float>(now) - cross.x, ball_z = At<float>(now + 8) - cross.z;
-      const float late = float(uint32_t(int64_t(Call<float>(s_, pes_fn_141E532D0) * kLate_s + kRounding)));
+      const float late = float(uint32_t(int64_t(CallFromPesFrame<float>(s_, pes_fn_141E532D0) * kLate_s + kRounding)));
       if (late + std::sqrt(ball_z * ball_z + ball_x * ball_x) / per_frame > his_frames) return true;
     }
     Vec3 touches[4]{};
     uint32_t unused = 0;
-    return Call<int>(s_, pes_fn_140A907C0, AddressOf(touches), AddressOf(unused), now, ball + kBallFuture, he, kBallBeside_m) > 0;
+    return CallFromPesFrame<int>(s_, pes_fn_140A907C0, AddressOf(touches), AddressOf(unused), now, ball + kBallFuture, he, kBallBeside_m) > 0;
   }
 
   PesState& s_;
@@ -300,12 +302,14 @@ class GoalGet {
 
 // (the kind's object, the team's orders, what the manager handed out): sets men off by itself, answers nothing
 void GoalGetChoose(PesState& s) {
+  const StackRoom room(s, 0x218);
   const uint64_t self = s.gpr[RCX], orders = s.gpr[RDX];
   GoalGet(s, s.gpr[R8]).Choose(self, orders);
 }
 
 // (the kind's object, what the manager handed out, the man) -> true: he stops
 void GoalGetStops(PesState& s) {
+  const StackRoom room(s, 0x28);
   const uint32_t player = uint32_t(s.gpr[R8]);
   GoalGet run(s, s.gpr[RDX]);
   s.gpr[RAX] = run.Stops(player);

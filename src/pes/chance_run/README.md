@@ -45,3 +45,10 @@ shared with the counter, second-line and line-break runs decides (`0x140688C00`,
   actions and ages beside the real calls: 0 differ.
 - Whole matches in every byte of every frame, `pes_match` against the binary of `be51d8a55`: 711-701 seed 5 and 701-702 seed 3. Only the frame's
   computing time (`+0x2115c`) and the commit in `MatchDebug` differ.
+
+`loose_ball.hpp`, `loose_ball_adapter.cpp`: who runs onto the ball just played (`0x140602B20`). UNPROVEN: not built, not compared.
+
+`turning_carrier_adapter.cpp`: 0x140605180 by hand. UNPROVEN: not built, not compared.
+
+`plain_place_adapter.cpp`: 0x14059F9B0, the place of a run already decided on. UNPROVEN: not built, not compared.
+Several of the builders of places and the first case are written by hand in [chance_worth](../chance_worth/README.md) (unproven).

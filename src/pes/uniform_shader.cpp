@@ -11,7 +11,7 @@ namespace pes {
 // 4d20 (name). Formulas and live checks: pes-kit-assembly.md 8.7.
 namespace {
 float Back(int v) { return 1.2f - v * 1.2f / 29.0f; }  // BackNumberY
-float ChestX(int v) { return 0.4f + v * 0.207f / 29.0f; }
+float ChestX(int v) { return 0.4f + v * 0.20699999f / 29.0f; }
 float ChestY(int v) { return 1.0f - (0.22f + v * 0.24f / 29.0f); }
 float NumberSize(int v) { return 0.6f + v * 1.2f / 28.0f; }  // chest and leg
 float LegH(int v, int side) { return side == 0 ? 0.96f - v * 0.19f / 29.0f : 0.04f + v * 0.19f / 29.0f; }

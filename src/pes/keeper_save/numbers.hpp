@@ -34,7 +34,7 @@ struct Numbers {
     float later_box_margin = 2.5f, later_box_margin_slow = 1, side_adds = 0.5f, others_later_seconds = 3;
     float waits_seconds = 1.5f, waits_speed = 10;
     int waits_frames = 2, snaps = 2;
-    float before_the_line = 0.108686f, reacts_seconds = 0.2f, out_of_the_box = 1;
+    float before_the_line = 0.108685933f, reacts_seconds = 0.2f, out_of_the_box = 1;
     float hurries_seconds = 0.5f;
   } clears;
 };

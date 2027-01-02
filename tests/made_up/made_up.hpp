@@ -20,6 +20,10 @@
 #include "pes/pes_call.hpp"
 #include "pes/pes_replace.hpp"
 
+namespace pes {
+extern bool g_is_a_copy;  // of the match, to be thrown away: what gives orders is compared like any other function (pes_check.cpp)
+}
+
 namespace pes::made_up {
 
 constexpr int kRounds = 400;

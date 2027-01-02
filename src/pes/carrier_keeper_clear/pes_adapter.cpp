@@ -81,7 +81,7 @@ class Keeper {
     constexpr float kMoving_m = 1;
     if (!(Squared(to.x - at.x, to.z - at.z) > kMoving_m)) return false;
     const float line = Ask<float>(pes_fn_140439F50, At<uint64_t>(t_.teams + kTeamsAnalysis), opponent_);
-    constexpr float kSlowest_mPerS = 2.5f / 3.6f;
+    constexpr float kSlowest_mPerS = 0.6944444f;  // 2.5 km/h; dividing gives another last bit
     const float runs = Ask<float>(pes_fn_140458740, motion, kSlowest_mPerS / Ask<float>(pes_fn_141E532D0));
     return std::abs(Ask<float>(pes_fn_14043A0A0, runs, line)) > n.shield_clear_of_deg;
   }

@@ -2,6 +2,7 @@
 #pragma once
 #include <cstddef>
 #include <cstdint>
+#include <type_traits>
 
 #include "pes_call.hpp"
 
@@ -176,7 +177,11 @@ struct Passes {
 static_assert(sizeof(Passes) == 0x15B8 && offsetof(Passes, to_feet) == 0x68 && offsetof(Passes, into_space) == 0xB10);
 inline constexpr uint64_t kViewPasses = 0xB6C;
 
-inline uint64_t AddressOf(const auto& v) { return reinterpret_cast<uint64_t>(&v); }
+// Of the thing itself: a pointer's own address is never meant.
+inline uint64_t AddressOf(const auto& v) {
+  static_assert(!std::is_pointer_v<std::remove_cvref_t<decltype(v)>>);
+  return reinterpret_cast<uint64_t>(&v);
+}
 inline uint64_t Main() { return At<uint64_t>(kMatchMain); }
 inline float FieldAt(uint64_t what) { return At<float>(At<uint64_t>(Main() + kMainField) + what); }
 inline int SideOf(uint32_t player) { return player >= kTeamSize && player < kPlayers; }

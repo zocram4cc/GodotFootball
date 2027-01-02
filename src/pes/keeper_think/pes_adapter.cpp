@@ -293,7 +293,7 @@ class Keeper {
     At<Vec3>(Stack() + kVector) = heads;
     // (PES asks for the bearing he heads, how fast he goes and where he runs to, and uses none of the three.)
     if (heads.z != Position().z || heads.x != Position().x) Ask<float>(pes_fn_140A92D40, heads.x - Position().x, heads.z - Position().z);
-    constexpr float kSlowest_mPerS = 2.5f / 3.6f;
+    constexpr float kSlowest_mPerS = 0.6944444f;  // 2.5 km/h; dividing gives another last bit
     Ask<float>(pes_fn_140458740, motion_, kSlowest_mPerS / Ask<float>(pes_fn_141E532D0));
     Ask<float>(pes_fn_140477130, motion_);
     ball_then_ = Predicted(ticks_);

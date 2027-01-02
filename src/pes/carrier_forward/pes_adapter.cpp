@@ -5,6 +5,7 @@
 
 #include "../angles.hpp"
 #include "../carrier_memory.hpp"
+#include "../pes_call.hpp"
 #include "../pes_replace.hpp"
 #include "forward.hpp"
 
@@ -22,7 +23,8 @@ using namespace pes::carrier;
 using namespace pes::carrier_forward;
 using pes::AngleBetween;
 using pes::At;
-using pes::Call;
+using pes::CallFromPesFrame;
+using pes::StackRoom;
 using pes::Signed;
 
 enum { RCX = 1, RDX = 2, R8 = 8 };
@@ -47,8 +49,8 @@ class Forward {
   Forward(PesState& s, const Thought& t, uint8_t lane_is_looked_at)
       : s_(s), thought_(t), he_(*t.he), senses_(*t.senses), plans_(*t.plans), teams_(t.teams), view_(t.view), analysis_(At<uint64_t>(teams_ + kTeamsAnalysis)),
         passes_(At<Passes>(view_ + kViewPasses)), motion_(Motion(he_.player)), stage_(At<int32_t>(t.attack + 0x08)), lane_is_looked_at_(lane_is_looked_at) {
-    const uint64_t gifts = Call<uint64_t>(s, pes_fn_14124DAD0, Call<uint64_t>(s, pes_fn_140A489F0, Main(), he_.player));
-    const bool one_touch = Call<bool>(s, pes_fn_14063E960, teams_, he_.player, kOneTouchPass);
+    const uint64_t gifts = CallFromPesFrame<uint64_t>(s, pes_fn_14124DAD0, CallFromPesFrame<uint64_t>(s, pes_fn_140A489F0, Main(), he_.player));
+    const bool one_touch = CallFromPesFrame<bool>(s, pes_fn_14063E960, teams_, he_.player, kOneTouchPass);
     passer_ = {.has_the_ball = senses_.has_the_ball != 0,
                .has_one_touch_pass = (At<uint32_t>(gifts + 0x40) >> kOneTouchPass & 1) != 0,
                .has_time = PressureOnTheCarrier(view_).room > 1,
@@ -60,7 +62,7 @@ class Forward {
     if (const uint32_t mate = ToFeet(); mate != kNobody) {
       answer.act = kPass, answer.receiver = int32_t(mate), answer.how = kToFeet;
       const uint64_t thought = AddressOf(thought_);
-      if (Call<bool>(s_, pes_fn_142128C10, thought) && Call<bool>(s_, pes_fn_142124950, thought, mate)) answer.one_two = 1;
+      if (CallFromPesFrame<bool>(s_, pes_fn_142128C10, thought) && CallFromPesFrame<bool>(s_, pes_fn_142124950, thought, mate)) answer.one_two = 1;
       return;
     }
     if (!IsPlayer(he_.player) || !(OwnGoalSquared(he_.player) > n_.from_own_goal)) return;
@@ -75,17 +77,17 @@ class Forward {
  private:
   static constexpr const Numbers& n_ = kPes;
 
-  uint64_t Motion(uint32_t player) { return Call<uint64_t>(s_, pes_fn_140A48A10, Main(), player); }
-  uint64_t Gifted(uint32_t player) { return Call<uint64_t>(s_, pes_fn_140A489F0, Main(), player); }
+  uint64_t Motion(uint32_t player) { return CallFromPesFrame<uint64_t>(s_, pes_fn_140A48A10, Main(), player); }
+  uint64_t Gifted(uint32_t player) { return CallFromPesFrame<uint64_t>(s_, pes_fn_140A489F0, Main(), player); }
   const Vec3& Place(uint32_t player) { return At<Vec3>(Motion(player) + kMotionPosition); }
   uint32_t Mate(int nth) const { return uint32_t(he_.side * kTeamSize + nth); }
   int Others() const { return he_.side == 0; }
   int Way() const { return int(he_.forward); }
-  float Kmh(uint64_t motion) { return Call<float>(s_, pes_fn_140477130, motion); }
-  float OwnGoalSquared(uint32_t player) { return Call<float>(s_, pes_fn_140587E70, analysis_, Way(), player); }
+  float Kmh(uint64_t motion) { return CallFromPesFrame<float>(s_, pes_fn_140477130, motion); }
+  float OwnGoalSquared(uint32_t player) { return CallFromPesFrame<float>(s_, pes_fn_140587E70, analysis_, Way(), player); }
   float Bearing(const Vec3& from, const Vec3& to) {
     float bearing;
-    Call(s_, pes_fn_140474C40, AddressOf(from), AddressOf(bearing), AddressOf(to));
+    CallFromPesFrame(s_, pes_fn_140474C40, AddressOf(from), AddressOf(bearing), AddressOf(to));
     return bearing;
   }
   bool IsFarther(uint32_t mate, uint32_t than) { return he_.forward * Place(than).x < he_.forward * Place(mate).x; }
@@ -93,8 +95,8 @@ class Forward {
   bool IsWorthIt(uint32_t mate, const PassTo& pass, bool into_space) {
     if (mate == uint32_t(he_.player)) return false;
     constexpr int kAnyValue = 255;
-    const bool plays_short = Call<bool>(s_, pes_fn_140A63950, teams_, he_.side, n_.worth.team_instruction, kAnyValue);
-    return IsWorthALook(Call<float>(s_, pes_fn_140A8F890, AddressOf(senses_.ball), AddressOf(pass.to)),
+    const bool plays_short = CallFromPesFrame<bool>(s_, pes_fn_140A63950, teams_, he_.side, n_.worth.team_instruction, kAnyValue);
+    return IsWorthALook(CallFromPesFrame<float>(s_, pes_fn_140A8F890, AddressOf(senses_.ball), AddressOf(pass.to)),
                         {.to_mate = Bearing(senses_.ball, pass.to), .attack = he_.heading, .his = into_space ? he_.heading : plans_.course}, plays_short);
   }
 
@@ -106,7 +108,7 @@ class Forward {
       const uint32_t mate = Mate(nth);
       const PassTo& pass = passes_.to_feet[nth];
       if (passes_.mate[nth] != kCanGetIt || !IsWorthIt(mate, pass, false) || !IsGoodToFeet(mate, pass)) continue;
-      if (Call<bool>(s_, pes_fn_14063E890, teams_, mate, n_.to_feet.style_at_once)) return mate;
+      if (CallFromPesFrame<bool>(s_, pes_fn_14063E890, teams_, mate, n_.to_feet.style_at_once)) return mate;
       if (best == kNobody || IsFarther(mate, best)) best = mate;
     }
     return best;
@@ -120,17 +122,17 @@ class Forward {
       if (!senses_.has_the_ball && pass.distance > n.off_course_distance) return false;
     }
     if (!At<uint8_t>(view_ + kViewInDanger) && !(pass.difficulty <= n.difficulty)) return false;
-    int needed = OpennessNeeded(stage_, pass.from_attack, Call<bool>(s_, pes_fn_140A4C8E0, teams_, mate));
+    int needed = OpennessNeeded(stage_, pass.from_attack, CallFromPesFrame<bool>(s_, pes_fn_140A4C8E0, teams_, mate));
     const Vec3 own_goal = {int8_t(Way()) != -1 ? -FieldAt(kFieldHalfLength) : FieldAt(kFieldHalfLength), 0, 0};
-    if (Call<float>(s_, pes_fn_140A8F890, AddressOf(pass.to), AddressOf(own_goal)) < n.near_own_goal * n.near_own_goal) needed = n.open_near_own_goal;
+    if (CallFromPesFrame<float>(s_, pes_fn_140A8F890, AddressOf(pass.to), AddressOf(own_goal)) < n.near_own_goal * n.near_own_goal) needed = n.open_near_own_goal;
     if (pass.openness < needed) return false;
     if (NeedsAStrip(mate, at) && !IsStripFree(pass)) return false;
-    const bool in_front_of_goal = Call<bool>(s_, pes_fn_14063E010, teams_, mate, 0) && Call<bool>(s_, pes_fn_14063E270, teams_, mate, 0);
+    const bool in_front_of_goal = CallFromPesFrame<bool>(s_, pes_fn_14063E010, teams_, mate, 0) && CallFromPesFrame<bool>(s_, pes_fn_14063E270, teams_, mate, 0);
     if (!in_front_of_goal && IsMarked(mate)) return false;
     if (!(std::abs(senses_.ball.x - pass.to.x) <= n.along_the_pitch)) return false;
     constexpr float kRound = 0.5f;
-    const int crowd = Call<uint8_t>(s_, pes_fn_140A4E250, teams_, mate, in_front_of_goal ? n.crowd_within_in_front_of_goal : n.crowd_within,
-                                    int64_t(Call<float>(s_, pes_fn_141E532D0) * n.crowd_ahead_s + kRound));
+    const int crowd = CallFromPesFrame<uint8_t>(s_, pes_fn_140A4E250, teams_, mate, in_front_of_goal ? n.crowd_within_in_front_of_goal : n.crowd_within,
+                                    int64_t(CallFromPesFrame<float>(s_, pes_fn_141E532D0) * n.crowd_ahead_s + kRound));
     if (crowd >= (he_.forward * at.x < 0 ? n.crowd_in_own_half : n.crowd)) return false;
     if (pass.distance < n.near && !CanTakeIt(ReceiverAt(mate, pass))) return false;
     if (!senses_.has_the_ball && ComesFrom(mate)) return false;
@@ -153,10 +155,10 @@ class Forward {
     constexpr uint32_t kNobodyLeftOut = 0xFFFFFFFF;
     constexpr float kRound = 0.5f;
     Vec3 end = senses_.ball;
-    Call(s_, pes_fn_140A8F7C0, AddressOf(end), AddressOf(pass.direction), pass.distance);
+    CallFromPesFrame(s_, pes_fn_140A8F7C0, AddressOf(end), AddressOf(pass.direction), pass.distance);
     const float back = Bearing(end, senses_.ball);
-    return Call<bool>(s_, pes_fn_14063DAB0, teams_, he_.player, AddressOf(end), AddressOf(back), std::clamp(pass.distance * n.strip_part, n.strip_least, n.strip_most),
-                      n.strip_angle, 0, uint32_t(int64_t(Call<float>(s_, pes_fn_141E532D0) * n.strip_ahead_s + kRound)), lane_is_looked_at_, kNobodyLeftOut);
+    return CallFromPesFrame<bool>(s_, pes_fn_14063DAB0, teams_, he_.player, AddressOf(end), AddressOf(back), std::clamp(pass.distance * n.strip_part, n.strip_least, n.strip_most),
+                      n.strip_angle, 0, uint32_t(int64_t(CallFromPesFrame<float>(s_, pes_fn_141E532D0) * n.strip_ahead_s + kRound)), lane_is_looked_at_, kNobodyLeftOut);
   }
 
   bool IsMarked(uint32_t mate) {
@@ -166,7 +168,7 @@ class Forward {
     const uint32_t opponent = At<uint32_t>(nearest);
     if (!IsPlayer(opponent)) return false;
     float room = n.room_else;
-    if (Call<bool>(s_, pes_fn_14063E140, teams_, opponent, 0)) room = n.room_near_own_goal;
+    if (CallFromPesFrame<bool>(s_, pes_fn_14063E140, teams_, opponent, 0)) room = n.room_near_own_goal;
     else if (stage_ == 0 || (stage_ == 1 && OwnGoalSquared(mate) < n.at_the_back_within * n.at_the_back_within)) room = n.room_at_the_back;
     return At<float>(nearest + 4) < room * room;
   }
@@ -176,20 +178,20 @@ class Forward {
     constexpr int kStuck[] = {29, 31};  // INF: PES's actions of these numbers
     const int action = At<int32_t>(motion + kMotionAction);
     return {.distance = pass.distance,
-            .turned_from_ball = AngleBetween(Call<float>(s_, pes_fn_140439FE0, analysis_, mate, he_.player), At<float>(motion + kMotionFacing)),
+            .turned_from_ball = AngleBetween(CallFromPesFrame<float>(s_, pes_fn_140439FE0, analysis_, mate, he_.player), At<float>(motion + kMotionFacing)),
             .speed = Kmh(motion),
-            .marked_by = Call<int>(s_, pes_fn_140A58320, Gifted(mate)),
+            .marked_by = CallFromPesFrame<int>(s_, pes_fn_140A58320, Gifted(mate)),
             .is_stuck = action >= kStuck[0] && action <= kStuck[1]};
   }
 
   // The mate has just passed it to him.
   bool ComesFrom(uint32_t mate) {
-    const uint64_t event = Call<uint64_t>(s_, pes_fn_140A3E190, At<uint64_t>(teams_ + kTeamsBallEvents), 0);
+    const uint64_t event = CallFromPesFrame<uint64_t>(s_, pes_fn_140A3E190, At<uint64_t>(teams_ + kTeamsBallEvents), 0);
     const uint32_t kind = At<uint32_t>(event);
     constexpr uint32_t kLastPass = 3, kEvent16 = 16;
     if ((kind < 1 || kind > kLastPass) && kind != kEvent16) return false;
-    const uint64_t man = Call<uint64_t>(s_, pes_fn_140A62FE0, teams_, mate);
-    return Call<bool>(s_, pes_fn_140A60300, event + 4, AddressOf(man));
+    const uint64_t man = CallFromPesFrame<uint64_t>(s_, pes_fn_140A62FE0, teams_, mate);
+    return CallFromPesFrame<bool>(s_, pes_fn_140A60300, event + 4, AddressOf(man));
   }
 
   // --- Into the space ahead of him
@@ -213,7 +215,7 @@ class Forward {
     if (up > he_.forward * passes_.offside_line || up > FieldAt(kFieldBoxLine)) return false;
     const Vec3& at = At<Vec3>(motion_ + kMotionPosition);
     const float x = at.x - pass.to.x, z = at.z - pass.to.z;
-    const float bearing = Call<float>(s_, pes_fn_140439EF0, AddressOf(at), AddressOf(pass.to));
+    const float bearing = CallFromPesFrame<float>(s_, pes_fn_140439EF0, AddressOf(at), AddressOf(pass.to));
     if (!(AngleBetween(bearing, senses_.facing) < TurnAllowedIntoSpace(passer_, std::sqrt(z * z + x * x), Kmh(motion_)))) return false;
     return MateGetsThere(mate, pass);
   }
@@ -265,6 +267,7 @@ class Forward {
 
 // (PES's thought of a pass forward, room for the answer, what he knows)
 void ThinkOfAPassForward(PesState& s) {
+  const StackRoom room(s, 0xE8);
   constexpr uint64_t kLaneIsLookedAt = 0x3D;
   Answer& answer = At<Answer>(s.gpr[RDX]);
   const Thought& thought = At<Thought>(s.gpr[R8]);

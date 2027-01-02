@@ -59,7 +59,7 @@ class Man {
   float Kmh(uint32_t player) { return Call<float>(s_, pes_fn_140477130, Motion(player)); }
   // Where he runs to; where he looks, when he is slower than that.
   float RunsTo(uint32_t player) {
-    constexpr float kSlowest_mPerS = 2.5f / 3.6f;
+    constexpr float kSlowest_mPerS = 0.6944444f;  // 2.5 km/h; dividing gives another last bit
     return Call<float>(s_, pes_fn_140458740, Motion(player), kSlowest_mPerS / ticks_s_);
   }
   static float Turned(float from, float to) { return std::abs(Signed(Wrapped(to) - Wrapped(from))); }

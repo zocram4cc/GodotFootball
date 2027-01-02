@@ -5,6 +5,7 @@
 #include <cstring>
 
 #include "../defence_memory.hpp"
+#include "../pes_call.hpp"
 #include "../pes_replace.hpp"
 #include "../runs/memory.hpp"
 #include "../runs/runs.hpp"
@@ -23,7 +24,8 @@ PES_FUNCTIONS(DECLARE)
 namespace {
 
 using pes::At;
-using pes::Call;
+using pes::CallFromPesFrame;
+using pes::StackRoom;
 using pes::defence::NumberOf;
 using pes::runs::Context;
 using pes::runs::kTeamStates;
@@ -83,16 +85,16 @@ class Target {
   void Find() {
     At<uint64_t>(out_) = 0;
     At<uint32_t>(out_ + 8) = 0;
-    const uint64_t runs = Call<uint64_t>(s_, pes_fn_141E5D4C0, c_.registry, kRegistryRuns);
-    const bool good = Call<bool>(s_, pes_fn_1405C0F00, c_.match_ai, player_, int(kChance));
+    const uint64_t runs = CallFromPesFrame<uint64_t>(s_, pes_fn_141E5D4C0, c_.registry, kRegistryRuns);
+    const bool good = CallFromPesFrame<bool>(s_, pes_fn_1405C0F00, c_.match_ai, player_, int(kChance));
     const uint32_t least_score = At<uint32_t>(runs + (good ? kRunsScoreGood : kRunsScore));
     for (uint64_t marked : kMarkedMen) Unmark(marked);
     Unmark(kSingled);
 
-    const bool keeps_off = Call<bool>(s_, pes_fn_14060A4D0, AddressOf(c_), player_);
-    if (Call<bool>(s_, pes_fn_14060A750, AddressOf(c_), player_)) {
-      const uint64_t here = Call<uint64_t>(s_, pes_fn_140A48A10, Main(), player_) + kBodyX;
-      if (Call<bool>(s_, pes_fn_14059ED10, c_.match_ai, player_, here, out_, 0xFF, 0x46, 1, 1)) return;
+    const bool keeps_off = CallFromPesFrame<bool>(s_, pes_fn_14060A4D0, AddressOf(c_), player_);
+    if (CallFromPesFrame<bool>(s_, pes_fn_14060A750, AddressOf(c_), player_)) {
+      const uint64_t here = CallFromPesFrame<uint64_t>(s_, pes_fn_140A48A10, Main(), player_) + kBodyX;
+      if (CallFromPesFrame<bool>(s_, pes_fn_14059ED10, c_.match_ai, player_, here, out_, 0xFF, 0x46, 1, 1)) return;
     }
     if (At<uint32_t>(run_ + kStarter) == player_) {  // he has set off: the same man goes on
       PlainPlace();
@@ -106,7 +108,7 @@ class Target {
       return;
     }
     if (Is(kTheMan[0])) {
-      Call(s_, pes_fn_1406067C0, c_.match_ai, player_, out_);
+      CallFromPesFrame(s_, pes_fn_1406067C0, c_.match_ai, player_, out_);
       return;
     }
     if (Is(kTheMan[1])) {
@@ -114,23 +116,23 @@ class Target {
       return;
     }
 
-    const uint64_t team = Call<uint64_t>(s_, pes_fn_140A48A30, Main(), c_.side);
+    const uint64_t team = CallFromPesFrame<uint64_t>(s_, pes_fn_140A48A30, Main(), c_.side);
     const int32_t state = At<int32_t>(team + kTeamStates + 4 * man_);
-    if (state == kPullAway && Call<bool>(s_, pes_fn_140606860, c_.match_ai, player_, out_)) return;
-    if (Call<bool>(s_, pes_fn_140602B20, AddressOf(c_), player_, out_)) return Mark(kMarkedMen[3]);
+    if (state == kPullAway && CallFromPesFrame<bool>(s_, pes_fn_140606860, c_.match_ai, player_, out_)) return;
+    if (CallFromPesFrame<bool>(s_, pes_fn_140602B20, AddressOf(c_), player_, out_)) return Mark(kMarkedMen[3]);
     if (!keeps_off && Search(uint8_t(least_score), 0xFF, 0)) return;
     if (state == kPullAway) return Nowhere();
 
     const bool other_way = At<uint8_t>(Analysis() + kAnalysisUnknown24D38) != 0;
-    if (Call<bool>(s_, pes_fn_140603D00, AddressOf(c_), player_)) return Mark(kSingled);
+    if (CallFromPesFrame<bool>(s_, pes_fn_140603D00, AddressOf(c_), player_)) return Mark(kSingled);
     if (!other_way) {
-      if (Call<bool>(s_, pes_fn_14059DC20, c_.match_ai, player_, out_)) {
+      if (CallFromPesFrame<bool>(s_, pes_fn_14059DC20, c_.match_ai, player_, out_)) {
         At<uint32_t>(run_ + kTheMan[4]) = player_;
         return;
       }
-      if (Call<bool>(s_, pes_fn_140673AD0, c_.match_ai, c_.registry, player_, out_)) return Mark(kMarkedMen[0]);
+      if (CallFromPesFrame<bool>(s_, pes_fn_140673AD0, c_.match_ai, c_.registry, player_, out_)) return Mark(kMarkedMen[0]);
     }
-    if (Call<bool>(s_, pes_fn_140608430, run_, AddressOf(c_)) && Call<bool>(s_, pes_fn_1406049B0, AddressOf(c_), player_, uint8_t(other_way))) {
+    if (CallFromPesFrame<bool>(s_, pes_fn_140608430, run_, AddressOf(c_)) && CallFromPesFrame<bool>(s_, pes_fn_1406049B0, AddressOf(c_), player_, uint8_t(other_way))) {
       PlainPlace();
       return;
     }
@@ -138,13 +140,13 @@ class Target {
 
     const float across = std::fabs(At<float>(Analysis() + kAnalysisBallAcross));
     const float wide = At<float>(At<uint64_t>(Main() + kPitch) + kPitchWideBeyond);
-    if (Call<bool>(s_, across > wide ? &pes_fn_1406725F0 : &pes_fn_1406718F0, c_.match_ai, player_, out_)) return Mark(kMarkedMen[2]);
+    if (CallFromPesFrame<bool>(s_, across > wide ? &pes_fn_1406725F0 : &pes_fn_1406718F0, c_.match_ai, player_, out_)) return Mark(kMarkedMen[2]);
     // Two kinds with no place of their own, each for one man at a time.
-    if (At<uint32_t>(run_ + kTheMan[2]) >= uint32_t(kPlayers) && Call<bool>(s_, pes_fn_140603830, AddressOf(c_), player_)) {
+    if (At<uint32_t>(run_ + kTheMan[2]) >= uint32_t(kPlayers) && CallFromPesFrame<bool>(s_, pes_fn_140603830, AddressOf(c_), player_)) {
       At<uint32_t>(run_ + kTheMan[2]) = player_;
       return;
     }
-    if (At<uint32_t>(run_ + kTheMan[3]) >= uint32_t(kPlayers) && Call<bool>(s_, pes_fn_140604490, AddressOf(c_), player_)) {
+    if (At<uint32_t>(run_ + kTheMan[3]) >= uint32_t(kPlayers) && CallFromPesFrame<bool>(s_, pes_fn_140604490, AddressOf(c_), player_)) {
       At<uint32_t>(run_ + kTheMan[3]) = player_;
       return;
     }
@@ -159,11 +161,11 @@ class Target {
   void Nowhere() { At<float>(out_ + 4) = kNowhere; }
   // The place of a run already decided on, and its mark.
   void PlainPlace() {
-    Call(s_, pes_fn_14059F9A0, c_.match_ai, player_, out_, 0.0f);
+    CallFromPesFrame(s_, pes_fn_14059F9A0, c_.match_ai, player_, out_, 0.0f);
     Mark(kMarkedMen[1]);
   }
   bool Search(uint8_t least_score, int unknown, int may_replace) {
-    return Call<bool>(s_, pes_fn_14059BA60, c_.match_ai, c_.registry, player_, out_, run_ + kMayBeDropped, least_score, unknown, may_replace);
+    return CallFromPesFrame<bool>(s_, pes_fn_14059BA60, c_.match_ai, c_.registry, player_, out_, run_ + kMayBeDropped, least_score, unknown, may_replace);
   }
   int UnderWay() const {
     uint8_t n = 0;
@@ -173,9 +175,9 @@ class Target {
   }
   void BesideTheBall() {
     Vec3 aim{};
-    aim.x = Call<float>(s_, pes_fn_140599D90, c_.match_ai, c_.side);
+    aim.x = CallFromPesFrame<float>(s_, pes_fn_140599D90, c_.match_ai, c_.side);
     aim.z = (0.0f > At<float>(Analysis() + kAnalysisBallAcross) ? -1.0f : 1.0f) * kBeside_m;
-    Call<bool>(s_, pes_fn_14059ED10, c_.match_ai, player_, AddressOf(aim), out_, 0xFF, 0, 4, 1);
+    CallFromPesFrame<bool>(s_, pes_fn_14059ED10, c_.match_ai, player_, AddressOf(aim), out_, 0xFF, 0, 4, 1);
   }
 
   PesState& s_;
@@ -186,6 +188,7 @@ class Target {
 
 // (the run, the place to fill, what the manager handed out, the man) -> the place
 void ChanceTarget(PesState& s) {
+  const StackRoom room(s, 0x98);
   const uint64_t out = s.gpr[RDX];
   Target(s, s.gpr[RCX], out, At<Context>(s.gpr[R8]), uint32_t(s.gpr[R9])).Find();
   s.gpr[RAX] = out;
@@ -202,7 +205,7 @@ class Worth {
     float worth = kWorth;
     if (Marked(kMarkedMen[0])) {
       Vec3 to = target;
-      const bool both = Call<bool>(s_, pes_fn_140609970, AddressOf(c_), player_, AddressOf(to));
+      const bool both = CallFromPesFrame<bool>(s_, pes_fn_140609970, AddressOf(c_), player_, AddressOf(to));
       Write({.kind = 1, .unknown_08 = both ? 2 : 0}, kFlagsMarkedFirst);
     } else if (Marked(kMarkedMen[1])) {
       Write({.kind = 2}, kFlagsPlain);
@@ -217,7 +220,7 @@ class Worth {
     } else if (Is(kTheMan[1])) {
       Write({.kind = 0x10, .unknown_0C = 1}, kFlagsBehind);
     } else if (Marked(kSingled)) {
-      worth = Call<float>(s_, pes_fn_1406065B0, AddressOf(c_), player_);
+      worth = CallFromPesFrame<float>(s_, pes_fn_1406065B0, AddressOf(c_), player_);
       Write({.kind = 0xE}, kFlagsPlain);
     } else if (Is(kTheMan[2])) {
       Write({.kind = 0xD, .unknown_0C = 1}, kFlagsPlain);
@@ -231,7 +234,7 @@ class Worth {
       Write({}, kFlagsPlain);  // no kind: PES leaves the first half of the record empty
     }
     const float forward = float(At<int8_t>(c_.team + kTeamForward));
-    return forward * At<float>(Call<uint64_t>(s_, pes_fn_140A48A10, Main(), player_) + kBodyX) + worth;
+    return forward * At<float>(CallFromPesFrame<uint64_t>(s_, pes_fn_140A48A10, Main(), player_) + kBodyX) + worth;
   }
 
  private:
@@ -251,29 +254,31 @@ class Worth {
 
 // (the run, what the manager handed out, the man, the team) -> the worth
 void ChanceWorth(PesState& s) {
+  const StackRoom room(s, 0x68);
   s.set_x_f32(0, Worth(s, s.gpr[RCX], At<Context>(s.gpr[RDX]), uint32_t(s.gpr[R8]), s.gpr[R9]).Reckon());
 }
 
 // Whether a chance run under way stops.
 bool Stops(PesState& s, const Context& c, uint32_t player) {
-  const auto think = [&] { return Call<uint64_t>(s, pes_fn_140A489F0, Main(), player); };
-  if (Call<bool>(s, pes_fn_14050F560, think())) return true;  // a hand on the pad
-  if (Call<uint32_t>(s, pes_fn_140A627E0, c.match_ai, 0) == player) {
-    const int motion = At<int8_t>(Call<uint64_t>(s, pes_fn_140A48910, Main(), player) + 1);
-    if (!Call<bool>(s, pes_fn_140A6E340, motion)) return true;  // he has the ball
+  const auto think = [&] { return CallFromPesFrame<uint64_t>(s, pes_fn_140A489F0, Main(), player); };
+  if (CallFromPesFrame<bool>(s, pes_fn_14050F560, think())) return true;  // a hand on the pad
+  if (CallFromPesFrame<uint32_t>(s, pes_fn_140A627E0, c.match_ai, 0) == player) {
+    const int motion = At<int8_t>(CallFromPesFrame<uint64_t>(s, pes_fn_140A48910, Main(), player) + 1);
+    if (!CallFromPesFrame<bool>(s, pes_fn_140A6E340, motion)) return true;  // he has the ball
   }
-  const uint64_t body = Call<uint64_t>(s, pes_fn_140A48A10, Main(), player);
-  if (Call<int>(s, pes_fn_140A51320, c.match_ai) > 1 && At<uint32_t>(body + kBodyAction) == kPassGet) return true;
+  const uint64_t body = CallFromPesFrame<uint64_t>(s, pes_fn_140A48A10, Main(), player);
+  if (CallFromPesFrame<int>(s, pes_fn_140A51320, c.match_ai) > 1 && At<uint32_t>(body + kBodyAction) == kPassGet) return true;
   const uint64_t history = c.team + kTeamHistory + kHistoryBytes * NumberOf(player);
-  const uint64_t latest = Call<uint64_t>(s, pes_fn_140A401C0, history, 0);
+  const uint64_t latest = CallFromPesFrame<uint64_t>(s, pes_fn_140A401C0, history, 0);
   const uint32_t age = At<uint32_t>(latest + kHistoryNow) - At<uint32_t>(latest + kHistorySince);
-  if (age < uint32_t(int64_t(Call<float>(s, pes_fn_141E532D0) * kKeptAtLeast_s + kRounding))) return false;
-  if (Call<uint8_t>(s, pes_fn_140A580A0, think()) == kThinkShielded) return false;
-  return Call<bool>(s, pes_fn_140688C00, c.match_ai, player, int(kChance), c.registry);  // the rule shared with three other runs
+  if (age < uint32_t(int64_t(CallFromPesFrame<float>(s, pes_fn_141E532D0) * kKeptAtLeast_s + kRounding))) return false;
+  if (CallFromPesFrame<uint8_t>(s, pes_fn_140A580A0, think()) == kThinkShielded) return false;
+  return CallFromPesFrame<bool>(s, pes_fn_140688C00, c.match_ai, player, int(kChance), c.registry);  // the rule shared with three other runs
 }
 
 // (the run, what the manager handed out, the man) -> true: he stops
 void ChanceStops(PesState& s) {
+  const StackRoom room(s, 0x28);
   const Context& c = At<Context>(s.gpr[RDX]);
   const uint32_t player = uint32_t(s.gpr[R8]);
   s.gpr[RAX] = Stops(s, c, player);

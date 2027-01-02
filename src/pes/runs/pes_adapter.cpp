@@ -4,6 +4,7 @@
 #include <cstdint>
 #include <cstring>
 
+#include "../pes_call.hpp"
 #include "../pes_replace.hpp"
 #include "../team_shape.hpp"
 #include "memory.hpp"
@@ -27,7 +28,8 @@ using pes::shape::kTeamAttackLevel;
 using pes::shape::kTeamSize;
 using pes::shape::Main;
 using pes::At;
-using pes::Call;
+using pes::CallFromPesFrame;
+using pes::StackRoom;
 
 enum { RCX = 1, RDX = 2, RSP = 4, R8 = 8, R9 = 9 };
 
@@ -62,13 +64,13 @@ class Manager {
 
   void Tick() {
     Context c{.match_ai = ctx_, .team = team_, .registry = registry_, .side = side_, .reference = 0xFF};
-    const uint32_t carrier = Call<uint32_t>(s_, pes_fn_140A627E0, ctx_, 0);
+    const uint32_t carrier = CallFromPesFrame<uint32_t>(s_, pes_fn_140A627E0, ctx_, 0);
     const bool has_carrier = carrier < kPlayers;
     const uint32_t reference = has_carrier ? carrier : Around();
     if (At<uint32_t>(manager_ + kReference) != reference || At<int32_t>(TeamOf() + kTeamAttackLevel) != At<int32_t>(manager_ + kLevelSeen)) {
       At<uint32_t>(manager_ + kReference) = reference;
       At<int32_t>(manager_ + kLevelSeen) = At<int32_t>(team_ + kTeamAttackLevel);
-      Call(s_, pes_fn_140600E40, manager_ + kLimits, ctx_, registry_, side_, reference);
+      CallFromPesFrame(s_, pes_fn_140600E40, manager_ + kLimits, ctx_, registry_, side_, reference);
     }
     c.reference = At<uint32_t>(manager_ + kReference);
     c.has_carrier = has_carrier;
@@ -80,7 +82,7 @@ class Manager {
   }
 
  private:
-  uint64_t TeamOf() { return Call<uint64_t>(s_, pes_fn_140A48A30, Main(), side_); }
+  uint64_t TeamOf() { return CallFromPesFrame<uint64_t>(s_, pes_fn_140A48A30, Main(), side_); }
   // With nobody on the ball: the team's man, else the analysis's.
   uint32_t Around() {
     const uint32_t his = At<uint32_t>(TeamOf() + kTeamPlayer);
@@ -88,22 +90,22 @@ class Manager {
   }
   uint32_t Player(int man) const { return uint32_t(side_ * kTeamSize + man); }
 
-  bool SetsOff(uint32_t player) { return Call<bool>(s_, pes_fn_1405A4830, ctx_, player, 0, 1); }
+  bool SetsOff(uint32_t player) { return CallFromPesFrame<bool>(s_, pes_fn_1405A4830, ctx_, player, 0, 1); }
 
   void RunTimers() {
     for (int man = 0; man < kTeamSize; ++man) {
       const uint32_t player = Player(man);
       uint32_t& run = At<uint32_t>(manager_ + kRunTimers + 4 * man);
       if (run == 0) {
-        if (SetsOff(player)) run = uint32_t(Frames(Call<float>(s_, pes_fn_141E532D0), kNoRunAgain_s));
+        if (SetsOff(player)) run = uint32_t(Frames(CallFromPesFrame<float>(s_, pes_fn_141E532D0), kNoRunAgain_s));
       } else if (!SetsOff(player)) {
-        if (Call<uint32_t>(s_, pes_fn_1405969B0, ctx_, side_) == player) run = 0;  // the ball is coming to him
+        if (CallFromPesFrame<uint32_t>(s_, pes_fn_1405969B0, ctx_, side_) == player) run = 0;  // the ball is coming to him
         else --run;
       }
       const int state = At<int32_t>(TeamOf() + kTeamStates + 4 * man);
       uint32_t& pull = At<uint32_t>(manager_ + kPullTimers + 4 * man);
       if (pull == 0) {
-        if (state == kPullAway) pull = uint32_t(Frames(Call<float>(s_, pes_fn_141E532D0), kAfterPullingAway_s));
+        if (state == kPullAway) pull = uint32_t(Frames(CallFromPesFrame<float>(s_, pes_fn_141E532D0), kAfterPullingAway_s));
       } else if (state != kPullAway) {
         --pull;
       }
@@ -123,16 +125,16 @@ class Manager {
     for (int nth = 0; nth < Selectors(); ++nth) {
       const uint64_t selector = Selector(nth).selector;
       if (!selector) continue;
-      Call(s_, Method(selector, kPrepare), selector, AddressOf(c));
+      CallFromPesFrame(s_, Method(selector, kPrepare), selector, AddressOf(c));
       for (int man = 0; man < kTeamSize; ++man) {
         const uint32_t player = uint32_t(c.side * kTeamSize + man);
         if (Selector(nth).action != At<int32_t>(team_ + kTeamStates + 4 * man)) continue;
         if (At<uint32_t>(team_ + kTeamRole + 4 * man) != kNoRole && At<uint32_t>(team_ + kTeamRoleAction + 4 * man) == kRoleKeepsHim) continue;
         // Gone from the pitch or steered by hand: stopped without asking.
-        if (IsOnThePitch(player) && !Call<bool>(s_, pes_fn_14050F560, Call<uint64_t>(s_, pes_fn_140A489F0, Main(), player)) &&
-            !Call<bool>(s_, Method(Selector(nth).selector, kStops), Selector(nth).selector, AddressOf(c), player))
+        if (IsOnThePitch(player) && !CallFromPesFrame<bool>(s_, pes_fn_14050F560, CallFromPesFrame<uint64_t>(s_, pes_fn_140A489F0, Main(), player)) &&
+            !CallFromPesFrame<bool>(s_, Method(Selector(nth).selector, kStops), Selector(nth).selector, AddressOf(c), player))
           continue;
-        Call(s_, pes_fn_140A40820, team_, man);
+        CallFromPesFrame(s_, pes_fn_140A40820, team_, man);
       }
     }
   }
@@ -145,7 +147,7 @@ class Manager {
       const int action = Selector(nth).action;
       c.priorities = manager_ + kPriorities + int64_t(action) * int64_t(kPriorityRow);
       c.limit = int32_t(LimitOf(action));
-      if (const uint64_t selector = Selector(nth).selector) Call(s_, Method(selector, kSelect), selector, team_, AddressOf(c));
+      if (const uint64_t selector = Selector(nth).selector) CallFromPesFrame(s_, Method(selector, kSelect), selector, team_, AddressOf(c));
     }
   }
 
@@ -157,19 +159,20 @@ class Manager {
 // (the manager, the team, its side, the match's AI, the registry)
 void Tick(PesState& s) {
   const uint64_t registry = s.rd(s.gpr[RSP] + 0x28, 8);
+  const StackRoom room(s, 0xF8);
   Manager(s, s.gpr[RCX], s.gpr[RDX], int32_t(s.gpr[R8]), s.gpr[R9], registry).Tick();
 }
 
 // How many may make this run now. `raised`: the man on the ball asks for one level more.
 uint8_t LimitFor(PesState& s, uint64_t ctx, uint64_t vision, int side, int run, bool raised) {
-  const uint64_t team = Call<uint64_t>(s, pes_fn_140A48A30, Main(), side);
+  const uint64_t team = CallFromPesFrame<uint64_t>(s, pes_fn_140A48A30, Main(), side);
   uint8_t level = At<uint8_t>(team + kTeamAttackLevel);
-  const auto told = [&](uint32_t what) { return Call<bool>(s, pes_fn_140A63950, ctx, side, what, kWholeTeam); };
+  const auto told = [&](uint32_t what) { return CallFromPesFrame<bool>(s, pes_fn_140A63950, ctx, side, what, kWholeTeam); };
   if (run == kOverlap) {
     if (level == 0) return 0;
     Overlapping at{.level = level};
     at.attacking_full_backs = told(kAttackingFullBacks);
-    if (!at.attacking_full_backs) at.low_grade = Call<int>(s, pes_fn_140A50250, ctx, side, 1) < kOverlapGrade;
+    if (!at.attacking_full_backs) at.low_grade = CallFromPesFrame<int>(s, pes_fn_140A50250, ctx, side, 1) < kOverlapGrade;
     return uint8_t(Overlaps(at));
   }
   if (told(kTikiTaka)) {
@@ -178,10 +181,10 @@ uint8_t LimitFor(PesState& s, uint64_t ctx, uint64_t vision, int side, int run, 
   }
   bool chance_raised = false;
   if (run == kChance) {
-    uint32_t man = Call<uint32_t>(s, pes_fn_140A627E0, ctx, 0);
+    uint32_t man = CallFromPesFrame<uint32_t>(s, pes_fn_140A627E0, ctx, 0);
     if (man >= kPlayers) man = At<uint32_t>(At<uint64_t>(ctx + kAnalysisOfCtx) + kAnalysisBallMan);
-    if (man >= kPlayers) man = At<uint32_t>(Call<uint64_t>(s, pes_fn_140A48A30, Main(), side) + kTeamPlayer);
-    chance_raised = Call<bool>(s, pes_fn_140A63680, ctx, man);  // OPEN what it asks of him
+    if (man >= kPlayers) man = At<uint32_t>(CallFromPesFrame<uint64_t>(s, pes_fn_140A48A30, Main(), side) + kTeamPlayer);
+    chance_raised = CallFromPesFrame<bool>(s, pes_fn_140A63680, ctx, man);  // OPEN what it asks of him
   }
   if (level < kHighestLevel && (raised || chance_raised)) ++level;
   const auto of_file = [&](uint64_t list) { return At<uint8_t>(vision + list + level * kVisionLevelBytes); };
@@ -206,8 +209,9 @@ void BuildLimits(PesState& s) {
   const uint64_t table = s.gpr[RCX], ctx = s.gpr[RDX], registry = s.gpr[R8];
   const int side = int32_t(s.gpr[R9]);
   const uint32_t reference = uint32_t(s.rd(s.gpr[RSP] + 0x28, 4));
-  const uint64_t team = Call<uint64_t>(s, pes_fn_140A48A30, Main(), side);
-  const uint64_t side_object = Call<uint64_t>(s, pes_fn_140A489D0, Main(), side);
+  const StackRoom room(s, 0x298);
+  const uint64_t team = CallFromPesFrame<uint64_t>(s, pes_fn_140A48A30, Main(), side);
+  const uint64_t side_object = CallFromPesFrame<uint64_t>(s, pes_fn_140A489D0, Main(), side);
   At<uint32_t>(table + kLimitCount) = 0;
   for (int action = 0; action < kRuns; ++action) {
     At<uint32_t>(table + 4 * action) = 0;
@@ -215,8 +219,8 @@ void BuildLimits(PesState& s) {
   }
 
   bool raised = false;
-  if (reference < kPlayers) raised = Call<bool>(s, pes_fn_140A64030, reference, kPlaymakerStyle, side_object, team);
-  const uint64_t vision = Call<uint64_t>(s, pes_fn_141E5D4C0, registry, kRegistryVision);
+  if (reference < kPlayers) raised = CallFromPesFrame<bool>(s, pes_fn_140A64030, reference, kPlaymakerStyle, side_object, team);
+  const uint64_t vision = CallFromPesFrame<uint64_t>(s, pes_fn_141E5D4C0, registry, kRegistryVision);
 
   uint32_t limit[kRuns] = {};
   for (int run : {int(kOverlap), int(kSecondLine), int(kChance), int(kCounter), int(kLineBreak), int(kDiagonal), int(kPullAway)})
@@ -224,8 +228,8 @@ void BuildLimits(PesState& s) {
   limit[kPostPlay] = kPostPlayAtOnce;
 
   int32_t level = 0;  // of the computer's play
-  Call(s, pes_fn_140A40BD0, team, AddressOf(level));
-  const auto may = [&](int what) { return Call<bool>(s, pes_fn_140A604D0, AddressOf(level), what); };
+  CallFromPesFrame(s, pes_fn_140A40BD0, team, AddressOf(level));
+  const auto may = [&](int what) { return CallFromPesFrame<bool>(s, pes_fn_140A604D0, AddressOf(level), what); };
   if (!may(kMayRunBehind)) limit[kSecondLine] = limit[kChance] = 0;
   if (!may(kMayCounter)) limit[kCounter] = 0;
   if (!may(kMayCutAcross)) limit[kDiagonal] = 0;
@@ -233,7 +237,7 @@ void BuildLimits(PesState& s) {
 
   At<uint32_t>(table + kLimitCount) = kLimitCountValue;
   std::memcpy(reinterpret_cast<void*>(table), limit, sizeof limit);
-  Call(s, pes_fn_140601110, table, ctx, side);  // the priorities of the men, by their skills and styles
+  CallFromPesFrame(s, pes_fn_140601110, table, ctx, side);  // the priorities of the men, by their skills and styles
 }
 
 }  // namespace

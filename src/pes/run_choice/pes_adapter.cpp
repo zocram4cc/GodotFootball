@@ -3,6 +3,7 @@
 #include <cmath>
 #include <cstdint>
 
+#include "../pes_call.hpp"
 #include "../pes_replace.hpp"
 #include "../runs/memory.hpp"
 #include "../runs/runs.hpp"
@@ -17,7 +18,8 @@ PES_FUNCTIONS(DECLARE)
 namespace {
 
 using pes::At;
-using pes::Call;
+using pes::CallFromPesFrame;
+using pes::StackRoom;
 using pes::runs::Context;
 using pes::runs::kSelectorAction;
 using pes::runs::kTeamStates;
@@ -60,14 +62,14 @@ class Choice {
     if (under_way >= c_.limit && action != kChance) return;  // chance runs are weighed even when full: better ones replace them
 
     for (int man = 0; man < kTeamSize; ++man) Forget(man);
-    const uint32_t may = Call<uint32_t>(s_, Method(kMask), selector_, AddressOf(c_), team_);
+    const uint32_t may = CallFromPesFrame<uint32_t>(s_, Method(kMask), selector_, AddressOf(c_), team_);
     int chances[kTeamSize], count_of_chances = 0;
     const bool any = Weigh(may, chances, count_of_chances);
     if (!any) {
       for (int i = 0; i < count_of_chances; ++i) Forget(chances[i]);
       return;
     }
-    Call(s_, pes_fn_141E53540, selector_ + kEntries, uint64_t{kTeamSize}, uint64_t{sizeof(Entry)}, kComparison);
+    CallFromPesFrame(s_, pes_fn_141E53540, selector_ + kEntries, uint64_t{kTeamSize}, uint64_t{sizeof(Entry)}, kComparison);
     under_way = Take(under_way);
     for (int i = 0; i < count_of_chances; ++i) Forget(chances[i]);
     if (action == kChance) DropTheSurplus(int8_t(uint8_t(under_way) - uint8_t(c_.limit)));
@@ -77,7 +79,7 @@ class Choice {
   int Action() const { return At<int32_t>(selector_ + kSelectorAction); }
   void (*Method(uint64_t which) const)(PesState&) { return pes_dispatch_lookup(At<uint64_t>(At<uint64_t>(selector_) + which)).fn; }
   uint32_t KindOf(int man) const { return At<uint32_t>(selector_ + kRecords + kRecordBytes * man); }
-  void Forget(int man) { Call(s_, pes_fn_140A85AA0, selector_ + kRecords + kRecordBytes * man, Action()); }
+  void Forget(int man) { CallFromPesFrame(s_, pes_fn_140A85AA0, selector_ + kRecords + kRecordBytes * man, Action()); }
   // Entries past the eleventh read the first target, as PES's loop can.
   Entry& Ranked(int rank) const { return At<Entry>(selector_ + kEntries + sizeof(Entry) * rank); }
   static int ManOf(uint32_t player) { return player < kPlayers ? int(player % kTeamSize) : 0; }
@@ -94,10 +96,10 @@ class Choice {
         continue;
       }
       Vec3 room;
-      const uint64_t there = Call<uint64_t>(s_, Method(kTarget), selector_, AddressOf(room), AddressOf(c_), player);
+      const uint64_t there = CallFromPesFrame<uint64_t>(s_, Method(kTarget), selector_, AddressOf(room), AddressOf(c_), player);
       Vec3& target = At<Vec3>(selector_ + kTargets + sizeof(Vec3) * man);
       if (there != AddressOf(target)) target = At<Vec3>(there);
-      entry.worth = Call<float>(s_, Method(kWorth), selector_, AddressOf(c_), player, team_);
+      entry.worth = CallFromPesFrame<float>(s_, Method(kWorth), selector_, AddressOf(c_), player, team_);
       if (Action() == kChance) chances[count_of_chances++] = man;
       if (entry.worth != 0.0f) any = true;
     }
@@ -106,8 +108,8 @@ class Choice {
 
   // A run that would double a combination under way (a one-two, a pass and go) is not given, unless the man's style asks for it.
   bool IsSpokenFor(uint32_t player) {
-    if (Call<bool>(s_, pes_fn_140601D80, AddressOf(c_), player)) return false;
-    return Call<bool>(s_, pes_fn_1405AC450, c_.match_ai, c_.side, team_, player);
+    if (CallFromPesFrame<bool>(s_, pes_fn_140601D80, AddressOf(c_), player)) return false;
+    return CallFromPesFrame<bool>(s_, pes_fn_1405AC450, c_.match_ai, c_.side, team_, player);
   }
 
   // Of the men worth exactly as much as the one at `rank` (PES looks from the second of the list on), one who is doing nothing and stands higher in
@@ -127,9 +129,9 @@ class Choice {
 
   void Give(int man) {
     const int action = Action();
-    Call(s_, pes_fn_140A429A0, team_, man, action, selector_ + kRecords + kRecordBytes * man);
-    Call(s_, pes_fn_140A42A30, team_, man, At<uint8_t>(selector_ + kLinks + man));
-    Call(s_, pes_fn_140A42A40, team_, man, selector_ + kTargets + sizeof(Vec3) * man);
+    CallFromPesFrame(s_, pes_fn_140A429A0, team_, man, action, selector_ + kRecords + kRecordBytes * man);
+    CallFromPesFrame(s_, pes_fn_140A42A30, team_, man, At<uint8_t>(selector_ + kLinks + man));
+    CallFromPesFrame(s_, pes_fn_140A42A40, team_, man, selector_ + kTargets + sizeof(Vec3) * man);
     At<uint32_t>(team_ + kTeamStampsOfRuns + 4 * man) = At<uint32_t>(selector_ + kStamps + 4 * man);
   }
 
@@ -161,7 +163,7 @@ class Choice {
       if (player >= kPlayers) return;
       const int man = int(player % kTeamSize);
       if (At<int32_t>(team_ + kTeamStates + 4 * man) != Action() || !(At<int32_t>(selector_ + kMayBeDropped) >> man & 1)) continue;
-      Call(s_, pes_fn_140A40820, team_, man);
+      CallFromPesFrame(s_, pes_fn_140A40820, team_, man);
       if (--surplus <= 0) return;
     }
   }
@@ -172,7 +174,10 @@ class Choice {
 };
 
 // (the kind of run, the team, what the manager handed out)
-void ChooseRunners(PesState& s) { Choice(s, s.gpr[RCX], s.gpr[RDX], At<Context>(s.gpr[R8])).Choose(); }
+void ChooseRunners(PesState& s) {
+  const StackRoom room(s, 0xC8);
+  Choice(s, s.gpr[RCX], s.gpr[RDX], At<Context>(s.gpr[R8])).Choose();
+}
 
 // (entry, entry): the worthier first
 void WorthierFirst(PesState& s) {
