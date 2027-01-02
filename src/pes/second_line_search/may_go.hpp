@@ -1,4 +1,5 @@
-// May the second-line run go to this spot (0x14060CB50)? The men the searches picked always may.
+// May the second-line run go to this spot (0x14060CB50)? Two of the three men the searches picked always may; the one picked with a partner may
+// if no mate but that partner has the spot.
 #pragma once
 
 #include "may_go_numbers.hpp"
@@ -9,7 +10,9 @@ namespace pes::second_line_search {
 class MayGo {
  public:
   virtual bool SpotIsAllowed() = 0;       // 0x140593D10
-  virtual bool WasPickedByASearch() = 0;  // the run's +0x28C, +0x290 or +0x298 is the man
+  virtual bool WasPickedAlone() = 0;      // the run's +0x28C or +0x298 is the man
+  virtual bool WasPickedWithAPartner() = 0;  // the run's +0x290 is
+  virtual bool IsHisPartner(int man) = 0;    // the run's +0x294
   virtual bool IsHolePlayer() = 0;
   virtual int Passer() = 0;               // 0x1405969B0
   virtual bool IsAMateOnThePitch(int number, int& man) = 0;  // not the man himself

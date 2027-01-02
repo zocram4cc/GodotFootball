@@ -30,7 +30,7 @@ constexpr uint64_t kTeamForward = 0x254, kTeamStopped = 0x89E8, kTeamStopped2 = 
                    kTeamByteB6E0 = 0xB6E0;
 constexpr uint64_t kMainMatch = 0x270, kMainPitch = 0x2AA8, kMatchOnPitch = 0x1748, kAnalysisOfMatchAi = 0x18, kAnalysisBall = 0x2482C,
                    kBodyPlace = 0x55C, kPitchLine1C = 0x1C, kTablesOfContext = 0x10;
-constexpr uint64_t kRunPicked[3] = {0x28C, 0x298, 0x290};
+constexpr uint64_t kRunPickedAlone[2] = {0x28C, 0x298}, kRunPickedWithAPartner = 0x290, kRunPartner = 0x294;
 constexpr int kSecondLine = 0x1D, kHolePlayer = 9, kAllowanceTable = 195;
 
 class Ask final : public search::MayGo {
@@ -38,12 +38,14 @@ class Ask final : public search::MayGo {
   Ask(PesState& s, uint64_t run, const Context& c, uint32_t man, uint64_t spot) : s_(s), run_(run), c_(c), man_(man), spot_(spot) {}
 
   bool SpotIsAllowed() override { return CallFromPesFrame<bool>(s_, pes_fn_140593D10, c_.match_ai, man_, spot_); }
-  bool WasPickedByASearch() override {
+  bool WasPickedAlone() override {
     match_ = At<uint64_t>(Main() + kMainMatch);
-    for (uint64_t note : kRunPicked)
+    for (uint64_t note : kRunPickedAlone)
       if (At<uint32_t>(run_ + note) == man_) return true;
     return false;
   }
+  bool WasPickedWithAPartner() override { return At<uint32_t>(run_ + kRunPickedWithAPartner) == man_; }
+  bool IsHisPartner(int man) override { return At<int32_t>(run_ + kRunPartner) == man; }
   bool IsHolePlayer() override {
     const uint64_t styles = CallFromPesFrame<uint64_t>(s_, pes_fn_140A489D0, Main(), c_.side);
     return CallFromPesFrame<bool>(s_, pes_fn_140A64030, man_, kHolePlayer, styles, c_.team);
