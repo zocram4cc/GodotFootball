@@ -53,12 +53,9 @@ bool OtherSideWinsIt(const Race& race, unsigned left);
 
 // --- The whistle waits a little longer while something may still come of the attack.
 
-struct Attack {
-  unsigned since_last_event = 0;  // logic frames
-  bool heads_for_goal = false;    // the ball
-  bool shot = false;              // the last event is one
-  bool about_to_shoot = false;    // the man on the ball
-};
-bool WhistleWaits(FoulKind kind, int offside_degree, const Attack& attack);
+// Only after a direct foul or a tight offside: while the last event settles, and then while the ball heads for goal, the event is a shot, or the man
+// on the ball is about to shoot.
+bool WhistleMayWait(FoulKind kind, int offside_degree);
+bool IsStillSettling(unsigned since_last_event);  // logic frames
 
 }  // namespace pes::referee
