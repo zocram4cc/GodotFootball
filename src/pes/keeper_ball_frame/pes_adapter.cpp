@@ -32,7 +32,7 @@ constexpr uint64_t kContextPlayer = 4, kContextAnalysisHolder = 0x38, kContextBo
 constexpr uint64_t kOutBall = 0x44, kOutFrom = 0x50, kOutVelocity = 0x5C, kOutHeading = 0x68, kOutWord6C = 0x6C, kOutFrameAt = 0x6E,
                    kOutWord70 = 0x70, kOutFlag79 = 0x79, kTeamManWord6A4 = 0x6A4, kMotionVelocity = 0x574, kMotionFacing = 0x554;
 
-constexpr uint64_t kHeldSlot = 0x48, kSideSlot = 0x60, kWaitingSlot = 0x70, kBodySlot = 0x58;  // from the entry stack pointer
+constexpr uint64_t kHeldSlot = 0x48, kSideSlot = 0x60, kWaitingSlot = 0x70, kBodySlot = 0x58, kAttackSlot = 0x50;  // from the entry stack pointer
 
 class Asked {
  public:
@@ -155,7 +155,7 @@ class Asked {
     const float turned_to_ball = std::fabs(Turn(then_way, heading));
     const uint64_t team = pes::touch::TeamOf(s_, side);
     const int8_t forward = At<int8_t>(team + pes::touch::kTeamForward);
-    const float attack = At<float>(Ask<uint64_t>(pes_fn_140A4F210, Slot(kWordAt), uint8_t(forward)));
+    const float attack = At<float>(Ask<uint64_t>(pes_fn_140A4F210, entry_ + kAttackSlot, uint8_t(forward)));
     const uint64_t field = At<uint64_t>(Main() + pes::touch::kMainField);
     const float goal_x = forward == -1 ? At<float>(field) : -At<float>(field);  // his own goal line
     const float goal_half = At<float>(field + 8);
@@ -240,5 +240,5 @@ void AskAboutTheFrame(PesState& s) {
 }  // namespace
 
 PES_REPLACE_ANSWERS(140584480, AskAboutTheFrame, 1, {s.gpr[R9] + 0x44, 0x36}, {s.gpr[RCX], 1}, {s.gpr[RDX], 1},
-                    {At<uint64_t>(s.gpr[RSP] + 0x28), 4}, {At<uint64_t>(s.gpr[RSP] + 0x30), 1}, {s.gpr[RSP] + kHeldSlot, 4},
+                    {At<uint64_t>(s.gpr[RSP] + 0x28), 4}, {At<uint64_t>(s.gpr[RSP] + 0x30), 1}, {s.gpr[RSP] + kHeldSlot, 4}, {s.gpr[RSP] + kAttackSlot, 4},
                     {s.gpr[RSP] + kSideSlot, 4}, {s.gpr[RSP] + kWaitingSlot, 1}, {s.gpr[RSP] + kBodySlot, 4})
