@@ -11,7 +11,7 @@ bool LongPassHeIsNotRunningOnTo(Match& match) {
   const uint32_t man = match.Man();
   const Vec3 to = match.LastTouchGoesTo(), ball = match.Ball();
   const float x = to.x - ball.x, z = to.z - ball.z;
-  if (!(kNumbers.long_pass_squared <= z * z + x * x)) return false;
+  if (kNumbers.long_pass_squared > z * z + x * x) return false;  // a distance that is no number counts as long, as PES
   const float heading = match.Heading();
   if (std::fabs(match.Turn(heading, match.Course(man))) > kNumbers.running_on_deg) return true;
   const Vec3 v = match.Velocity(man);

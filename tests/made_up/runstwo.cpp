@@ -523,6 +523,21 @@ MADE_UP_AT(1405BA100, 1405BA100) {
   c.CallAsGiven();
 }
 
+// (the teams, a man): under the order to the line, with his place no number.
+MADE_UP_AT(14068F600, 14068F600) {
+  const uint32_t man = uint32_t(c.Arg(2));
+  if (man < 22 && c.Chance(0.5)) {
+    c.Poke(c.Team(man >= 11) + 0x28C + (man % 11) * 0x40, int32_t(10));
+    c.Poke(c.Motion(int(man)) + 0x55C, kNan);
+  }
+  c.CallAsGiven();
+}
+// (the teams, a man): the ball no number along the pitch, so the pass's length is none.
+MADE_UP_AT(140692580, 140692580) {
+  if (c.Chance(0.5)) c.Poke(At<uint64_t>(c.Arg(1) + 0x18) + 0x2482C, kNan);
+  c.CallAsGiven();
+}
+
 // (the teams, a man, his team's record or 0): the number his chance is held against is none: PES answers yes.
 MADE_UP_AT(140A54220, 140A54220) {
   const uint32_t man = uint32_t(c.Arg(2));

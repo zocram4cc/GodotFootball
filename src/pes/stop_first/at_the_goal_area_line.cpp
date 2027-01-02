@@ -30,7 +30,8 @@ bool AtTheGoalAreaLine(Match& match) {
   const Vec3 his = match.Position(man);
   const float line = match.GoalAreaLine(), forward = match.Forward();
   if (forward * his.x > line + kNumbers.past_goal_area_m) return true;
-  if (match.OrderKind() == kNumbers.order_to_the_line) return line - kNumbers.short_of_line_ordered_m <= forward * his.x;
+  // Under that order PES answers yes for a place that is no number; the test below it goes on for one.
+  if (match.OrderKind() == kNumbers.order_to_the_line) return !(line - kNumbers.short_of_line_ordered_m > forward * his.x);
   if (line - kNumbers.short_of_line_m > his.x * forward) return false;
   const Vec3 ball = match.Ball();
   if (!match.IsPast(ball.x, his.x, kNumbers.ball_ahead_m)) return false;
