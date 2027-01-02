@@ -41,7 +41,7 @@ void Cut(PesState& s, uint64_t path) {
   // Where along the curve (0..1) each end lies.
   float t[n.most_points + 1] = {};
   const float total = At<float>(path + kTotal);
-  t[ends - 1] = 1.f;
+  if (ends > 0) t[ends - 1] = 1.f;  // with no ends PES writes under its array, into scratch it never reads
   float so_far = At<float>(piece(0) + kPieceLength) + 0.f;
   for (int i = 1; i < ends - 1; ++i) {
     t[i] = so_far / total;
