@@ -472,3 +472,15 @@ MADE_UP_AT(14060CB50, 14060CB50) {
   c.Poke(spot + 8, At<float>(body + 0x564) + c.Float(-1.0f, 1.0f));
   c.Call(run, ctx, man, spot);
 }
+
+// (the teams, the man): he has no coach's word and the coach's zone is any: PES answers no whoever runs at his depth.
+MADE_UP_AT(14068BD90, 14068BD90) {
+  const uint32_t man = uint32_t(c.Arg(2));
+  if (man > 21) return;
+  const uint64_t team = c.Team(int(man / 11));
+  if (!team) return;
+  c.Poke(team + 0xB748 + 4 * (man % 11), int32_t{48});
+  c.Poke(team + 0xB824, int32_t(c.Int(0, 11)));
+  c.Poke(team + 0xB6F6, uint8_t{0});
+  c.CallAsGiven();
+}
