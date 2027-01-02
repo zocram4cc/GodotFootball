@@ -54,7 +54,7 @@ float SecondsToChange(float wanted, float now, const Legs& legs, float ticks_per
 float PaceAfterATick(float wanted, float now, const Legs& legs, float ticks_per_second, const Numbers& numbers) {
   const float reachable = std::clamp(wanted, 0.0f, legs.highest_pace);
   const float seconds = SecondsToChange(reachable, now, legs, ticks_per_second, numbers), tick = 1 / ticks_per_second;
-  if (seconds < tick) return reachable;
+  if (!(seconds >= tick)) return reachable;
   return std::clamp(tick / seconds * (reachable - now) + now, 0.0f, legs.highest_pace);
 }
 
@@ -65,7 +65,7 @@ float PaceOfSpeed(float speed_kmh, float body, bool may_stroll, const Numbers& n
   constexpr int kLast = std::size(kPes.pace_of_speed) - 1;
   for (int i = 0; i < kLast; ++i) {
     const auto &above = knots[i], &below = knots[i + 1];
-    if (speed < below.speed_mPerS) continue;
+    if (!(speed >= below.speed_mPerS)) continue;
     const float share = std::min(1.0f, (speed - below.speed_mPerS) / (above.speed_mPerS - below.speed_mPerS));
     if (may_stroll && i == kLast - 1) return share * above.pace;
     return std::min((above.pace - below.pace) * share + below.pace, 1.0f);
@@ -76,6 +76,7 @@ float PaceOfSpeed(float speed_kmh, float body, bool may_stroll, const Numbers& n
 float SpeedOfPace_mPerS(float pace, float body, const Numbers& numbers) {
   const auto& parts = numbers.speed_of_pace;
   pace = std::max(pace, parts[0].pace.from);
+  if (!(pace >= parts[0].pace.from)) return 0;  // no number at all
   const auto& part = pace >= parts[2].pace.from ? parts[2] : pace >= parts[1].pace.from ? parts[1] : parts[0];
   const float more = (pace - part.pace.from) / Width(part.pace) * part.more_mPerS;
   return body * part.speed_mPerS + (part.more_with_the_body ? more * body : more);
@@ -107,7 +108,7 @@ float PaceInATurn(float pace, float turn, const Numbers& numbers) {
 
 float PaceBesideAStrongerMan(float pace, const Shoulder& shoulder, const Numbers& numbers) {
   const auto& n = numbers.shoulder;
-  if (shoulder.distance >= Rise(shoulder.opponents_strength, n.strength) * n.more_reach + n.reach) return pace;
+  if (!(Rise(shoulder.opponents_strength, n.strength) * n.more_reach + n.reach > shoulder.distance)) return pace;
   const float beside = Fall(shoulder.angle, n.angle), stronger = pes::Rise(shoulder.opponents_strength - shoulder.his_strength, 0, n.much_stronger);
   return pace * (1 - beside * stronger * n.slows);
 }
