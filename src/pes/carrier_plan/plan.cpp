@@ -8,7 +8,7 @@ namespace {
 int Add(int chance, uint8_t ability, const Ability& gives) {
   const float above = float(ability) - gives.from;
   const float part = above <= 0 ? 0 : above < gives.over ? above / gives.over : 1;
-  return int(part * gives.most + float(chance));
+  return chance + int(part * gives.most);  // each ability's share cut to a whole number by itself, as PES
 }
 
 }  // namespace
