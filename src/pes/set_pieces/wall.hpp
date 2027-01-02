@@ -13,6 +13,7 @@ int MenInTheWall(const Spot& ball, float attacks, float distance, float angle, c
 struct Defender {
   int player;
   bool takes_part, is_goalkeeper;
+  bool is_on_the_pitch;      // as the match has it; in the training not the same as taking part
   bool is_needed_elsewhere;  // INF: he stays up front
   uint8_t height;            // INF
 };
