@@ -283,7 +283,7 @@ class Coach {
 
   bool IsWithTheTeam(int number) {
     const int player = Call<int32_t>(s_, pes_fn_140A3B320, AddressOf(squad_), number);
-    return player < kPlayers && (Plays(player) || At<uint8_t>(MatchRecord() + kMatchStartsPlaying + player));
+    return uint32_t(player) < uint32_t(kPlayers) && (Plays(player) || At<uint8_t>(MatchRecord() + kMatchStartsPlaying + player));
   }
   int CaptainsNumber() const { return At<int32_t>(team_ + kTeamSheet + kSheetCaptain); }
   void ChooseCaptain() {
