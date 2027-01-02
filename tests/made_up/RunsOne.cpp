@@ -46,6 +46,48 @@ void Busy(pes::made_up::Case& c, int64_t man) {
   c.Poke<uint8_t>(state + 0x40, uint8_t(c.Int(0, 2)));
 }
 
+// The world about a call the match is making, moved: where the men are and look, what they are doing, what their teams have them on. Both sides read
+// the same, so any mixture is a fair question; the function then takes ways this match did not lead it.
+void Shake(pes::made_up::Case& c) {
+  const uint64_t main = c.Main(), ball = pes::At<uint64_t>(main + 0x40);
+  const uint64_t ball_at = Ask(c, pes_fn_140A57800, ball);
+  const float bx = pes::At<float>(ball_at), bz = pes::At<float>(ball_at + 8);
+  const float near = c.One<float>({1.0f, 6.0f, 20.0f, 60.0f});
+  for (int64_t man = 0; man < 22; ++man) {
+    if (c.Chance(0.5)) continue;
+    const uint64_t body = Body(c, man);
+    Place(c, body + 0x55C, bx, bz, near);
+    c.Poke<float>(body + 0x554, c.Float(0.0f, 360.0f));
+    if (c.Chance(0.5)) Place(c, body + 0x574, 0.0f, 0.0f, c.One<float>({0.001f, 0.05f, 0.15f}));
+    if (c.Chance(0.3)) Busy(c, man);
+    const uint64_t think = Think(c, man);
+    if (c.Chance(0.3)) c.Poke<int32_t>(think + 0x1438, int32_t(c.One<int64_t>({c.Int(0, 60), c.Int(0, 300), 1000000})));
+    if (c.Chance(0.3)) Place(c, think + 0x1408, bx, bz, near);
+  }
+  for (int64_t side = 0; side < 2; ++side) {
+    const uint64_t team = Ask(c, pes_fn_140A48A30, main, side);
+    for (int k = 0; k < 11; ++k) {
+      if (c.Chance(0.3)) c.Poke<int32_t>(team + 0xA2A0 + 4 * k, int32_t(c.One<int64_t>({0, 0, 1, 30, 47, 50, c.Int(0, 59)})));
+      if (c.Chance(0.2)) c.Poke<int32_t>(team + 0x4C00 + 4 * k, int32_t(c.Int(0, 12)));
+      if (c.Chance(0.2)) c.Poke<uint32_t>(team + 0x28C + 0x40 * k, uint32_t(c.Int(0, 24)));
+    }
+  }
+}
+
+// Where the match AI is at hand: what it has worked out about the ball and the lines.
+void ShakeAnalysis(pes::made_up::Case& c, uint64_t match_ai) {
+  const uint64_t analysis = pes::At<uint64_t>(match_ai + 0x18);
+  const uint64_t ball_at = Ask(c, pes_fn_140A57800, pes::At<uint64_t>(c.Main() + 0x40));
+  Place(c, analysis + 0x2482C, pes::At<float>(ball_at), pes::At<float>(ball_at + 8), c.One<float>({0.5f, 10.0f, 40.0f}));
+  for (int side = 0; side < 2; ++side) {
+    if (c.Chance(0.5)) c.Poke<float>(analysis + 0x38 + 20 * side, c.Float(-55.0f, 55.0f));
+    if (c.Chance(0.5)) c.Poke<float>(analysis + 0x40 + 20 * side, c.Float(-55.0f, 55.0f));
+    if (c.Chance(0.5)) c.Poke<float>(analysis + 0x44 + 20 * side, c.Float(-55.0f, 55.0f));
+  }
+  for (int i = 0; i < 22; ++i)
+    if (c.Chance(0.3)) c.Poke<float>(analysis + 0x247D4 + 4 * i, c.Float(0.0f, 360.0f));
+}
+
 }  // namespace
 
 // --- Setters and single sums: between two frames. ---
@@ -491,3 +533,77 @@ MADE_UP_AT(1405B5A00, 140602060) {
   Place(c, Think(c, man) + 0x1414, bx, bz, 10.0f);
   c.Call(asked, man);
 }
+
+// --- Functions the match does call, each at its own call with the world moved about it. ---
+
+MADE_UP_AT(1406087A0, 1406087A0) { Shake(c); c.CallAsGiven(); }  // chance_who_search
+MADE_UP_AT(140608AC0, 140608AC0) { Shake(c); c.CallAsGiven(); }  // chance_who_search
+MADE_UP_AT(140609350, 140609350) { Shake(c); c.CallAsGiven(); }  // chance_who_search
+MADE_UP_AT(140609E60, 140609E60) { Shake(c); c.CallAsGiven(); }  // chance_who_search
+MADE_UP_AT(1406046B0, 1406046B0) { Shake(c); c.CallAsGiven(); }  // chance_who_search
+MADE_UP_AT(140604490, 140604490) { Shake(c); c.CallAsGiven(); }  // chance_who_search
+MADE_UP_AT(140609B40, 140609B40) { Shake(c); c.CallAsGiven(); }  // chance_who_search
+MADE_UP_AT(14060A100, 14060A100) { Shake(c); c.CallAsGiven(); }  // chance_who_search
+MADE_UP_AT(140608570, 140608570) { Shake(c); c.CallAsGiven(); }  // chance_who_search
+MADE_UP_AT(1405AAF00, 1405AAF00) { Shake(c); c.CallAsGiven(); }  // chance_who_search
+MADE_UP_AT(1405A5400, 1405A5400) { Shake(c); c.CallAsGiven(); }  // chance_who_search
+MADE_UP_AT(1405A0D20, 1405A0D20) { Shake(c); c.CallAsGiven(); }  // chance_who_search
+MADE_UP_AT(1405A5B20, 1405A5B20) { Shake(c); c.CallAsGiven(); }  // chance_who_search
+MADE_UP_AT(1409F5840, 1409F5840) { Shake(c); c.CallAsGiven(); }  // restart_stand
+MADE_UP_AT(140615090, 140615090) { Shake(c); c.CallAsGiven(); }  // diagonal_run
+MADE_UP_AT(140614290, 140614290) { Shake(c); c.CallAsGiven(); }  // diagonal_run
+MADE_UP_AT(140612CF0, 140612CF0) { Shake(c); c.CallAsGiven(); }  // diagonal_run
+MADE_UP_AT(140613910, 140613910) { Shake(c); c.CallAsGiven(); }  // diagonal_run
+MADE_UP_AT(140615180, 140615180) { Shake(c); c.CallAsGiven(); }  // diagonal_run
+MADE_UP_AT(1406138B0, 1406138B0) { Shake(c); c.CallAsGiven(); }  // diagonal_run
+MADE_UP_AT(140612D70, 140612D70) { Shake(c); c.CallAsGiven(); }  // diagonal_run
+MADE_UP_AT(1406962C0, 1406962C0) { Shake(c); c.CallAsGiven(); }  // diagonal_run
+MADE_UP_AT(140695D60, 140695D60) { Shake(c); c.CallAsGiven(); }  // diagonal_run
+MADE_UP_AT(140605570, 140605570) { Shake(c); c.CallAsGiven(); }  // wide_ball_way
+MADE_UP_AT(14059ED10, 14059ED10) { Shake(c); c.CallAsGiven(); }  // chance_worth
+MADE_UP_AT(140603D00, 140603D00) { Shake(c); c.CallAsGiven(); }  // chance_worth
+MADE_UP_AT(14060A750, 14060A750) { Shake(c); c.CallAsGiven(); }  // chance_worth
+MADE_UP_AT(14059DC20, 14059DC20) { Shake(c); c.CallAsGiven(); }  // chance_worth
+MADE_UP_AT(140605180, 140605180) { Shake(c); c.CallAsGiven(); }  // chance_run
+MADE_UP_AT(14059F9B0, 14059F9B0) { Shake(c); c.CallAsGiven(); }  // chance_run
+MADE_UP_AT(140603830, 140603830) { Shake(c); c.CallAsGiven(); }  // far_side_run
+MADE_UP_AT(140601110, 140601110) { Shake(c); c.CallAsGiven(); }  // runs
+MADE_UP_AT(140A63680, 140A63680) { Shake(c); c.CallAsGiven(); }  // runs
+MADE_UP_AT(140697050, 140697050) { Shake(c); c.CallAsGiven(); }  // run_facing
+MADE_UP_AT(14063BF40, 14063BF40) { Shake(c); c.CallAsGiven(); }  // record_list
+MADE_UP_AT(1409F5530, 1409F5530) { Shake(c); c.CallAsGiven(); }  // stand_place
+MADE_UP_AT(140643A30, 140643A30) { Shake(c); c.CallAsGiven(); }  // run_searches
+MADE_UP_AT(140642D00, 140642D00) { Shake(c); c.CallAsGiven(); }  // run_searches
+MADE_UP_AT(1406431E0, 1406431E0) { Shake(c); c.CallAsGiven(); }  // run_searches
+MADE_UP_AT(140645BA0, 140645BA0) { Shake(c); c.CallAsGiven(); }  // run_searches
+MADE_UP_AT(140643F50, 140643F50) { Shake(c); c.CallAsGiven(); }  // run_searches
+MADE_UP_AT(1405A8290, 1405A8290) { Shake(c); c.CallAsGiven(); }  // run_searches
+MADE_UP_AT(1406718F0, 1406718F0) { Shake(c); c.CallAsGiven(); }  // chance_way
+MADE_UP_AT(140673AD0, 140673AD0) { Shake(c); c.CallAsGiven(); }  // chance_way
+MADE_UP_AT(1405938A0, 1405938A0) { Shake(c); c.CallAsGiven(); }  // counter_may
+MADE_UP_AT(140593430, 140593430) { Shake(c); c.CallAsGiven(); }  // counter_may
+MADE_UP_AT(140593BD0, 140593BD0) { Shake(c); c.CallAsGiven(); }  // counter_may
+MADE_UP_AT(140644210, 140644210) { Shake(c); c.CallAsGiven(); }  // cross_men
+MADE_UP_AT(140642810, 140642810) { Shake(c); c.CallAsGiven(); }  // cross_men
+MADE_UP_AT(140644320, 140644320) { Shake(c); c.CallAsGiven(); }  // cross_men
+MADE_UP_AT(1405A7BE0, 1405A7BE0) { Shake(c); c.CallAsGiven(); }  // cross_men
+MADE_UP_AT(1405A7FE0, 1405A7FE0) { Shake(c); c.CallAsGiven(); }  // cross_men
+MADE_UP_AT(140596240, 140596240) { Shake(c); c.CallAsGiven(); }  // cross_men
+MADE_UP_AT(140596C30, 140596C30) { Shake(c); c.CallAsGiven(); }  // cross_men
+MADE_UP_AT(140617A10, 140617A10) { Shake(c); c.CallAsGiven(); }  // cross_men
+MADE_UP_AT(1405A9430, 1405A9430) { Shake(c); c.CallAsGiven(); }  // partner_alongside
+MADE_UP_AT(140A64260, 140A64260) { Shake(c); c.CallAsGiven(); }  // singled_out
+MADE_UP_AT(140581D40, 140581D40) { Shake(c); c.CallAsGiven(); }  // ball_meeting
+MADE_UP_AT(14069A500, 14069A500) { Shake(c); c.CallAsGiven(); }  // receiver_room
+MADE_UP_AT(140922590, 140922590) { Shake(c); c.CallAsGiven(); }  // restart_walk
+MADE_UP_AT(140927AB0, 140927AB0) { Shake(c); c.CallAsGiven(); }  // restart_walk
+MADE_UP_AT(140929610, 140929610) { Shake(c); c.CallAsGiven(); }  // restart_walk
+MADE_UP_AT(14212CC20, 14212CC20) { Shake(c); c.CallAsGiven(); }  // feint_past
+MADE_UP_AT(14060A0B0, 14060A0B0) { Shake(c); c.CallAsGiven(); }  // small_asks
+MADE_UP_AT(140611BD0, 140611BD0) { Shake(c); c.CallAsGiven(); }  // small_asks
+MADE_UP_AT(14061E7C0, 14061E7C0) { Shake(c); c.CallAsGiven(); }  // small_asks
+MADE_UP_AT(14062AEC0, 14062AEC0) { Shake(c); c.CallAsGiven(); }  // small_asks
+MADE_UP_AT(1405276C0, 1405276C0) { Shake(c); c.CallAsGiven(); }  // way_cut
+MADE_UP_AT(14059BA60, 14059BA60) { Shake(c); c.CallAsGiven(); }  // chance_main
+MADE_UP_AT(140A4D660, 140A4D660) { Shake(c); c.CallAsGiven(); }  // long_ball_loose
+MADE_UP_AT(14210E880, 14210E880) { Shake(c); c.CallAsGiven(); }  // thought_command
