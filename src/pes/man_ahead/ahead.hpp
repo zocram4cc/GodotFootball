@@ -30,15 +30,15 @@ void Project(World& he, uint32_t ticks, const Numbers& n = {}) {
     const float second = he.TicksPerSecond();
     float over = float(uint64_t(uint32_t(int64_t(second * n.gather_s + n.round))));
     float gain;
-    if (!(speed < run)) {
+    if (speed >= run) {  // a speed that is not a number takes the slow branch, as PES's
       gain = sprint - run;
-    } else if (!(speed < jog)) {
+    } else if (speed >= jog) {
       gain = run - jog;
     } else {
       gain = jog - walk;
       over = float(uint64_t(uint32_t(int64_t(he.TicksPerSecond() * n.gather_slow_s + n.round))));
     }
-    if (!(top <= speed)) speed += gain / over * float(n.ticks_per_step);
+    if (top > speed) speed += gain / over * float(n.ticks_per_step);
     he.Steps(speed * float(n.ticks_per_step));
   }
 }
