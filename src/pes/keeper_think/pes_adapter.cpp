@@ -3,6 +3,7 @@
 #include <cstdint>
 #include <cstring>
 
+#include "../bands.hpp"
 #include "../carrier_memory.hpp"
 #include "../pes_replace.hpp"
 #include "think.hpp"
@@ -331,9 +332,7 @@ class Keeper {
     const float other = -half != z || goal_x != x ? Bearing(goal_x - x, -half - z) : 0;
     const float goal = std::abs(Ask<float>(pes_fn_14043A0A0, one, other));
     const float across = std::abs(Ask<float>(pes_fn_14043A0A0, line_, goalward_));
-    const float much = !(n.off_goalward_from_deg < across)  ? 0
-                       : !(across < n.off_goalward_to_deg) ? 1
-                                                           : (across - n.off_goalward_from_deg) / (n.off_goalward_to_deg - n.off_goalward_from_deg);
+    const float much = pes::Rise(across, {n.off_goalward_from_deg, n.off_goalward_to_deg});
     const float cone = goal / (much * n.cone_divisor_more + n.cone_divisor);
     const float least = n.cone_least_deg > cone ? n.cone_least_deg : cone;
     cone_ = n.cone_most_deg < least ? n.cone_most_deg : least;
