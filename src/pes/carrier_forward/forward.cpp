@@ -20,7 +20,7 @@ bool IsWorthALook(float squared_distance, const Ways& ways, bool plays_short, co
   float course = std::clamp(to_side, 0.0f, n.course_to_side) * (to_side >= 0 ? 1.0f : -1.0f) + ways.attack;
   if (course < 0) course += kFullTurn;
   else if (course >= kFullTurn) course -= kFullTurn;
-  return std::abs(Signed(ways.to_mate - course)) <= n.off_his_course;
+  return !(std::abs(Signed(ways.to_mate - course)) > n.off_his_course);  // a NaN passes, as in PES
 }
 
 int OpennessNeeded(int attack, float from_attack, bool in_own_half, const Numbers& numbers) {
@@ -57,7 +57,7 @@ float TurnAllowedIntoSpace(const Passer& he, float distance_from_him, float spee
 
 float RoomForAHighBall(float distance, const Numbers& numbers) {
   const auto& n = numbers.high;
-  const float far = !(distance > n.distance.from) ? 0 : distance < n.distance.to ? (distance - n.distance.from) / (n.distance.to - n.distance.from) : 1;
+  const float far = distance <= n.distance.from ? 0 : distance >= n.distance.to ? 1 : (distance - n.distance.from) / (n.distance.to - n.distance.from);
   const float room = far * n.opponent_more_when_far + n.opponent;
   return room * room;
 }

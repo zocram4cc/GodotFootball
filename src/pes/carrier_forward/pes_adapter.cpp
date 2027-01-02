@@ -121,7 +121,7 @@ class Forward {
       if (HasOpponents() && NearestOpponentSquared() > n.opponent_nearer_than * n.opponent_nearer_than) return false;
       if (!senses_.has_the_ball && pass.distance > n.off_course_distance) return false;
     }
-    if (!At<uint8_t>(view_ + kViewInDanger) && !(pass.difficulty <= n.difficulty)) return false;
+    if (!At<uint8_t>(view_ + kViewInDanger) && pass.difficulty > n.difficulty) return false;
     int needed = OpennessNeeded(stage_, pass.from_attack, CallFromPesFrame<bool>(s_, pes_fn_140A4C8E0, teams_, mate));
     const Vec3 own_goal = {int8_t(Way()) != -1 ? -FieldAt(kFieldHalfLength) : FieldAt(kFieldHalfLength), 0, 0};
     if (CallFromPesFrame<float>(s_, pes_fn_140A8F890, AddressOf(pass.to), AddressOf(own_goal)) < n.near_own_goal * n.near_own_goal) needed = n.open_near_own_goal;
@@ -129,14 +129,14 @@ class Forward {
     if (NeedsAStrip(mate, at) && !IsStripFree(pass)) return false;
     const bool in_front_of_goal = CallFromPesFrame<bool>(s_, pes_fn_14063E010, teams_, mate, 0) && CallFromPesFrame<bool>(s_, pes_fn_14063E270, teams_, mate, 0);
     if (!in_front_of_goal && IsMarked(mate)) return false;
-    if (!(std::abs(senses_.ball.x - pass.to.x) <= n.along_the_pitch)) return false;
+    if (std::abs(senses_.ball.x - pass.to.x) > n.along_the_pitch) return false;
     constexpr float kRound = 0.5f;
     const int crowd = CallFromPesFrame<uint8_t>(s_, pes_fn_140A4E250, teams_, mate, in_front_of_goal ? n.crowd_within_in_front_of_goal : n.crowd_within,
                                     int64_t(CallFromPesFrame<float>(s_, pes_fn_141E532D0) * n.crowd_ahead_s + kRound));
     if (crowd >= (he_.forward * at.x < 0 ? n.crowd_in_own_half : n.crowd)) return false;
     if (pass.distance < n.near && !CanTakeIt(ReceiverAt(mate, pass))) return false;
     if (!senses_.has_the_ball && ComesFrom(mate)) return false;
-    return pass.from_his_facing < TurnAllowed(passer_, pass.distance);
+    return !(pass.from_his_facing >= TurnAllowed(passer_, pass.distance));
   }
 
   uint64_t OpponentsByDistance() const { return view_ + 0x2128 + 0x58 * Others(); }
@@ -202,7 +202,12 @@ class Forward {
       const uint32_t mate = Mate(nth);
       const PassTo& pass = passes_.into_space[nth];
       if (passes_.mate[nth] != kCanGetIt || !IsWorthIt(mate, pass, true) || !IsGoodIntoSpace(mate, pass)) continue;
-      if (best == kNobody || std::abs(Place(mate).z) != std::abs(Place(best).z)) best = mate;  // PES weighs who is nearer to the middle, but takes the later one either way
+      // PES weighs who is nearer to the middle, but takes the later one either way
+      if (best == kNobody) {
+        best = mate;
+      } else if (const float z = std::abs(Place(mate).z), other = std::abs(Place(best).z); z > other || z < other) {
+        best = mate;
+      }
     }
     return best;
   }
@@ -216,7 +221,7 @@ class Forward {
     const Vec3& at = At<Vec3>(motion_ + kMotionPosition);
     const float x = at.x - pass.to.x, z = at.z - pass.to.z;
     const float bearing = CallFromPesFrame<float>(s_, pes_fn_140439EF0, AddressOf(at), AddressOf(pass.to));
-    if (!(AngleBetween(bearing, senses_.facing) < TurnAllowedIntoSpace(passer_, std::sqrt(z * z + x * x), Kmh(motion_)))) return false;
+    if (AngleBetween(bearing, senses_.facing) >= TurnAllowedIntoSpace(passer_, std::sqrt(z * z + x * x), Kmh(motion_))) return false;
     return MateGetsThere(mate, pass);
   }
   bool MateGetsThere(uint32_t mate, const PassTo& pass) {
@@ -227,7 +232,7 @@ class Forward {
     const float nearest = distance(uint32_t(opponents[0].player));
     if (nearest < n.nobody_within || distance(mate) > nearest - n.nearer_by) return false;
     int near = 0;
-    while (near < pass.men_count[Others()] && IsPlayer(uint32_t(opponents[near].player)) && opponents[near].distance <= n.crowd_within) ++near;
+    while (near < pass.men_count[Others()] && IsPlayer(uint32_t(opponents[near].player)) && !(opponents[near].distance > n.crowd_within)) ++near;
     return near < n.crowd;
   }
 
@@ -243,7 +248,7 @@ class Forward {
       if (passes_.mate[nth] != kCanGetIt || !IsWorthIt(mate, pass, false)) continue;
       if (pass.distance < n.distance.from || pass.distance > n.distance.to || pass.side != kAhead || pass.way == kBack) continue;
       const float z = Place(mate).z;
-      if (plans_.unknown_C4 == kAttackFromWide && std::abs(z) > FieldAt(kFieldGoalAreaHalfWidth) && (At<Vec3>(motion_ + kMotionPosition).z >= 0) != (z >= 0)) continue;
+      if (plans_.unknown_C4 == kAttackFromWide && std::abs(z) > FieldAt(kFieldGoalAreaHalfWidth) && !(0 > At<Vec3>(motion_ + kMotionPosition).z) != !(0 > z)) continue;
       const Pressed& pressed = PressureOn(view_, nth);
       if (pass.openness != 0 || !pressed.opponent[0].counts) continue;
       if (!(RoomForAHighBall(pass.distance) < pressed.opponent[0].distance) || pressed.room <= n.room) continue;
