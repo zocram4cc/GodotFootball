@@ -29,7 +29,7 @@ constexpr uint64_t kMarkBytes = 28;
 void SeenAhead(PesState& s) {
   const uint64_t teams = s.gpr[RCX];
   const uint32_t man = uint32_t(s.gpr[RDX]);
-  const int64_t ticks = int64_t(s.gpr[R8]);
+  const uint32_t ticks = uint32_t(s.gpr[R8]);
   s.gpr[RSP] -= kFrame;
   const uint64_t frame = s.gpr[RSP];
 

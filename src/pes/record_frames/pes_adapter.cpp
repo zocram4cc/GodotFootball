@@ -1,6 +1,7 @@
 // 0x1406AF8E0, asked by 0x140705250: how many frames a block of a record lasts.
 #include <cmath>
 #include <cstdint>
+#include <xmmintrin.h>
 
 #include "../pes_call.hpp"
 #include "../pes_replace.hpp"
@@ -31,8 +32,8 @@ void Ask(PesState& s) {
   if (k < At<uint8_t>(record + 5) && At<uint64_t>(record + uint64_t(k) * 8 + 0xA0)) block = At<uint64_t>(record + uint64_t(k) * 8 + 0xA0);
   const uint16_t figure = uint16_t((At<uint32_t>(block) >> 13) & 1023);
   float rate = CallFromPesFrame<float>(s, pes_fn_141E532D0);
-  if (!(0.0f < speed)) speed = 1.0f;
-  if (!(0.0f < rate)) rate = CallFromPesFrame<float>(s, pes_fn_141E532D0);
+  if (0.0f >= speed) speed = 1.0f;
+  if (0.0f >= rate) rate = CallFromPesFrame<float>(s, pes_fn_141E532D0);
   rate /= 60.0f;
   float frames = float(int32_t(figure));
   frames += frames;
@@ -40,7 +41,7 @@ void Ask(PesState& s) {
   frames *= rate;
   frames += 0.5f;
   s.gpr[RSP] += 0x38;
-  s.gpr[RAX] = uint32_t(int64_t(frames));
+  s.gpr[RAX] = uint32_t(_mm_cvttss_si32(_mm_set_ss(frames)));
 }
 
 }  // namespace

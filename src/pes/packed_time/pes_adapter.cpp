@@ -1,6 +1,7 @@
 // A duration of a table's entry in frames (0x1406B11E0, asked by 0x1406F9B70): byte 2 of the entry's word from bit 21, doubled, in sixtieths of a
 // second, over `speed`. UNPROVEN.
 #include <bit>
+#include <xmmintrin.h>
 
 #include "../pes_replace.hpp"
 #include "../pes_call.hpp"
@@ -34,7 +35,7 @@ void Frames(PesState& s) {
   float frames = float(uint8_t(packed));
   frames = (frames + frames) / speed * fps + 0.5f;
   s.gpr[RSP] += kBelow;
-  s.gpr[RAX] = uint32_t(int64_t(frames));
+  s.gpr[RAX] = uint32_t(_mm_cvttss_si32(_mm_set_ss(frames)));
 }
 
 }  // namespace
