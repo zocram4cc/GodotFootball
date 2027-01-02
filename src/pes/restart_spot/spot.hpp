@@ -14,6 +14,6 @@ inline constexpr float kCornerOutDegrees = 200.0f, kCornerInDegrees = 240.0f, kQ
 inline constexpr float kCornerOfNobodyIn = 0.30000001192092896f, kCornerOfNobodyAside = 0.800000011920929f;
 
 // +1 for 0 and beyond, else -1.
-inline float Side(float value) { return 0.0f <= value ? 1.0f : -1.0f; }
+inline float Side(float value) { return 0.0f > value ? -1.0f : 1.0f; }
 
 }  // namespace pes::restart_spot

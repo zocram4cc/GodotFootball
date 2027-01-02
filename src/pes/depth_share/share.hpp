@@ -7,7 +7,7 @@ namespace pes::depth_share {
 inline float UpShare(float up, float goal_line, const Numbers& n) {
   const float own = -goal_line, none = 0.0f;
   float weighted = none;
-  if (own < up) weighted = up < goal_line ? (up - own) / (goal_line - own) * n.weight : 1.0f * n.weight;
+  if (!(own >= up)) weighted = !(up >= goal_line) ? (up - own) / (goal_line - own) * n.weight : 1.0f * n.weight;
   else weighted = none * n.weight;
   return (weighted + none + none) / n.weight;
 }

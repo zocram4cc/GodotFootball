@@ -436,3 +436,31 @@ MADE_UP_AT(1409243F0, 1409243F0) {
   c.Poke(clip + 0x04, int32_t(c.Int(0, 2)));     // its number
   c.Call(self);  // not as given: the two lookups above have used the registers
 }
+
+// ---- A free kick taker who has waited any time, the ball out wide and no shot allowed: the two times he waits for a mate ----
+MADE_UP_AT(142136330, 142136330) {
+  const uint64_t self = c.Arg(1), senses = At<uint64_t>(c.Arg(3) + 0x20);
+  c.Poke(self + 0x40, uint32_t(c.Int(0, 800)));  // ticks waited
+  c.Poke(self + 0x4C, uint32_t(3));              // thoughts
+  c.Poke(senses + 0x71, uint8_t(1));             // no shot
+  if (c.Chance(0.8)) {
+    c.Poke(senses + 0x40, c.One<float>({-45.f, 45.f}));
+    c.Poke(senses + 0x48, c.One<float>({-33.f, 33.f}));
+  }
+  c.CallAsGiven();
+}
+
+// ---- The pitch's parts, asked about a value that is no number too ----
+MADE_UP_AT(140A72FB0, 140A72FB0) {
+  const float no_number = __builtin_nanf("");
+  const float along = c.Chance(0.5) ? no_number : c.Float(-60, 60), across = c.Chance(0.5) ? no_number : c.Float(-40, 40);
+  c.Call(c.Arg(1), uint8_t(c.Int(0, 15)), along, across, c.Float(0, 10));
+}
+
+// ---- A turning path toward a man who is not the last point: the branch that turns from his own line ----
+MADE_UP_AT(1405BA6B0, 1405BA6B0) {
+  const uint64_t wish = c.Arg(2), state = c.Arg(3);
+  c.Poke(wish + 0x4C, uint8_t(0));
+  c.Poke(state, uint32_t(c.Int(0, 21)));
+  c.CallAsGiven();
+}

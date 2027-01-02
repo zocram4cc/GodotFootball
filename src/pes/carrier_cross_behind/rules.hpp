@@ -13,7 +13,7 @@ inline bool IsBesideHisCourse(float off_his_course, const Numbers& n = kPes) {
   return !(n.aside_least > off_his_course) && !(n.aside_most <= off_his_course);
 }
 
-// The bearing he takes the ball on: a little to the side the opponent runs, of the bearing from the ball to him. PES does not wrap it.
+// The bearing he takes the ball on: a little to the side of the bearing from the ball to the opponent that his own run already points. PES does not wrap it.
 inline float PastTheOpponent(float bearing_to_him, float his_run_off_the_ball_way, const Numbers& n = kPes) {
   return (0.0f > his_run_off_the_ball_way ? -1.0f : 1.0f) * n.past_him + bearing_to_him;
 }

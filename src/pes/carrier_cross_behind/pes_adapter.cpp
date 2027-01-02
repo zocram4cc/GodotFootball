@@ -93,7 +93,7 @@ class Across {
     if (!(n.meet_squared > z * z + x * x)) return false;
 
     const float from_ball = At<float>(analysis + pes::touch::kAnalysisWayToHim + 4 * uint64_t(him));
-    const float runs_off = Ask<float>(pes_fn_14043A0A0, RunsTo(theirs), from_ball);
+    const float runs_off = Ask<float>(pes_fn_14043A0A0, RunsTo(mine), from_ball);  // his own run, not the opponent's
     if (!(n.opponent_from_the_ball_way > std::fabs(runs_off))) return false;
 
     const uint32_t ticks = Ask<uint32_t>(pes_fn_141E532E0);

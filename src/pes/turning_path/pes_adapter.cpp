@@ -64,7 +64,7 @@ class Way {
     return step_;
   }
   void LookAtTheSide() {
-    Ask(pes_fn_140439E50, stack_ + kAimBearing, wish_ + kWishFrom, wish_ + kWishTo);
+    Ask(pes_fn_140439E50, stack_ + kAimBearing, wish_ + kWishTo, wish_ + kWishFrom);
     const int side = int32_t(man_) >= kTeamSize && int32_t(man_) < kPlayers;
     team_ = Ask<uint64_t>(pes_fn_140A48A30, Main(), side);
     marked_ = Ask<uint32_t>(pes_fn_140A627E0, fifth_, 0);

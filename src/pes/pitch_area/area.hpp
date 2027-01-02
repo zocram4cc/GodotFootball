@@ -40,7 +40,7 @@ inline float UnderNought(float value, float margin) {
 inline float OverNought(float value, float margin) {
   const float from = -margin;
   if (from >= value) return 0.0f;
-  if (value < 0.0f) return (value - from) / (0.0f - from);
+  if (!(value >= 0.0f)) return (value - from) / (0.0f - from);  // PES: a value that is no number too
   return 1.0f;
 }
 

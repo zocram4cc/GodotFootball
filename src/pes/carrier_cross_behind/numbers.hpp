@@ -23,7 +23,7 @@ struct Numbers {
   float ahead_m = 10;                // both ways are drawn so far
   float ways_apart = 90;             // and their headings must be closer than this
   float meet_squared = 100;          // meeting within 10 m of him
-  float opponent_from_the_ball_way = 80;  // the opponent runs within this of the way from the ball to him
+  float opponent_from_the_ball_way = 80;  // he runs within this of the way from the ball to the opponent
   int ball_ahead_part = 12;          // the ball a twelfth of a second on
   float past_him = 10;               // the new bearing is so far off the one from that ball to the opponent
   float off_the_goal = 100;          // and no farther off the bearing to the goal
