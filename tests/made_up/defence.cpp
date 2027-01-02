@@ -120,7 +120,7 @@ MADE_UP(140A78700) {
 // GUESS: the arguments are read off the caller's call site or assumed; made-up memory stands in for what lies on its stack.
 MADE_UP_AT(14061F8B0, 14061F940) { c.Call(c.Arg(1), c.Chance(0.5) ? c.Arg(2) : uint64_t(c.Int(0, 21))); }
 // GUESS: the arguments are read off the caller's call site or assumed; made-up memory stands in for what lies on its stack.
-MADE_UP_AT(14061FA40, 14061F940) { c.Call(c.Arg(1), c.Arg(2), c.Arg(3)); }
+MADE_UP_AT(14061FA40, 14061F940) { c.Call(c.Arg(2), c.Arg(3), c.Arg(4)); }  // the caller hands its own second to fourth on
 // GUESS: the arguments are read off the caller's call site or assumed; made-up memory stands in for what lies on its stack.
 MADE_UP_AT(140620CA0, 14061F940) { c.Call(c.Arg(1), c.Arg(2), c.Arg(3)); }
 // GUESS: the arguments are read off the caller's call site or assumed; made-up memory stands in for what lies on its stack.
@@ -154,11 +154,15 @@ uint64_t LineAsked(Case& c) {
   const uint64_t asked = c.Room(0x100, 0);
   for (int at = 0; at < 0x60; at += 4)
     if (c.Chance(0.5)) c.Poke(asked + at, c.Float(-40, 40));
+  // The whole numbers among them, used as places in tables: the man (+0), the line (+0x10) and each line's man (+0x14, +0x18).
+  c.Poke(asked, int32_t(c.Int(0, 10)));
+  c.Poke(asked + 0x10, int32_t(c.Int(0, 1)));
+  for (int line = 0; line < 2; ++line) c.Poke(asked + 0x14 + 4 * line, int32_t(c.Int(0, 11)));
   return asked;
 }
 }  // namespace
 // GUESS: the arguments are read off the caller's call site or assumed; made-up memory stands in for what lies on its stack.
-MADE_UP_AT(14062D150, 1406315B0) { c.Call(c.Arg(2), LineAsked(c), c.Int(0, 2)); }
+MADE_UP_AT(14062D150, 1406315B0) { c.Call(c.Arg(2), LineAsked(c), c.Int(0, 1)); }  // the caller's two lines
 // GUESS: the arguments are read off the caller's call site or assumed; made-up memory stands in for what lies on its stack.
 MADE_UP_AT(14062F8C0, 1406315B0) { c.Call(c.Arg(2), LineAsked(c), c.Int(0, 1)); }
 // GUESS: the arguments are read off the caller's call site or assumed; made-up memory stands in for what lies on its stack.
@@ -214,7 +218,7 @@ MADE_UP_AT(1405BBD70, 1405BC1F0) { c.Call(c.Arg(3)); }
 MADE_UP_AT(1421112C0, 1421111B0) { c.Call(c.Arg(1), c.Arg(2)); }
 // GUESS: the arguments are read off the caller's call site or assumed; made-up memory stands in for what lies on its stack.
 MADE_UP_AT(142113390, 142112A50) {
-  c.Call(c.Arg(1), c.Arg(2), c.Arg(3), c.Room(0x40, 0), c.Room(0x40, 0), c.Room(0x40, 0), c.Room(0x40, 0), c.Room(0x40, 0));
+  c.Call(c.Arg(1), c.Arg(2), c.Arg(3), c.Arg(4), c.Room(0x40, 0), c.Room(0x40, 0), c.Room(0x40, 0), c.Arg(5));  // three of them locals
 }
 // GUESS: the arguments are read off the caller's call site or assumed; made-up memory stands in for what lies on its stack.
 MADE_UP_AT(14211F090, 142121920) {
@@ -280,7 +284,8 @@ MADE_UP(140A78BB0) {
 // GUESS: the arguments are read off the caller's call site or assumed; made-up memory stands in for what lies on its stack.
 MADE_UP_AT(140923E90, 14092D580) { c.Call(uint64_t(0), c.Int(0, 1), c.Room(0x40, 0)); }
 // GUESS: the arguments are read off the caller's call site or assumed; made-up memory stands in for what lies on its stack.
-MADE_UP_AT(140586A10, 142112A50) { c.Call(c.Arg(1), c.Int(0, 21), c.Int(0, 120), uint64_t(0), c.Room(8, 0)); }
+// The keeper's hands get what 0x1421139A0 reads at +0x38 of the man it thinks for (142112A50's second argument).
+MADE_UP_AT(140586A10, 142112A50) { c.Call(At<uint64_t>(c.Arg(2) + 0x38), At<uint32_t>(c.Arg(2) + 4), c.Int(0, 120), uint64_t(0), c.Room(8, 0)); }
 
 // ---- The stable sort's two merges: records of 24 bytes ordered by the float at +4 (PES's comparison 0x14063CD60) ----
 namespace {

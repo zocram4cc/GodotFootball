@@ -113,4 +113,4 @@ void KeeperHands(PesState& s) {
 
 }  // namespace
 
-PES_REPLACE_ANSWERS(140586A10, KeeperHands, 4, {At<uint64_t>(s.gpr[4] + 0x28), 4})
+PES_REPLACE_ANSWERS(140586A10, KeeperHands, 4, {At<uint64_t>(s.gpr[4] + 0x28), 4}, {s.gpr[4] + 0x28, 8, true})  // PES uses its fifth argument's place up

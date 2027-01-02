@@ -210,4 +210,4 @@ void AskMayKick(PesState& s) {
 
 }  // namespace
 
-PES_REPLACE_ANSWERS(142120E60, AskMayKick, 1, {s.gpr[RCX] + 0x40, 1})
+PES_REPLACE_ANSWERS(142120E60, AskMayKick, 1, {s.gpr[RCX] + 0x40, 1}, {s.gpr[RSP] + 0x28, 8, true})  // PES uses its fifth argument's place up
