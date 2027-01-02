@@ -48,7 +48,7 @@ void Place(PesState& s, uint64_t match_ai, uint32_t man, uint64_t out, float sid
     const uint32_t holder = CallFromPesFrame<uint32_t>(s, pes_fn_140A627E0, match_ai, 0);
     if (holder <= 21) {
       const float fps = CallFromPesFrame<float>(s, pes_fn_141E532D0);
-      const float frames = float(int64_t(fps * kAhead_s + 0.5f));
+      const float frames = float(uint32_t(int64_t(fps * kAhead_s + 0.5f)));
       const uint64_t his = body_of(holder);
       z = frames * At<float>(his + kBodyStepZ) + At<float>(his + kBodyPlace + 8);
     } else {

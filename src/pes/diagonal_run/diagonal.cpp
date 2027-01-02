@@ -15,7 +15,7 @@ bool Stops(Match& m, uint32_t man) {
   if (m.PlayingRules() != N::kPlayingRules) return true;
   if (!m.Flag255(m.Side())) return true;
   if (m.Reference() == man) return true;  // the ball is his, or the team plays around him
-  if (m.FramesInAction(m.Side(), SlotOf(man)) < uint64_t(Frames(m, N::kStopNoEarlier_s))) return false;
+  if (m.FramesInAction(m.Side(), SlotOf(man)) < uint32_t(Frames(m, N::kStopNoEarlier_s))) return false;
   return Over(m, man);
 }
 

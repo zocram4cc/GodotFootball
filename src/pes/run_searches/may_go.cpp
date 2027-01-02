@@ -1,7 +1,7 @@
 // 0x1405A8290: may this man go in for a cross.
 #include <cmath>
-#include <xmmintrin.h>
 
+#include "../pes_convert.hpp"
 #include "deg.hpp"
 
 namespace pes::run_searches {
@@ -121,7 +121,7 @@ bool MayGoForACross(Match& m, const Numbers& n, int32_t man, bool wide_only) {
   if (m.BallHolder() != passer) return true;
   const Vec3 target = {float(forward) * n.target_up_the_line_m + line, 0.0f, m.Ball().z};
   const Vec3& holder_at = m.Place(passer);
-  const int32_t latest = _mm_cvttss_si32(_mm_set_ss(float(m.TicksToReach(passer, target)) * n.arrive_margin));
+  const int32_t latest = pes::Cvtt32(float(m.TicksToReach(passer, target)) * n.arrive_margin);
   const Ranking& list = m.RankedOfOtherWay(forward);
   const int other = side < 2 ? side ^ 1 : 0;
   for (uint32_t i = 0; i < kTeam; ++i) {
